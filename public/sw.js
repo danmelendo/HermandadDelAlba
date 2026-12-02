@@ -1,7 +1,7 @@
 /* La Hermandad del Alba · service worker.
    Que la app abra sin cobertura. A Supabase NUNCA se le cachea nada:
    verías una ficha vieja después de que el máster revele algo. */
-const VERSION = "hermandad-v1";
+const VERSION = "hermandad-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   // Estáticos: lo guardado al instante y de fondo se trae lo nuevo.
-  if (/\.(js|css|woff2?|png|svg|ico|webmanifest)$/i.test(url.pathname)) {
+  if (/\.(js|css|woff2?|png|webp|svg|ico|webmanifest)$/i.test(url.pathname)) {
     e.respondWith((async () => {
       const cache = await caches.open(VERSION);
       const guardada = await cache.match(req);

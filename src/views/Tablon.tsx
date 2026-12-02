@@ -3,6 +3,8 @@ import { useParams } from "@tanstack/react-router";
 import { apuntarseMision, tablero, type Mision } from "../lib/api";
 import { ESTADOS_MISION } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
+import { ESCENAS } from "../lib/escenas";
+import { CabeceraEscena } from "../components/Escena";
 
 /* El tablón de la Hermandad: los encargos que el máster ha clavado. Cada uno
    se apunta (o se borra) mientras la misión siga abierta. */
@@ -39,12 +41,19 @@ export function Tablon() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tablero", jugadorId] }),
   });
 
-  if (misiones.isLoading) return <p className="tenue-claro">Cargando…</p>;
-  if (misiones.error) return <p className="error-claro">{misiones.error.message}</p>;
-  if (!misiones.data?.length) return <p className="tenue-claro">El tablón está vacío. Vuelve más tarde.</p>;
+  const cabecera = (
+    <CabeceraEscena e={ESCENAS.sala} foco="10% 35%">
+      <span className="escena-titulo">Tablón de encargos</span>
+      <span className="escena-texto">Lo que la Hermandad ha clavado en la pared de la sala común.</span>
+    </CabeceraEscena>
+  );
+  if (misiones.isLoading) return <>{cabecera}<p className="tenue-claro">Cargando…</p></>;
+  if (misiones.error) return <>{cabecera}<p className="error-claro">{misiones.error.message}</p></>;
+  if (!misiones.data?.length) return <>{cabecera}<p className="tenue-claro">El tablón está vacío. Vuelve más tarde.</p></>;
 
   return (
     <>
+      {cabecera}
       {misiones.data.map((m) => {
         const voy = m.apuntados.some((a) => a.id === jugadorId);
         const llena = !!m.plazas && m.apuntados.length >= m.plazas;

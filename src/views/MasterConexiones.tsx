@@ -21,6 +21,7 @@ import {
 } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { haceCuanto } from "../lib/formato";
+import { ESCENAS } from "../lib/escenas";
 import { useSesion } from "../lib/sesion";
 
 /* Lo que une la web con fuera:
@@ -35,10 +36,11 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
   const [orden, setOrden] = useState(String(c?.orden ?? 0));
   const [tablon, setTablon] = useState(c?.tablon ?? false);
   const [activo, setActivo] = useState(c?.activo ?? true);
+  const [esc, setEsc] = useState(c?.escena ?? "");
   const [channel, setChannel] = useState(discord?.channel_id ?? "");
   const guardar = useMutation({
     mutationFn: async () => {
-      await guardarCanal({ id: c?.id, campana_id: CAMPANA, nombre: nombre.trim(), descripcion: descripcion.trim() || null, orden: Number(orden) || 0, tablon, activo });
+      await guardarCanal({ id: c?.id, campana_id: CAMPANA, nombre: nombre.trim(), descripcion: descripcion.trim() || null, orden: Number(orden) || 0, tablon, activo, escena: esc || null });
       if (c && channel.trim() !== (discord?.channel_id ?? "")) await atarDiscord(c.id, channel);
     },
     onSuccess: () => {
@@ -51,6 +53,13 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
     <form className="canal-fila" onSubmit={(e) => { e.preventDefault(); if (nombre.trim()) guardar.mutate(); }}>
       <div className="rejilla-campos">
         <label><span className="etiqueta">Canal</span><input className="campo" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Taberna" /></label>
+        <label>
+          <span className="etiqueta">Ilustración</span>
+          <select className="campo" value={esc} onChange={(e) => setEsc(e.target.value)}>
+            <option value="">Ninguna</option>
+            {Object.values(ESCENAS).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+          </select>
+        </label>
         <label><span className="etiqueta">Orden</span><input className="campo cifra" inputMode="numeric" value={orden} onChange={(e) => setOrden(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
         {c && (
           <label>

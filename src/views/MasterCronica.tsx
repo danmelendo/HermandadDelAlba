@@ -22,7 +22,7 @@ import { useSesion } from "../lib/sesion";
 import { opcionesTirada, sugerir } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
-import { ChipsCanales, useCanales } from "./Cronica";
+import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
 
 /** Todo lo que cambia al resolver. */
 const refrescar = (qc: ReturnType<typeof useQueryClient>) =>
@@ -293,7 +293,7 @@ export function MasterCronica() {
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} contar={(id) => pend.filter((p) => p.canal_id === id).length} />
       {canal && (
         <>
-          <h2 className="titulo-claro"># {canal.nombre}</h2>
+          <CabeceraCanal canal={canal} />
           {hilo.isLoading && <p className="tenue-claro">Cargando…</p>}
           {hilo.data?.length === 0 && <p className="tenue-claro">Nadie ha escrito aún aquí.</p>}
           {hilo.data?.filter((p) => p.estado !== "pendiente").map((p) => <EnHilo key={p.id} p={p} jugadores={js} />)}

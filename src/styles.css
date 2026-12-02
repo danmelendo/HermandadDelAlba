@@ -601,6 +601,7 @@ form.pagina > .boton { align-self: flex-start; }
 
 /* ------------------------------------------------------------- retrato -- */
 .quien-soy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.quien-soy > div { flex: 1 1 0; min-width: 0; }
 .retrato {
   display: inline-flex;
   align-items: center;
@@ -770,3 +771,25 @@ button.retrato { cursor: pointer; }
   .mision:nth-child(odd), .mision:nth-child(even) { transform: none; }
 }
 .titulo-registro { margin: 0 0 4px; }
+
+/* -------------------------------------------------------------- escenas -- */
+/* Ilustraciones de la sede: cabecera de canal, del tablón y de la portada. */
+.escena { position: relative; margin: 0; overflow: hidden; border: 1px solid #5c4226; border-radius: 3px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); background: #120c08; }
+.escena img { display: block; width: 100%; height: 156px; object-fit: cover; }
+.escena::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18, 12, 8, 0) 35%, rgba(18, 12, 8, 0.88)); pointer-events: none; }
+.escena figcaption { position: absolute; left: 12px; right: 12px; bottom: 9px; z-index: 1; display: grid; gap: 1px; color: var(--claro); text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.6); }
+.escena-titulo { font: 700 1.12rem var(--titulo); letter-spacing: 0.04em; color: var(--alba-claro); }
+.escena-texto { font-style: italic; font-size: 0.98rem; }
+/* Portada: a sangre, sin marco, fundida con el cielo; el escudo se monta encima. */
+.escena-portada {
+  margin: calc(-1 * (var(--st) + 14px)) calc(-1 * (var(--sr) + 14px)) 0 calc(-1 * (var(--sl) + 14px));
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
+  mask-image: linear-gradient(180deg, #000 55%, transparent);
+}
+.escena-portada img { height: calc(250px + var(--st)); }
+.escena-portada::after { display: none; }
+.escena-portada + .inicio-cabecera { margin-top: -78px; position: relative; }

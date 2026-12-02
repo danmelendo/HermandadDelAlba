@@ -6,11 +6,13 @@
 - El esquema base (jugadores, fichas, inventario, cuestionario, retratos, diario…) vive en las migraciones del repo **Roleros**. Aquí solo está lo propio, en este orden:
   1. [20261202000000_cronica_tablon_foundry.sql](migrations/20261202000000_cronica_tablon_foundry.sql): crónica, tablón, Discord, Foundry y másteres por campaña.
   2. [20261203000000_tiradas.sql](migrations/20261203000000_tiradas.sql): tiradas hechas en el servidor (cambia `publicar`, `get_cronica` y `resolver_publicacion`).
-- La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplica **las dos, en orden** (las dos son idempotentes):
+  3. [20261204000000_escenas.sql](migrations/20261204000000_escenas.sql): la ilustración de cada canal y el canal Entrenamiento.
+- La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
 npm run sql -- supabase/migrations/20261202000000_cronica_tablon_foundry.sql
 npm run sql -- supabase/migrations/20261203000000_tiradas.sql
+npm run sql -- supabase/migrations/20261204000000_escenas.sql
 ```
 
 ## Máster de la campaña

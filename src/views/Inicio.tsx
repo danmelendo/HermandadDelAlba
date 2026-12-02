@@ -6,6 +6,8 @@ import { guardarJugador, jugadorGuardado } from "../lib/jugador";
 import { nubeConfigurada } from "../lib/supabase";
 import { AvisoInstalar } from "../components/AvisoInstalar";
 import { Emblema } from "../components/Emblema";
+import { CabeceraEscena } from "../components/Escena";
+import { ESCENAS } from "../lib/escenas";
 
 /* Portada: la puerta de la sede. Solo los jugadores de la Hermandad. */
 export function Inicio() {
@@ -22,6 +24,7 @@ export function Inicio() {
 
   return (
     <main className="pantalla">
+      <CabeceraEscena e={ESCENAS.mercado} foco="45% 40%" alto="portada" />
       <header className="cabecera inicio-cabecera">
         <Emblema tam={92} />
         <h1 className="logo">La Hermandad del Alba</h1>

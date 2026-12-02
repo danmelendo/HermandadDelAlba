@@ -8,6 +8,8 @@ import { opcionesTirada } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
+import { CabeceraEscena } from "../components/Escena";
+import { escena } from "../lib/escenas";
 import { marcarCronicaVista } from "./Jugador";
 
 /* La crónica: lo que pasa en cada canal, escrito por los jugadores (aquí o en
@@ -30,6 +32,18 @@ export function useCanales() {
     setElegido(id);
   };
   return { canales, activos, canal, elegir };
+}
+
+/** Cabecera del canal: su ilustración (si tiene) con el nombre y la descripción encima. */
+export function CabeceraCanal({ canal }: { canal: Canal }) {
+  const e = escena(canal.escena);
+  if (!e) return canal.descripcion ? <p className="tenue-claro">{canal.descripcion}</p> : null;
+  return (
+    <CabeceraEscena e={e}>
+      <span className="escena-titulo"># {canal.nombre}</span>
+      {canal.descripcion && <span className="escena-texto">{canal.descripcion}</span>}
+    </CabeceraEscena>
+  );
 }
 
 export function ChipsCanales({ activos, canal, elegir, contar }: { activos: Canal[]; canal?: Canal; elegir: (id: number) => void; contar?: (id: number) => number }) {
@@ -221,7 +235,7 @@ export function Cronica() {
   return (
     <>
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} />
-      {canal.descripcion && <p className="tenue-claro">{canal.descripcion}</p>}
+      <CabeceraCanal canal={canal} />
       <Hilo key={canal.id} jugadorId={jugadorId} canal={canal} />
       <Escribir jugadorId={jugadorId} canal={canal} />
     </>

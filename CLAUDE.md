@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplica las dos y en orden**: la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,7 +31,7 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
-supabase/migrations/    lo propio de la Hermandad (el esquema base está en Roleros)
+supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
@@ -77,10 +77,17 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - **Misiones:** carteles clavados en el tablón (`.mision`), con clavo de latón, un poco torcidos y con el estado en un sello de lacre. La tarjeta de la portada también va clavada (`.tarjeta.clavada`).
 - **Colores:** latón (`--oro`) y alba (`--alba`, `--alba-claro`) para títulos y pestañas; lacre (`--lacre`) para los botones principales.
 - **Pestañas:** una tabla de madera; los canales de la crónica, placas de latón.
-- **Emblema:** un escudo con el sol del alba saliendo en un valle y un camino hacia él.
-  - Está en [Emblema.tsx](src/components/Emblema.tsx) y en [public/emblema.svg](public/emblema.svg), que es el favicon y la fuente de los iconos de `public/pwa`. Si cambias uno, cambia el otro.
+- **Emblema:** el sol dorado de rayos ondulados sobre azul noche, como el de los estandartes de las ilustraciones.
+  - Lo dibuja [scripts/emblema.mjs](scripts/emblema.mjs) en [public/emblema.svg](public/emblema.svg), que es la única fuente: [Emblema.tsx](src/components/Emblema.tsx) lo enseña como imagen, es el favicon y de él salen los iconos de `public/pwa`.
   - Los iconos se generan con Chrome sin ventana a partir del SVG; no hay Pillow.
-  - Nada de símbolos religiosos: una espada vertical se leía como una cruz.
+  - Nada de símbolos religiosos.
+- **Ilustraciones de la sede** ([src/assets/escenas](src/assets/escenas), [lib/escenas.ts](src/lib/escenas.ts)):
+  - sala común: canales General y Tablón, y la cabecera del Tablón de encargos, enfocada en el tablón de avisos;
+  - mercado: la portada, ante la entrada de la sede, y el canal Mercado;
+  - entrenamiento: el canal Entrenamiento.
+  - Cada canal elige la suya en `canales.escena` (el máster, en Conexiones).
+  - Los originales (PNG de 2,5 MB) se convierten a WebP de 640 y 1280 px (40-130 KB) con `sharp`, instalado en un directorio aparte, no en el proyecto.
+  - Para añadir otra: los dos WebP, la entrada en `ESCENAS` y el valor en el CHECK de `canales.escena`.
 - **Letra para leer en el móvil** (Dan dijo que la de Roleros era poco legible):
   - **Alegreya** para el texto, a 17 px.
   - **Cinzel** para títulos, etiquetas y botones, **nunca por debajo de 0,7 rem**.
@@ -93,7 +100,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - Tablón de encargos.
   - «¿Quién llama a la puerta?».
   - Las tablas y las RPC conservan sus nombres de Roleros (`get_mi_petate`, `cuestionario_preg`…), que son compartidas.
-- **Capturas del móvil con Chrome sin ventana:** no baja de 500 px de ancho y recorta. Mete la app en un `<iframe>` de 390 px.
+- **Capturas del móvil con Chrome sin ventana:** no baja de 500 px de ancho y recorta, así que mete la app en un `<iframe>` de 390 px. Usa `--headless=new`, porque el antiguo no pinta las WebP, y un `--virtual-time-budget` largo (unos 20 s), porque las rutas del jugador tardan en cargar las imágenes.
 - **Datos de prueba visuales:** la campaña ya tiene jugadores reales (Riddick y Zaraki). Lo que metas en la campaña lo ven ellos: mejor un build sin `.env`, o borrarlo enseguida.
 
 ## Estado (2026-12-02)

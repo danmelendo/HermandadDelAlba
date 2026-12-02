@@ -5,6 +5,8 @@ import { borrarMision, guardarMision, listarJugadores, misionesMaster, type Misi
 import { CAMPANA } from "../lib/campana";
 import { ESTADOS_MISION, type EstadoMision } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
+import { ESCENAS } from "../lib/escenas";
+import { CabeceraEscena } from "../components/Escena";
 
 /* El tablón de la Hermandad, desde el despacho. Una misión oculta no la ve nadie
    (ni sale a Discord) hasta marcarla como visible. */
@@ -100,6 +102,7 @@ export function MasterTablon() {
         <h1>Tablón de encargos</h1>
         <p className="sub">Las misiones ocultas no las ve nadie hasta clavarlas.</p>
       </header>
+      <CabeceraEscena e={ESCENAS.sala} foco="10% 35%" />
 
       <details className="pagina plegable">
         <summary><h2>Nueva misión</h2></summary>
