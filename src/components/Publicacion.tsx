@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
+import { cuenta, sugerir } from "../lib/tiradas";
 
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto). */
 export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode }) {
@@ -19,11 +20,14 @@ export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode
         </span>
         {p.estado !== "libre" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>
-      {(p.habilidad || p.tirada !== null) && (
-        <p className="pub-prueba">
-          {p.habilidad}
-          {p.habilidad && p.tirada !== null && " · "}
-          {p.tirada !== null && <>sacó <b>{p.tirada}</b></>}
+      {p.dado !== null && p.bono !== null && (
+        <p className={`dados ${p.modo === "d20" && p.dado === 20 ? "natural-20" : ""} ${p.modo === "d20" && p.dado === 1 ? "natural-1" : ""}`}>
+          <span className="dados-que">🎲 {p.habilidad}</span>
+          <span className="dados-cuenta">{cuenta(p.dado, p.bono, p.extra, p.modo)} =</span>
+          <b className="dados-total">{p.tirada}</b>
+          {p.cd !== null && (
+            <span className={`dados-cd ${sugerir(p.tirada, p.cd, p.que, p.dado, p.modo) === "exito" ? "gana" : "pierde"}`}>CD {p.cd}</span>
+          )}
         </p>
       )}
       <p className="pub-texto">{p.texto}</p>

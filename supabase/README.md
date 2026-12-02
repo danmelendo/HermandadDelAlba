@@ -3,10 +3,15 @@
 **La base de datos es la de Roleros** (mismo proyecto de Supabase). La Hermandad es la campaña `hermandad-del-alba`:
 
 - Está marcada como `activa = false` para que la portada de Roleros no la enseñe. Esta app no mira `activa`: su campaña es fija ([src/lib/campana.ts](../src/lib/campana.ts)).
-- El esquema base (jugadores, fichas, inventario, cuestionario, retratos, diario…) vive en las migraciones del repo **Roleros**. Aquí solo está lo propio: [migrations/20261202000000_cronica_tablon_foundry.sql](migrations/20261202000000_cronica_tablon_foundry.sql).
-- Esa migración **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, hay que reaplicar esta migración.
+- El esquema base (jugadores, fichas, inventario, cuestionario, retratos, diario…) vive en las migraciones del repo **Roleros**. Aquí solo está lo propio, en este orden:
+  1. [20261202000000_cronica_tablon_foundry.sql](migrations/20261202000000_cronica_tablon_foundry.sql): crónica, tablón, Discord, Foundry y másteres por campaña.
+  2. [20261203000000_tiradas.sql](migrations/20261203000000_tiradas.sql): tiradas hechas en el servidor (cambia `publicar`, `get_cronica` y `resolver_publicacion`).
+- La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplica **las dos, en orden** (las dos son idempotentes):
 
-Ejecutar SQL: `npm run sql -- supabase/migrations/20261202000000_cronica_tablon_foundry.sql` (idempotente).
+```bash
+npm run sql -- supabase/migrations/20261202000000_cronica_tablon_foundry.sql
+npm run sql -- supabase/migrations/20261203000000_tiradas.sql
+```
 
 ## Máster de la campaña
 
@@ -34,7 +39,12 @@ Lo que se publica en la web sale en Discord por webhook, con el nombre del perso
 4. En el biombo → **Canales, Discord y Foundry**: pega el ID de cada canal de Discord (Discord → Ajustes → Avanzado → Modo desarrollador; clic derecho en el canal → Copiar ID).
 5. Cuando la gente escriba, aparecerá en «Quién es quién en Discord»: asigna cada persona a su jugador.
 
-En Discord se puede empezar un mensaje con `accion:`, `comercio:`, `trueque:`, `prueba:`, `entrenamiento:`, `artesania:`, `profesion:`, `investigar:` o `pensamiento:` para darle tipo. En una prueba, «Sigilo, saco 17» rellena la habilidad y la tirada. En una acción, `#master` pide que la resuelva el máster. En `trueque:` y `con:`, se menciona (@) al otro jugador.
+En Discord se puede empezar un mensaje con `accion:`, `comercio:`, `trueque:`, `prueba:` (o `tirada:`), `entrenamiento:`, `artesania:`, `profesion:`, `investigar:` o `pensamiento:` para darle tipo.
+
+- **Tirada:** si justo después va lo que se tira, la base de datos tira con los bonificadores de la ficha y el bot contesta en el canal con el desglose. Por ejemplo: `prueba: Sigilo +2, me escondo`, `tirada: salvación de Reflejos`, `investigar: Diplomacia, tomo 10`.
+  - Solo pasa con personas asignadas a un jugador.
+- **Máster:** en una acción, `#master` pide que la resuelva el máster.
+- **Con quién:** en `trueque:` y `con:`, se menciona (@) al otro jugador.
 
 Apagarlo: `npm run sql -- -e "delete from vault.secrets where name like 'roleros_discord_%'"`.
 

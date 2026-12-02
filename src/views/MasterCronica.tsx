@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import {
   borrarPublicacion,
   cronicaMaster,
+  fichaCompleta,
   inventarioDe,
   listarJugadores,
   publicacionesPendientes,
   publicarComoMaster,
   resolverPublicacion,
+  tirarEnPublicacion,
   type EfectoPedido,
   type Jugador,
   type ObjetoDado,
@@ -17,6 +19,8 @@ import {
 import { RESULTADOS, TIPOS_PUB, defTipo, type Resultado } from "../lib/cronica";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
+import { opcionesTirada, sugerir } from "../lib/tiradas";
+import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { ChipsCanales, useCanales } from "./Cronica";
 
@@ -83,11 +87,41 @@ function EfectosDe({ quien, otro, parte, cambiar }: { quien: Jugador; otro?: Jug
   );
 }
 
+/** El máster tira por el jugador: elige qué (con los bonificadores de su ficha) y tira el servidor. */
+function TirarPor({ p, autor }: { p: Publicacion; autor: Jugador }) {
+  const qc = useQueryClient();
+  const ficha = useQuery({ queryKey: ["ficha-completa", autor.id], queryFn: () => fichaCompleta(autor.id) });
+  const opciones = useMemo(() => opcionesTirada(ficha.data?.datos), [ficha.data]);
+  const [eleccion, setEleccion] = useState<Eleccion>(sinTirada);
+  const tirar = useMutation({
+    mutationFn: () => tirarEnPublicacion(p.id, eleccion.que, eleccion.modo, extraNum(eleccion)),
+    onSuccess: () => refrescar(qc),
+  });
+  return (
+    <details className="tirar-por">
+      <summary className="etiqueta">🎲 Tirar por {autor.nombre}</summary>
+      <ElegirTirada opciones={opciones} valor={eleccion} cambiar={setEleccion} obligatoria />
+      <button type="button" className="boton chico" disabled={!eleccion.que || tirar.isPending} onClick={() => tirar.mutate()}>
+        {tirar.isPending ? "Tirando…" : eleccion.modo === "d20" ? "Tirar" : `Tomar ${eleccion.modo}`}
+      </button>
+      {tirar.error && <p className="error">{tirar.error.message}</p>}
+    </details>
+  );
+}
+
 function Resolver({ p, jugadores, alCerrar }: { p: Publicacion; jugadores: Jugador[]; alCerrar?: () => void }) {
   const qc = useQueryClient();
   const autor = jugadores.find((j) => j.id === p.jugador_id);
   const dest = jugadores.find((j) => j.id === p.destinatario);
   const [resultado, setResultado] = useState<Resultado | "">(defTipo(p.tipo)?.tirada || p.tirada !== null ? "" : "sin_tirada");
+  const [cd, setCd] = useState("");
+  const cdNum = cd.trim() === "" ? null : Math.max(0, Math.min(100, Number(cd)));
+  const ponerCd = (v: string) => {
+    setCd(v);
+    const n = v.trim() === "" ? null : Number(v);
+    const s = sugerir(p.tirada, n, p.que, p.dado, p.modo);
+    if (s) setResultado(s);
+  };
   const [respuesta, setRespuesta] = useState("");
   const [partes, setPartes] = useState<Record<string, Parte>>({});
   const parte = (id: string) => partes[id] ?? parteVacia();
@@ -104,7 +138,8 @@ function Resolver({ p, jugadores, alCerrar }: { p: Publicacion; jugadores: Jugad
     });
 
   const responder = useMutation({
-    mutationFn: (estado: "resuelta" | "rechazada") => resolverPublicacion(p.id, estado, resultado || null, respuesta, estado === "resuelta" ? efectos() : []),
+    mutationFn: (estado: "resuelta" | "rechazada") =>
+      resolverPublicacion(p.id, estado, resultado || null, respuesta, estado === "resuelta" ? efectos() : [], p.dado !== null ? cdNum : null),
     onSuccess: () => {
       refrescar(qc);
       alCerrar?.();
@@ -113,13 +148,22 @@ function Resolver({ p, jugadores, alCerrar }: { p: Publicacion; jugadores: Jugad
 
   return (
     <div className="responder">
-      <label>
-        <span className="etiqueta">Resultado</span>
-        <select className="campo" value={resultado} onChange={(e) => setResultado(e.target.value as Resultado | "")}>
-          <option value="">—</option>
-          {RESULTADOS.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-        </select>
-      </label>
+      {p.dado === null && autor && <TirarPor p={p} autor={autor} />}
+      <div className="escribir-fila">
+        {p.dado !== null && (
+          <label>
+            <span className="etiqueta">CD</span>
+            <input className="campo cifra" inputMode="numeric" placeholder="—" value={cd} onChange={(e) => ponerCd(e.target.value.replace(/\D/g, ""))} />
+          </label>
+        )}
+        <label>
+          <span className="etiqueta">Resultado</span>
+          <select className="campo" value={resultado} onChange={(e) => setResultado(e.target.value as Resultado | "")}>
+            <option value="">—</option>
+            {RESULTADOS.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+          </select>
+        </label>
+      </div>
       <textarea className="campo" rows={3} placeholder="Tu respuesta (la verán en la crónica y en Discord)" value={respuesta} onChange={(e) => setRespuesta(e.target.value)} />
       {autor && <EfectosDe quien={autor} otro={dest} parte={parte(autor.id)} cambiar={(x) => setPartes((ps) => ({ ...ps, [autor.id]: x }))} />}
       {dest && <EfectosDe quien={dest} otro={autor} parte={parte(dest.id)} cambiar={(x) => setPartes((ps) => ({ ...ps, [dest.id]: x }))} />}

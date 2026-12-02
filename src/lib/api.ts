@@ -188,8 +188,14 @@ export type Publicacion = {
   texto: string;
   destinatario: string | null;
   destinatario_nombre: string | null;
-  habilidad: string | null;
-  tirada: number | null;
+  habilidad: string | null;   // nombre de lo que se tiró ("Sigilo")
+  tirada: number | null;      // total
+  que: string | null;         // 'hab:sigilo', 'salv:fort'…
+  modo: "d20" | "10" | "20";
+  dado: number | null;
+  bono: number | null;
+  extra: number;
+  cd: number | null;
   privado: boolean;
   estado: "libre" | "pendiente" | "resuelta" | "rechazada";
   resultado: string | null;
@@ -204,8 +210,9 @@ export type NuevaPublicacion = {
   tipo: string;
   texto: string;
   destinatario?: string | null;
-  habilidad?: string | null;
-  tirada?: number | null;
+  que?: string | null;
+  modo?: "d20" | "10" | "20";
+  extra?: number;
   pideMaster?: boolean;
   privado?: boolean;
 };
@@ -233,7 +240,7 @@ export async function cronica(jugadorId: string, canal: number, antes?: number):
 export async function publicar(jugadorId: string, p: NuevaPublicacion): Promise<number> {
   return ok(await supabase.rpc("publicar", {
     p_jugador: jugadorId, p_canal: p.canal, p_tipo: p.tipo, p_texto: p.texto,
-    p_destinatario: p.destinatario ?? null, p_habilidad: p.habilidad ?? null, p_tirada: p.tirada ?? null,
+    p_destinatario: p.destinatario ?? null, p_que: p.que ?? null, p_modo: p.modo ?? "d20", p_extra: p.extra ?? 0,
     p_pide_master: !!p.pideMaster, p_privado: !!p.privado,
   }));
 }
@@ -283,8 +290,13 @@ export async function borrarPublicacion(id: number): Promise<void> {
 
 export type EfectoPedido = { jugador: string; oro?: number; objetos?: ObjetoDado[]; traspasos?: { inventario_id: number; cantidad: number }[] };
 
-export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada", resultado: string | null, respuesta: string, efectos: EfectoPedido[]): Promise<void> {
-  ok(await supabase.rpc("resolver_publicacion", { p_id: id, p_estado: estado, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos }));
+export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada", resultado: string | null, respuesta: string, efectos: EfectoPedido[], cd: number | null): Promise<void> {
+  ok(await supabase.rpc("resolver_publicacion", { p_id: id, p_estado: estado, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos, p_cd: cd }));
+}
+
+/** El máster tira por el jugador (la publicación no traía tirada). Tira el servidor. */
+export async function tirarEnPublicacion(id: number, que: string, modo: "d20" | "10" | "20", extra: number): Promise<void> {
+  ok(await supabase.rpc("tirar_en_publicacion", { p_id: id, p_que: que, p_modo: modo, p_extra: extra }));
 }
 
 export async function cambiarCampana(id: string, cambios: Partial<Pick<Campana, "asincrona" | "nombre" | "lema">>): Promise<void> {

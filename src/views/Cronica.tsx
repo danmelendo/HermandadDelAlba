@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { cronica, listarCanales, listarJugadores, publicar, retirarPublicacion, type Canal, type Publicacion } from "../lib/api";
+import { cronica, fichaRevelada, listarCanales, listarJugadores, publicar, retirarPublicacion, type Canal, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
-import { HABILIDADES } from "../lib/ficha";
+import { opcionesTirada } from "../lib/tiradas";
+import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { marcarCronicaVista } from "./Jugador";
@@ -51,16 +52,21 @@ export function ChipsCanales({ activos, canal, elegir, contar }: { activos: Cana
 function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
+  // Misma consulta (y caché) que la cabecera: de aquí salen los bonificadores que se enseñan.
+  const ficha = useQuery({ queryKey: ["ficha", jugadorId], queryFn: () => fichaRevelada(jugadorId), enabled: nubeConfigurada });
+  const opciones = useMemo(() => opcionesTirada(ficha.data), [ficha.data]);
   const otros = (jugadores.data ?? []).filter((j) => j.activo && j.id !== jugadorId);
   const [tipo, setTipo] = useState<TipoPub>("charla");
   const [texto, setTexto] = useState("");
   const [con, setCon] = useState("");
-  const [habilidad, setHabilidad] = useState("");
-  const [tirada, setTirada] = useState("");
+  const [tirada, setTirada] = useState<Eleccion>(sinTirada);
   const [pide, setPide] = useState(false);
   const [privado, setPrivado] = useState(false);
   const def = defTipo(tipo)!;
-  const habilidadFija = typeof def.habilidad === "string" ? def.habilidad : null;
+  const solo = typeof def.tirada === "object" ? def.tirada.solo : undefined;
+  // Al cambiar de tipo, la tirada elegida puede no valer (Artesanía solo deja Artesanía).
+  const queValido = !!tirada.que && (!solo || tirada.que === `hab:${solo}` || tirada.que.startsWith(`hab:${solo}-`));
+  const que = def.tirada && queValido ? tirada.que : null;
 
   const enviar = useMutation({
     mutationFn: () =>
@@ -69,18 +75,19 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
         tipo,
         texto: texto.trim(),
         destinatario: def.conQuien ? con || null : null,
-        habilidad: habilidadFija ?? (def.habilidad ? habilidad || null : null),
-        tirada: def.tirada && tirada.trim() !== "" ? Number(tirada) : null,
+        que,
+        modo: tirada.modo,
+        extra: extraNum(tirada),
         pideMaster: def.master === "siempre" || (def.master === "opcional" && pide),
         privado,
       }),
     onSuccess: () => {
       setTexto("");
-      setTirada("");
+      setTirada(sinTirada);
       qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
     },
   });
-  const falta = !texto.trim() || (def.conQuien && !con);
+  const falta = !texto.trim() || (def.conQuien && !con) || (def.tirada === "obligatoria" && !que);
 
   return (
     <form
@@ -108,22 +115,16 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
             </select>
           </label>
         )}
-        {def.habilidad === true && (
-          <label>
-            <span className="etiqueta">Habilidad</span>
-            <select className="campo" value={habilidad} onChange={(e) => setHabilidad(e.target.value)}>
-              <option value="">—</option>
-              {HABILIDADES.map((h) => <option key={h.clave} value={h.nombre}>{h.nombre}</option>)}
-            </select>
-          </label>
-        )}
-        {def.tirada && (
-          <label className="escribir-tirada">
-            <span className="etiqueta">Tirada</span>
-            <input className="campo cifra" inputMode="numeric" placeholder="—" value={tirada} onChange={(e) => setTirada(e.target.value.replace(/[^0-9-]/g, ""))} />
-          </label>
-        )}
       </div>
+      {def.tirada && (
+        <ElegirTirada
+          opciones={opciones}
+          valor={queValido ? tirada : { ...tirada, que: "" }}
+          cambiar={setTirada}
+          obligatoria={def.tirada === "obligatoria"}
+          solo={solo}
+        />
+      )}
       <textarea className="campo" rows={3} maxLength={4000} placeholder={def.pista} value={texto} onChange={(e) => setTexto(e.target.value)} />
       <div className="escribir-opciones">
         {def.master === "opcional" && (
@@ -136,7 +137,9 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Solo para el máster
         </label>
       </div>
-      <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Enviando…" : `Publicar en #${canal.nombre}`}</button>
+      <button className="boton" disabled={falta || enviar.isPending}>
+        {enviar.isPending ? "Enviando…" : que && tirada.modo === "d20" ? `Tirar y publicar en #${canal.nombre}` : `Publicar en #${canal.nombre}`}
+      </button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </form>
   );

@@ -30,10 +30,20 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 
 const NOMBRE_TIPO: Record<string, string> = {
   pensamiento: "Pensamiento", charla: "Charla", accion: "Acción", entre_pj: "Con otro personaje",
-  comercio: "Comercio", trueque: "Trueque", prueba: "Prueba de habilidad", entrenamiento: "Entrenamiento",
+  comercio: "Comercio", trueque: "Trueque", prueba: "Prueba", entrenamiento: "Entrenamiento",
   artesania: "Artesanía", profesion: "Profesión", investigar: "Investigar", narracion: "Narración",
 };
 const SIEMPRE_MASTER = new Set(["comercio", "trueque", "prueba", "entrenamiento", "artesania", "profesion", "investigar"]);
+const sgn = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+/** "🎲 **Sigilo**: 14 +7 +2 = **23**" (con aviso de 20 o 1 natural). */
+function lineaDados(p: { habilidad: string; dado: number; bono: number; extra: number; modo: string; tirada: number }): string {
+  const toma = p.modo === "10" || p.modo === "20" ? `toma ${p.modo}: ` : "";
+  const cuenta = [String(p.dado), sgn(p.bono), ...(p.extra ? [sgn(p.extra)] : [])].join(" ");
+  const natural = p.modo === "d20" && p.dado === 20 ? " · ¡20 natural!" : p.modo === "d20" && p.dado === 1 ? " · 1 natural" : "";
+  return `🎲 **${p.habilidad}**: ${toma}${cuenta} = **${p.tirada}**${natural}`;
+}
+
 const RESULTADO: Record<string, string> = { exito: "Éxito", parcial: "Éxito parcial", fallo: "Fallo", sin_tirada: "Sin tirada" };
 
 
@@ -134,10 +144,10 @@ async function publicaciones(canales: CanalD[]) {
     else {
       const partes = [NOMBRE_TIPO[p.tipo] ?? p.tipo];
       if (p.destinatario) partes[0] += ` con ${nombres.get(p.destinatario) ?? p.destinatario}`;
-      if (p.habilidad) partes.push(p.habilidad);
-      if (p.tirada !== null) partes.push(`tirada ${p.tirada}`);
       texto = `**[${partes.join(" · ")}]** ${p.texto}`;
     }
+    if (p.dado !== null) texto = `${lineaDados(p)}
+${texto}`;
     if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
     let primero: string | null = null;
     for (const t of trozos(texto)) {
@@ -158,7 +168,7 @@ async function resoluciones(canales: CanalD[]) {
     }
     const titulo = p.estado === "rechazada" ? "Rechazada" : RESULTADO[p.resultado] ?? "Resuelta";
     const link = enlace(c, p.discord_id);
-    const lineas = [`**${titulo}** · ${p.autor}${link ? ` · ${link}` : ""}`];
+    const lineas = [`**${titulo}** · ${p.autor}${p.cd !== null && p.tirada !== null ? ` · ${p.tirada} contra CD ${p.cd}` : ""}${link ? ` · ${link}` : ""}`];
     if (p.respuesta_dm) lineas.push(...String(p.respuesta_dm).split("\n").map((l: string) => `> ${l}`));
     for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
       const cosas: string[] = [];
@@ -274,20 +284,27 @@ async function leer(canales: CanalD[]) {
       const pide = !!jugador && (SIEMPRE_MASTER.has(x.tipo) || (["accion", "entre_pj"].includes(x.tipo) && x.pideMaster));
       const autor = jugador ? (await nombresPJ([jugador])).get(jugador) ?? visible : visible;
 
-      await db.from("publicaciones").upsert({
+      const { data: nueva } = await db.from("publicaciones").upsert({
         canal_id: c.canal_id,
         jugador_id: jugador,
         autor: autor.slice(0, 80),
         tipo: x.tipo,
         texto: (x.texto || crudo).slice(0, 4000),
         destinatario,
-        habilidad: ["prueba", "artesania", "profesion", "investigar"].includes(x.tipo) ? x.habilidad : null,
-        tirada: x.tirada,
+        // Si lo escribe un jugador asignado, la base de datos tira (publicacion_tirada).
+        que: jugador ? x.que : null,
+        modo: x.modo,
+        extra: x.extra,
         estado: pide ? "pendiente" : "libre",
         origen: "discord",
         discord_id: msg.id,
         created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
-      }, { onConflict: "discord_id", ignoreDuplicates: true });
+      }, { onConflict: "discord_id", ignoreDuplicates: true }).select("habilidad, dado, bono, extra, modo, tirada");
+      // El dado lo ha tirado la base de datos: se contesta en el canal con el resultado.
+      const fila = nueva?.[0];
+      if (fila?.dado != null && c.webhook_url) {
+        await porWebhook(c.webhook_url, { username: "Dados", content: `${autor} · ${lineaDados(fila)}` });
+      }
     }
     const ultimo = msgs.length ? msgs[msgs.length - 1].id : c.ultimo_mensaje;
     await db.from("canales_discord").update({ ultimo_mensaje: ultimo, leido_at: new Date().toISOString() }).eq("canal_id", c.canal_id);

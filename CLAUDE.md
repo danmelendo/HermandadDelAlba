@@ -12,7 +12,8 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
 - **Base de datos COMPARTIDA con Roleros** (mismo proyecto de Supabase). Lee [supabase/README.md](supabase/README.md) antes de tocar SQL.
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
-  - El esquema base está en las migraciones de Roleros. Aquí solo está [la migración propia](supabase/migrations/20261202000000_cronica_tablon_foundry.sql), que redefine `get_ficha_revelada`.
+  - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
+  - Si reaplicas una, **reaplica las dos y en orden**: la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -23,11 +24,12 @@ src/
   router.tsx            /  ·  /instalar  ·  /j/$id (ficha, petate, crónica, tablón, diario, cuestionario)  ·  /master  ·  /master/cronica  ·  /master/tablon  ·  /master/conexiones  ·  /master/$id
   lib/api.ts            TODAS las llamadas a Supabase, tipadas
   lib/campana.ts        CAMPANA: la de esta app
-  lib/cronica.ts        tipos de publicación (quién pide máster), resultados, estados de misión
+  lib/cronica.ts        tipos de publicación (quién pide máster y si llevan tirada), resultados, estados de misión
+  lib/tiradas.ts        qué puede tirar un personaje (con su bonificador), desglose y sugerencia por CD
   lib/foundry/pf1.ts    actor de Foundry (pf1) → ficha + oro + objetos del petate
   lib/ficha.ts          ESQUEMA de la ficha, HABILIDADES, conTotales()
   lib/reglas/           datos del Manual básico de PF1e para el asistente del biombo
-  components/           Publicacion (tarjeta de la crónica), ImportarFoundry, Asistente, Retrato, Ojo…
+  components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
 supabase/migrations/    lo propio de la Hermandad (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
@@ -48,7 +50,12 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - Tipos en `lib/cronica.ts`. El servidor (`publicar`) decide si pide máster: comercio, trueque, pruebas, entrenamiento, artesanía, profesión e investigar, siempre; charla y pensamiento, nunca; acción y «con otro personaje», si lo marca la casilla.
   - Lo privado («solo para el máster») no lo ven los demás jugadores ni sale a Discord.
   - El máster resuelve con `resolver_publicacion`, que es **atómica**: resultado (desplegable), respuesta, oro y objetos para el autor y el destinatario, y traspasos de objetos entre los dos petates. No lo repartas en llamadas sueltas.
-- **No se tiran dados.** El jugador puede apuntar lo que sacó (`tirada`); la app no tira nada.
+- **Las tiradas las hace el servidor, nunca el móvil** ([20261203000000_tiradas.sql](supabase/migrations/20261203000000_tiradas.sql)). A diferencia de Roleros, aquí sí se tira.
+  - El jugador (o Discord) solo dice QUÉ tira (`que`: `hab:sigilo`, `salv:fort`, `car:fue`, `ini`, `bmc` o `d20`), si toma 10 o 20 (`modo`, solo en habilidades y características) y los modificadores de la situación (`extra`).
+  - El trigger `publicacion_tirada` tira el d20 y saca el bonificador de la ficha guardada (`preparar_tirada`): el total de la habilidad ya lleva atributo, rangos, clase y penalizador de armadura. Lo que llegue en `dado`, `bono` o `tirada` se ignora.
+  - Sin rangos no se puede usar una habilidad que pide entrenamiento.
+  - El máster puede tirar por el jugador una vez (`tirar_en_publicacion`) y pone la CD al resolver. La app sugiere éxito o fallo; en salvaciones, el 20 natural siempre pasa y el 1 siempre falla.
+  - Lo que se ofrece en el desplegable sale de `lib/tiradas.ts`: solo es para enseñarlo, la cuenta buena es la del servidor.
 - **Discord sin servidor:**
   - `avisar_discord()` llama a la Edge Function con la URL y la clave de Vault; la llaman pg_cron cada minuto y los triggers.
   - La función toma `discord_cerrojo` (una pasada a la vez), manda por webhook lo marcado `a_discord` / `resolucion_a_discord`, anuncia las misiones en el canal con `tablon` y lee los canales.
@@ -65,7 +72,15 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 
 ## Aspecto
 
-El de Roleros, de libro antiguo: cuero (`--cuero`), tarjetas de pergamino (`.pagina`), Cinzel, EB Garamond y UnifrakturMaguntia servidas desde la app. Los iconos de `public/pwa` todavía son los de Roleros.
+El de Roleros, de libro antiguo: cuero (`--cuero`) y tarjetas de pergamino (`.pagina`). Pero con letra para leer en el móvil (Dan dijo que la de Roleros era poco legible):
+
+- **Alegreya** para el texto, a 17 px: letra de libro con el ojo grande. Sustituye a EB Garamond.
+- **Cinzel** para títulos, etiquetas y botones, **nunca por debajo de 0,7 rem**.
+- **Nada de góticas:** la fraktur del título y de la capitular era ilegible.
+
+Las fuentes se sirven desde la app (`@fontsource`, subconjunto latin). Los iconos de `public/pwa` todavía son los de Roleros.
+
+Para mirar el móvil con Chrome sin ventana: no baja de 500 px de ancho y recorta la captura. Mete la app en un `<iframe>` de 390 px.
 
 ## Estado (2026-12-02)
 
