@@ -190,6 +190,11 @@ export type Publicacion = {
   texto: string;
   destinatario: string | null;
   destinatario_nombre: string | null;
+  para: string | null;             // a quién va (la petición de tirada; la respuesta del máster)
+  para_nombre: string | null;
+  responde_a: number | null;       // la publicación a la que contesta
+  responde_a_autor: string | null;
+  responde_a_texto: string | null;
   habilidad: string | null;   // nombre de lo que se tiró ("Sigilo")
   tirada: number | null;      // total
   que: string | null;         // 'hab:sigilo', 'salv:fort'…
@@ -198,9 +203,11 @@ export type Publicacion = {
   bono: number | null;
   extra: number;
   dados: number[] | null;     // cada dado de una fórmula (2d6 → [4, 1]); el d20 va en `dado`
-  cd: number | null;
+  cd: number | null;               // en una petición, oculta (null) hasta que se cierra, salvo cd_visible
+  cd_visible: boolean;
   privado: boolean;
-  estado: "libre" | "pendiente" | "resuelta" | "rechazada";
+  /** pendiente: le toca al máster · espera: le toca tirar al jugador · vista: cerrada sin más. */
+  estado: "libre" | "pendiente" | "espera" | "resuelta" | "rechazada" | "vista";
   resultado: string | null;
   respuesta_dm: string | null;
   efectos: Efecto[];
@@ -208,15 +215,12 @@ export type Publicacion = {
   created_at: string;
   resuelta_at: string | null;
 };
+/** El jugador solo dice lo que quiere hacer: qué se tira y si interviene el máster lo decide el máster. */
 export type NuevaPublicacion = {
   canal: number;
   tipo: string;
   texto: string;
   destinatario?: string | null;
-  que?: string | null;
-  modo?: "d20" | "10" | "20";
-  extra?: number;
-  pideMaster?: boolean;
   privado?: boolean;
 };
 export type Mision = {
@@ -243,8 +247,7 @@ export async function cronica(jugadorId: string, canal: number, antes?: number):
 export async function publicar(jugadorId: string, p: NuevaPublicacion): Promise<number> {
   return ok(await supabase.rpc("publicar", {
     p_jugador: jugadorId, p_canal: p.canal, p_tipo: p.tipo, p_texto: p.texto,
-    p_destinatario: p.destinatario ?? null, p_que: p.que ?? null, p_modo: p.modo ?? "d20", p_extra: p.extra ?? 0,
-    p_pide_master: !!p.pideMaster, p_privado: !!p.privado,
+    p_destinatario: p.destinatario ?? null, p_privado: !!p.privado,
   }));
 }
 
@@ -252,8 +255,14 @@ export async function retirarPublicacion(jugadorId: string, id: number): Promise
   ok(await supabase.rpc("retirar_publicacion", { p_jugador: jugadorId, p_id: id }));
 }
 
-export async function ultimaResolucion(jugadorId: string): Promise<string | null> {
-  return ok(await supabase.rpc("ultima_resolucion", { p_jugador: jugadorId })) ?? null;
+/** Tiradas que le ha pedido el máster y aún no ha tirado, y cuándo le contestó por última vez. */
+export async function misAvisos(jugadorId: string): Promise<{ tiradas: number; resuelta_at: string | null }> {
+  return ok(await supabase.rpc("mis_avisos", { p_jugador: jugadorId })) ?? { tiradas: 0, resuelta_at: null };
+}
+
+/** Tira lo que le ha pedido el máster. Tira el servidor, con su ficha. */
+export async function tirarPeticion(jugadorId: string, id: number): Promise<void> {
+  ok(await supabase.rpc("tirar_peticion", { p_jugador: jugadorId, p_id: id }));
 }
 
 export async function tablero(jugadorId: string): Promise<Mision[]> {
@@ -277,10 +286,26 @@ export async function cronicaMaster(canal: number): Promise<Publicacion[]> {
   return filas.reverse();
 }
 
-/** Lo que espera al máster en los canales dados (los de una campaña). */
+/** Lo abierto en los canales dados: lo que espera al máster ('pendiente') y lo que espera una tirada ('espera'). */
 export async function publicacionesPendientes(canales: number[]): Promise<Publicacion[]> {
   if (!canales.length) return [];
-  return ok(await supabase.from("publicaciones").select("*").eq("estado", "pendiente").in("canal_id", canales).order("id"));
+  return ok(await supabase.from("publicaciones").select("*").in("estado", ["pendiente", "espera"]).in("canal_id", canales).order("id"));
+}
+
+/** Lo que cuelga de unas publicaciones (peticiones de tirada y respuestas del máster). */
+export async function hilosDe(ids: number[]): Promise<Publicacion[]> {
+  if (!ids.length) return [];
+  return ok(await supabase.from("publicaciones").select("*").in("responde_a", ids).order("id"));
+}
+
+/** Pide una tirada a un jugador. La CD puede ir oculta. */
+export async function pedirTirada(id: number, para: string, que: string, modo: "d20" | "10" | "20", extra: number, cd: number | null, cdVisible: boolean, texto: string): Promise<void> {
+  ok(await supabase.rpc("pedir_tirada", { p_publicacion: id, p_para: para, p_que: que, p_modo: modo, p_extra: extra, p_cd: cd, p_cd_visible: cdVisible, p_texto: texto }));
+}
+
+/** Contestar sin cerrar (una narración que cuelga de la publicación). */
+export async function contestarPublicacion(id: number, texto: string, autor = "El máster"): Promise<void> {
+  ok(await supabase.rpc("contestar_publicacion", { p_publicacion: id, p_texto: texto, p_autor: autor }));
 }
 
 /** Con `que` ('d20' o 'dados:NdM'), la base de datos tira al insertar (un PNJ no tiene ficha). */
@@ -294,7 +319,7 @@ export async function borrarPublicacion(id: number): Promise<void> {
 
 export type EfectoPedido = { jugador: string; oro?: number; objetos?: ObjetoDado[]; traspasos?: { inventario_id: number; cantidad: number }[] };
 
-export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada", resultado: string | null, respuesta: string, efectos: EfectoPedido[], cd: number | null): Promise<void> {
+export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada" | "vista", resultado: string | null, respuesta: string, efectos: EfectoPedido[], cd: number | null): Promise<void> {
   ok(await supabase.rpc("resolver_publicacion", { p_id: id, p_estado: estado, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos, p_cd: cd }));
 }
 

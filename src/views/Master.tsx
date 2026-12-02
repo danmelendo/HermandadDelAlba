@@ -58,7 +58,7 @@ export function Master() {
     enabled: esMaster && canales.isSuccess,
     refetchInterval: 60_000,
   });
-  const nPend = pendientes.data?.length ?? 0;
+  const nPend = (pendientes.data ?? []).filter((p) => p.estado === "pendiente").length; // lo que espera una tirada no le toca al máster
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: esMaster });
 
   return (

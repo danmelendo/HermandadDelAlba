@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { cronica, fichaRevelada, listarCanales, listarJugadores, publicar, retirarPublicacion, type Canal, type Publicacion } from "../lib/api";
+import { cronica, listarCanales, listarJugadores, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
-import { opcionesTirada } from "../lib/tiradas";
-import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { escena } from "../lib/escenas";
@@ -65,21 +63,12 @@ export function ChipsCanales({ activos, canal, elegir, contar }: { activos: Cana
 function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
-  // Misma consulta (y caché) que la cabecera: de aquí salen los bonificadores que se enseñan.
-  const ficha = useQuery({ queryKey: ["ficha", jugadorId], queryFn: () => fichaRevelada(jugadorId), enabled: nubeConfigurada });
-  const opciones = useMemo(() => opcionesTirada(ficha.data), [ficha.data]);
   const otros = (jugadores.data ?? []).filter((j) => j.activo && j.id !== jugadorId);
   const [tipo, setTipo] = useState<TipoPub>("charla");
   const [texto, setTexto] = useState("");
   const [con, setCon] = useState("");
-  const [tirada, setTirada] = useState<Eleccion>(sinTirada);
-  const [pide, setPide] = useState(false);
   const [privado, setPrivado] = useState(false);
   const def = defTipo(tipo)!;
-  const solo = typeof def.tirada === "object" ? def.tirada.solo : undefined;
-  // Al cambiar de tipo, la tirada elegida puede no valer (Artesanía solo deja Artesanía).
-  const queValido = !!tirada.que && (!solo || tirada.que === `hab:${solo}` || tirada.que.startsWith(`hab:${solo}-`));
-  const que = def.tirada && queValido ? tirada.que : null;
 
   const enviar = useMutation({
     mutationFn: () =>
@@ -88,19 +77,14 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
         tipo,
         texto: texto.trim(),
         destinatario: def.conQuien ? con || null : null,
-        que,
-        modo: tirada.modo,
-        extra: extraNum(tirada),
-        pideMaster: def.master === "siempre" || (def.master === "opcional" && pide),
         privado,
       }),
     onSuccess: () => {
       setTexto("");
-      setTirada(sinTirada);
       qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
     },
   });
-  const falta = !texto.trim() || (def.conQuien && !con) || (def.tirada === "obligatoria" && !que);
+  const falta = !texto.trim() || (def.conQuien && !con);
 
   return (
     <form
@@ -129,32 +113,29 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           </label>
         )}
       </div>
-      {def.tirada && (
-        <ElegirTirada
-          opciones={opciones}
-          valor={queValido ? tirada : { ...tirada, que: "" }}
-          cambiar={setTirada}
-          obligatoria={def.tirada === "obligatoria"}
-          solo={solo}
-        />
-      )}
       <textarea className="campo" rows={3} maxLength={4000} placeholder={def.pista} value={texto} onChange={(e) => setTexto(e.target.value)} />
       <div className="escribir-opciones">
-        {def.master === "opcional" && (
-          <label className="casilla-linea">
-            <input type="checkbox" checked={pide} onChange={(e) => setPide(e.target.checked)} /> Que lo resuelva el máster
-          </label>
-        )}
-        {def.master === "siempre" && <span className="nota">Lo resuelve el máster.</span>}
+        {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
         <label className="casilla-linea">
           <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Solo para el máster
         </label>
       </div>
-      <button className="boton" disabled={falta || enviar.isPending}>
-        {enviar.isPending ? "Enviando…" : que && tirada.modo === "d20" ? `Tirar y publicar en #${canal.nombre}` : `Publicar en #${canal.nombre}`}
-      </button>
+      <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Enviando…" : `Publicar en #${canal.nombre}`}</button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </form>
+  );
+}
+
+/** El botón de tirar lo que te ha pedido el máster. */
+function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => void }) {
+  const tirar = useMutation({ mutationFn: () => tirarPeticion(jugadorId, p.id), onSuccess: alTirar });
+  return (
+    <div className="tirar-peticion">
+      <button className="boton" disabled={tirar.isPending} onClick={() => tirar.mutate()}>
+        🎲 {tirar.isPending ? "Tirando…" : p.modo === "d20" ? `Tirar ${p.habilidad ?? ""}` : `Tomar ${p.modo} en ${p.habilidad ?? ""}`}
+      </button>
+      {tirar.error && <p className="error">{tirar.error.message}</p>}
+    </div>
   );
 }
 
@@ -206,7 +187,18 @@ function Hilo({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           key={p.id}
           p={p}
           pie={
-            p.jugador_id === jugadorId && (p.estado === "libre" || p.estado === "pendiente") && (
+            p.tipo === "peticion" ? (
+              p.para === jugadorId && p.tirada === null && (
+                <BotonTirar
+                  jugadorId={jugadorId}
+                  p={p}
+                  alTirar={() => {
+                    qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
+                    qc.invalidateQueries({ queryKey: ["avisos", jugadorId] });
+                  }}
+                />
+              )
+            ) : p.jugador_id === jugadorId && (p.estado === "libre" || p.estado === "pendiente") && (
               <button
                 className="boton chico secundario pub-retirar"
                 disabled={retirar.isPending}

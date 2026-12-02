@@ -33,7 +33,6 @@ const NOMBRE_TIPO: Record<string, string> = {
   comercio: "Comercio", trueque: "Trueque", prueba: "Prueba", entrenamiento: "Entrenamiento",
   artesania: "Artesanía", profesion: "Profesión", investigar: "Investigar", narracion: "Narración",
 };
-const SIEMPRE_MASTER = new Set(["comercio", "trueque", "prueba", "entrenamiento", "artesania", "profesion", "investigar"]);
 const sgn = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** "🎲 **Sigilo**: 14 +7 +2 = **23**" (con aviso de 20 o 1 natural), o "🎲 **2d6**: 4 + 1 +3 = **8**". */
@@ -132,11 +131,30 @@ async function webhooks(canales: CanalD[]) {
 async function publicaciones(canales: CanalD[]) {
   const { data } = await db.from("publicaciones").select("*").eq("a_discord", true).order("id").limit(25);
   const pubs = data ?? [];
-  const nombres = await nombresPJ(pubs.map((p) => p.destinatario).filter(Boolean));
+  const nombres = await nombresPJ(pubs.flatMap((p) => [p.destinatario, p.para]).filter(Boolean));
   for (const p of pubs) {
     const c = canales.find((x) => x.canal_id === p.canal_id);
     if (!c?.webhook_url) {
       await db.from("publicaciones").update({ a_discord: false }).eq("id", p.id);
+      continue;
+    }
+    // Petición de tirada: se menciona a quien tiene que tirar (si se sabe quién es en Discord).
+    if (p.tipo === "peticion") {
+      const { data: d } = await db.from("discord_autores").select("discord_id").eq("jugador_id", p.para).maybeSingle();
+      const quien = nombres.get(p.para) ?? "Alguien";
+      const partes = [`🎲 ${d?.discord_id ? `<@${d.discord_id}> ` : ""}**${quien}**, tira **${p.habilidad}**`];
+      if (p.modo !== "d20") partes.push(` (tomando ${p.modo})`);
+      if (p.extra) partes.push(` con ${sgn(p.extra)}`);
+      if (p.cd_visible && p.cd !== null) partes.push(` · CD ${p.cd}`);
+      const lineas = [partes.join("") + "."];
+      if (p.texto && p.texto !== "Tira.") lineas.push(p.texto);
+      lineas.push("-# Escribe «tiro» en este canal, o pulsa Tirar en la web.");
+      const m = await porWebhook(c.webhook_url, {
+        username: "El máster",
+        content: lineas.join("\n"),
+        allowed_mentions: { users: d?.discord_id ? [d.discord_id] : [] },
+      });
+      await db.from("publicaciones").update({ a_discord: false, discord_id: m.id }).eq("id", p.id);
       continue;
     }
     let texto: string;
@@ -163,6 +181,13 @@ async function resoluciones(canales: CanalD[]) {
   for (const p of data ?? []) {
     const c = canales.find((x) => x.canal_id === p.canal_id);
     if (!c?.webhook_url) {
+      await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
+      continue;
+    }
+    // Una tirada pedida que el jugador acaba de tirar: el resultado.
+    if (p.tipo === "peticion") {
+      const quien = (await nombresPJ([p.para])).get(p.para) ?? "Alguien";
+      await porWebhook(c.webhook_url, { username: "Dados", content: `${quien} · ${lineaDados(p)}` });
       await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
       continue;
     }
@@ -273,6 +298,20 @@ async function leer(canales: CanalD[]) {
 
       const { data: yo } = await db.from("discord_autores").select("jugador_id").eq("discord_id", msg.author.id).eq("campana_id", campana).maybeSingle();
       const jugador = yo?.jugador_id ?? null;
+
+      // «tiro»: tira la petición más antigua que el máster le tiene pendiente en este canal.
+      if (jugador && /^\s*(tiro|tirar|tiro el dado|🎲)\s*[.!]*\s*$/i.test(crudo)) {
+        const { data: pet } = await db.from("publicaciones").select("id")
+          .eq("canal_id", c.canal_id).eq("tipo", "peticion").eq("para", jugador).is("tirada", null)
+          .order("id").limit(1).maybeSingle();
+        if (pet) {
+          // Tira la base de datos; el resultado sale en Discord en el paso de resoluciones.
+          const { error } = await db.rpc("tirar_peticion", { p_jugador: jugador, p_id: pet.id });
+          if (error) await porWebhook(c.webhook_url!, { username: "Dados", content: `No se ha podido tirar: ${error.message}` });
+          continue;
+        }
+      }
+
       const x = interpretar(crudo);
       let destinatario: string | null = null;
       for (const men of msg.mentions ?? []) {
@@ -281,31 +320,25 @@ async function leer(canales: CanalD[]) {
       }
       if (x.tipo === "trueque" && !destinatario) x.tipo = "comercio";
       if (x.tipo === "entre_pj" && !destinatario) x.tipo = "accion";
-      const pide = !!jugador && (SIEMPRE_MASTER.has(x.tipo) || (["accion", "entre_pj"].includes(x.tipo) && x.pideMaster));
+      // Decide el máster: lo que no es hablar o pensar le espera. Los jugadores no tiran por su
+      // cuenta (las tiradas las pide el máster); "prueba:" es una intención como cualquier otra.
+      if (x.tipo === "prueba") x.tipo = "accion";
+      const pide = !!jugador && !["pensamiento", "charla"].includes(x.tipo);
       const autor = jugador ? (await nombresPJ([jugador])).get(jugador) ?? visible : visible;
 
-      const { data: nueva } = await db.from("publicaciones").upsert({
+      await db.from("publicaciones").upsert({
         canal_id: c.canal_id,
         jugador_id: jugador,
         autor: autor.slice(0, 80),
         tipo: x.tipo,
         texto: (x.texto || crudo).slice(0, 4000),
         destinatario,
-        // Si lo escribe un jugador asignado, la base de datos tira (publicacion_tirada).
-        // Sin jugador asignado solo d20 y fórmulas (no hay ficha de la que sacar bonificadores).
-        que: jugador || x.que === "d20" || x.que?.startsWith("dados:") ? x.que : null,
-        modo: x.modo,
-        extra: x.extra,
+        que: null,
         estado: pide ? "pendiente" : "libre",
         origen: "discord",
         discord_id: msg.id,
         created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
-      }, { onConflict: "discord_id", ignoreDuplicates: true }).select("habilidad, dado, bono, extra, modo, tirada, dados");
-      // El dado lo ha tirado la base de datos: se contesta en el canal con el resultado.
-      const fila = nueva?.[0];
-      if (fila?.tirada != null && c.webhook_url) {
-        await porWebhook(c.webhook_url, { username: "Dados", content: `${autor} · ${lineaDados(fila)}` });
-      }
+      }, { onConflict: "discord_id", ignoreDuplicates: true });
     }
     const ultimo = msgs.length ? msgs[msgs.length - 1].id : c.ultimo_mensaje;
     await db.from("canales_discord").update({ ultimo_mensaje: ultimo, leido_at: new Date().toISOString() }).eq("canal_id", c.canal_id);

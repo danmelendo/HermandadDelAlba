@@ -2,13 +2,70 @@ import type { ReactNode } from "react";
 import type { Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
-import { cuenta, cuentaDados, sugerir } from "../lib/tiradas";
+import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
+
+/** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
+function Dados({ p }: { p: Publicacion }) {
+  if (p.tirada === null) return null;
+  if (p.dados) {
+    return (
+      <p className="dados">
+        <span className="dados-que">🎲 {p.habilidad}</span>
+        <span className="dados-cuenta">{cuentaDados(p.dados, p.extra)} =</span>
+        <b className="dados-total">{p.tirada}</b>
+      </p>
+    );
+  }
+  if (p.dado === null || p.bono === null) return null;
+  return (
+    <p className={`dados ${p.modo === "d20" && p.dado === 20 ? "natural-20" : ""} ${p.modo === "d20" && p.dado === 1 ? "natural-1" : ""}`}>
+      <span className="dados-que">🎲 {p.habilidad}</span>
+      <span className="dados-cuenta">{cuenta(p.dado, p.bono, p.extra, p.modo)} =</span>
+      <b className="dados-total">{p.tirada}</b>
+      {p.cd !== null && (
+        <span className={`dados-cd ${sugerir(p.tirada, p.cd, p.que, p.dado, p.modo) === "exito" ? "gana" : "pierde"}`}>CD {p.cd}</span>
+      )}
+    </p>
+  );
+}
 
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto). */
 export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode }) {
-  const narracion = p.tipo === "narracion" || p.origen === "master";
+  const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
+  const respuesta = p.responde_a !== null && p.responde_a_autor && (
+    <p className="pub-responde">
+      en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && <>: «{p.responde_a_texto}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
+    </p>
+  );
+
+  // La petición de tirada: qué tiene que tirar quién; luego, lo que salió.
+  if (p.tipo === "peticion") {
+    return (
+      <article className={`pagina pub pub-peticion pub-master ${p.tirada === null ? "por-tirar" : ""}`}>
+        <div className="pub-cabeza">
+          <span className="pub-autor">{p.autor}</span>
+          <span className="etiqueta pub-meta">
+            Tirada pedida · {haceCuanto(p.created_at)}
+            {p.privado && <> · en privado</>}
+          </span>
+          {p.tirada === null && <span className="sello espera">Por tirar</span>}
+        </div>
+        {respuesta}
+        <p className="peticion-que">
+          <b>{p.para_nombre ?? "¿?"}</b>, tira <b>{p.habilidad}</b>
+          {p.modo !== "d20" && <> (tomando {p.modo})</>}
+          {p.extra ? <> con {signo(p.extra)}</> : null}
+          {p.cd !== null && <> · CD {p.cd}</>}
+        </p>
+        {p.texto && p.texto !== "Tira." && <p className="pub-texto">{p.texto}</p>}
+        <Dados p={p} />
+        {pie}
+      </article>
+    );
+  }
+
   return (
-    <article className={`pagina pub pub-${p.tipo} ${narracion ? "pub-master" : ""}`} style={{ borderLeftColor: p.color ?? undefined }}>
+    <article className={`pagina pub pub-${p.tipo} ${delMaster ? "pub-master" : ""}`} style={{ borderLeftColor: p.color ?? undefined }}>
       <div className="pub-cabeza">
         <span className="pub-autor" style={{ color: p.color ?? undefined }}>{p.autor}</span>
         <span className="etiqueta pub-meta">
@@ -18,25 +75,10 @@ export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode
           {p.origen === "discord" && <> · Discord</>}
           {p.privado && <> · solo el máster</>}
         </span>
-        {p.estado !== "libre" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
+        {p.estado !== "libre" && p.estado !== "vista" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>
-      {p.dados && p.tirada !== null && (
-        <p className="dados">
-          <span className="dados-que">🎲 {p.habilidad}</span>
-          <span className="dados-cuenta">{cuentaDados(p.dados, p.extra)} =</span>
-          <b className="dados-total">{p.tirada}</b>
-        </p>
-      )}
-      {p.dado !== null && p.bono !== null && (
-        <p className={`dados ${p.modo === "d20" && p.dado === 20 ? "natural-20" : ""} ${p.modo === "d20" && p.dado === 1 ? "natural-1" : ""}`}>
-          <span className="dados-que">🎲 {p.habilidad}</span>
-          <span className="dados-cuenta">{cuenta(p.dado, p.bono, p.extra, p.modo)} =</span>
-          <b className="dados-total">{p.tirada}</b>
-          {p.cd !== null && (
-            <span className={`dados-cd ${sugerir(p.tirada, p.cd, p.que, p.dado, p.modo) === "exito" ? "gana" : "pierde"}`}>CD {p.cd}</span>
-          )}
-        </p>
-      )}
+      {respuesta}
+      <Dados p={p} />
       <p className="pub-texto">{p.texto}</p>
       {(p.respuesta_dm || p.resultado) && (
         <blockquote className="respuesta-dm">
