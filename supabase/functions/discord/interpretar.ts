@@ -10,7 +10,8 @@ const PREFIJOS: [RegExp, string][] = [
   [/^(con|entre ?pj)$/, "entre_pj"],
   [/^(comercio|compro|vendo|compra|venta)$/, "comercio"],
   [/^(trueque|cambio)$/, "trueque"],
-  [/^(prueba|tirada|tiro|salvacion|salv)$/, "prueba"],
+  [/^(prueba|tirada|tiro|salvacion|salv|dados)$/, "prueba"],
+  [/^(ataque|ataco|combate)$/, "accion"],
   [/^(entrenamiento|entreno|entrenar)$/, "entrenamiento"],
   [/^(artesania)$/, "artesania"],
   [/^(profesion|trabajo)$/, "profesion"],
@@ -35,6 +36,8 @@ const TIRADAS: [string, string][] = ([
   ["fortaleza", "salv:fort"], ["reflejos", "salv:ref"], ["voluntad", "salv:vol"],
   ["fuerza", "car:fue"], ["destreza", "car:des"], ["constitucion", "car:con"], ["inteligencia", "car:int"],
   ["sabiduria", "car:sab"], ["carisma", "car:car"], ["iniciativa", "ini"], ["bmc", "bmc"], ["maniobra", "bmc"], ["d20", "d20"],
+  ["ataque a distancia", "ataque:dist"], ["a distancia", "ataque:dist"], ["distancia", "ataque:dist"],
+  ["ataque cuerpo a cuerpo", "ataque:cac"], ["cuerpo a cuerpo", "ataque:cac"], ["ataque", "ataque:cac"],
 ] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
 
 /** Sin tildes, sin paréntesis y en minúsculas: "Conocimiento (Arcano)" → "conocimiento arcano". */
@@ -66,7 +69,15 @@ export function interpretar(texto: string): Interpretado {
   let que: string | null = null;
   let modo: "d20" | "10" | "20" = "d20";
   let extra = 0;
-  if (!["pensamiento", "charla"].includes(tipo)) {
+  // "ataque: …" sin decir cuál: cuerpo a cuerpo.
+  const esAtaque = !!m && /^(ataque|ataco|combate)$/.test(llanear(m[1].trim()));
+  // Una fórmula en cualquier sitio ("2d6+3", "1d8 − 1"): eso es lo que se tira.
+  // (En charla y pensamientos no se tira nada, aunque salga "1d20" en el texto.)
+  const dados = /\b([1-9]|1[0-9]|20)d(2|3|4|6|8|10|12|20|100)\b\s*(?:([+\-−])\s*(\d{1,2})\b)?/i.exec(resto);
+  if (dados && !["pensamiento", "charla"].includes(tipo)) {
+    que = dados[1] === "1" && dados[2] === "20" ? "d20" : `dados:${dados[1]}d${dados[2]}`;
+    if (dados[3]) extra = (dados[3] === "+" ? 1 : -1) * Number(dados[4]);
+  } else if (!["pensamiento", "charla"].includes(tipo)) {
     // "salvación de reflejos", "tirada de sigilo"…: fuera la muletilla.
     const llano = llanear(resto).replace(/^\s*(salvacion|tirada|prueba)( de)?\s+/, "").trimStart();
     const hit = TIRADAS.find(([n]) => llano.startsWith(n) && !/[a-z]/.test(llano.charAt(n.length)));
@@ -77,6 +88,8 @@ export function interpretar(texto: string): Interpretado {
       if (mod) extra = (mod[1] === "+" ? 1 : -1) * Number(mod[2]);
     } else if (tipo === "artesania" || tipo === "profesion") {
       que = `hab:${tipo}`;
+    } else if (esAtaque) {
+      que = "ataque:cac";
     }
     const toma = /\btom(?:o|a|ar)\s*(10|20)\b/.exec(llanear(resto));
     if (que && toma && (que.startsWith("hab:") || que.startsWith("car:"))) modo = toma[1] as "10" | "20";

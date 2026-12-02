@@ -8,8 +8,8 @@ import { opcionesTirada } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
-import { CabeceraEscena } from "../components/Escena";
 import { escena } from "../lib/escenas";
+import { usePedirFondo } from "../lib/fondo";
 import { marcarCronicaVista } from "./Jugador";
 
 /* La crónica: lo que pasa en cada canal, escrito por los jugadores (aquí o en
@@ -34,15 +34,14 @@ export function useCanales() {
   return { canales, activos, canal, elegir };
 }
 
-/** Cabecera del canal: su ilustración (si tiene) con el nombre y la descripción encima. */
+/** Cabecera del canal: pone su fondo detrás de toda la app y enseña el nombre y la descripción. */
 export function CabeceraCanal({ canal }: { canal: Canal }) {
-  const e = escena(canal.escena);
-  if (!e) return canal.descripcion ? <p className="tenue-claro">{canal.descripcion}</p> : null;
+  usePedirFondo(escena(canal.escena)?.id);
   return (
-    <CabeceraEscena e={e}>
-      <span className="escena-titulo"># {canal.nombre}</span>
-      {canal.descripcion && <span className="escena-texto">{canal.descripcion}</span>}
-    </CabeceraEscena>
+    <div className="cabecera-canal">
+      <span className="cabecera-canal-nombre"># {canal.nombre}</span>
+      {canal.descripcion && <span className="cabecera-canal-texto">{canal.descripcion}</span>}
+    </div>
   );
 }
 

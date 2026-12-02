@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,7 +31,7 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
-supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas (el esquema base está en Roleros)
+supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
@@ -51,10 +51,15 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - Lo privado («solo para el máster») no lo ven los demás jugadores ni sale a Discord.
   - El máster resuelve con `resolver_publicacion`, que es **atómica**: resultado (desplegable), respuesta, oro y objetos para el autor y el destinatario, y traspasos de objetos entre los dos petates. No lo repartas en llamadas sueltas.
 - **Las tiradas las hace el servidor, nunca el móvil** ([20261203000000_tiradas.sql](supabase/migrations/20261203000000_tiradas.sql)). A diferencia de Roleros, aquí sí se tira.
-  - El jugador (o Discord) solo dice QUÉ tira (`que`: `hab:sigilo`, `salv:fort`, `car:fue`, `ini`, `bmc` o `d20`), si toma 10 o 20 (`modo`, solo en habilidades y características) y los modificadores de la situación (`extra`).
+  - El jugador (o Discord) solo dice QUÉ tira, si toma 10 o 20 (`modo`, solo en habilidades y características) y los modificadores de la situación (`extra`). Qué tira (`que`):
+    - `hab:sigilo`, `salv:fort`, `car:fue`, `ini` o `bmc`;
+    - `ataque:cac` o `ataque:dist` (ataque base + FUE / DES);
+    - `d20`;
+    - `dados:NdM`: cualquier fórmula, de 1 a 20 dados de 2, 3, 4, 6, 8, 10, 12, 20 o 100 caras, para el daño o lo que sea. Cada dado se guarda en `dados`; `dado` es solo el d20 natural.
+  - `d20` y `dados:` no necesitan ficha: los puede tirar el máster en sus publicaciones (un PNJ) y quien escriba en Discord sin estar asignado.
   - El trigger `publicacion_tirada` tira el d20 y saca el bonificador de la ficha guardada (`preparar_tirada`): el total de la habilidad ya lleva atributo, rangos, clase y penalizador de armadura. Lo que llegue en `dado`, `bono` o `tirada` se ignora.
   - Sin rangos no se puede usar una habilidad que pide entrenamiento.
-  - El máster puede tirar por el jugador una vez (`tirar_en_publicacion`) y pone la CD al resolver. La app sugiere éxito o fallo; en salvaciones, el 20 natural siempre pasa y el 1 siempre falla.
+  - El máster puede tirar una vez en cualquier publicación que no la traiga (`tirar_en_publicacion`): por el jugador o, sin personaje, un d20 o una fórmula. Pone la CD al resolver. La app sugiere éxito o fallo; en salvaciones, el 20 natural siempre pasa y el 1 siempre falla.
   - Lo que se ofrece en el desplegable sale de `lib/tiradas.ts`: solo es para enseñarlo, la cuenta buena es la del servidor.
 - **Discord sin servidor:**
   - `avisar_discord()` llama a la Edge Function con la URL y la clave de Vault; la llaman pg_cron cada minuto y los triggers.
@@ -81,13 +86,15 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - Lo dibuja [scripts/emblema.mjs](scripts/emblema.mjs) en [public/emblema.svg](public/emblema.svg), que es la única fuente: [Emblema.tsx](src/components/Emblema.tsx) lo enseña como imagen, es el favicon y de él salen los iconos de `public/pwa`.
   - Los iconos se generan con Chrome sin ventana a partir del SVG; no hay Pillow.
   - Nada de símbolos religiosos.
-- **Ilustraciones de la sede** ([src/assets/escenas](src/assets/escenas), [lib/escenas.ts](src/lib/escenas.ts)):
-  - sala común: canales General y Tablón, y la cabecera del Tablón de encargos, enfocada en el tablón de avisos;
-  - mercado: la portada, ante la entrada de la sede, y el canal Mercado;
-  - entrenamiento: el canal Entrenamiento.
-  - Cada canal elige la suya en `canales.escena` (el máster, en Conexiones).
-  - Los originales (PNG de 2,5 MB) se convierten a WebP de 640 y 1280 px (40-130 KB) con `sharp`, instalado en un directorio aparte, no en el proyecto.
-  - Para añadir otra: los dos WebP, la entrada en `ESCENAS` y el valor en el CHECK de `canales.escena`.
+- **Fondo = las ilustraciones de la sede, a pantalla completa** ([Fondo.tsx](src/components/Fondo.tsx), [lib/escenas.ts](src/lib/escenas.ts), [src/assets/escenas](src/assets/escenas)). Dan las quiere como fondo de toda la app, no como cabeceras.
+  - Va en un `div` fijo y no con `background-attachment: fixed`, que iOS no respeta.
+  - Está oscurecido, más abajo que arriba, para que se lea encima. Cambia con un fundido.
+  - **Sala común**: el fondo general (portada, tablón, despacho).
+  - **Mercado**: detrás del Equipo.
+  - **Sala de armas**: detrás de la Ficha.
+  - **En la crónica, el de cada canal** (`canales.escena`, que se elige en Conexiones): la pantalla lo pide con `usePedirFondo()`.
+  - Los originales (PNG de 2,5 MB, 1672 × 941) van en WebP al mismo tamaño (unos 170 KB), con `sharp` instalado en un directorio aparte, no en el proyecto. `foco` dice qué franja se ve en un móvil en vertical.
+  - Para añadir otra: el WebP, la entrada en `ESCENAS` y el valor en el CHECK de `canales.escena`.
 - **Letra para leer en el móvil** (Dan dijo que la de Roleros era poco legible):
   - **Alegreya** para el texto, a 17 px.
   - **Cinzel** para títulos, etiquetas y botones, **nunca por debajo de 0,7 rem**.

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
-import { cuenta, sugerir } from "../lib/tiradas";
+import { cuenta, cuentaDados, sugerir } from "../lib/tiradas";
 
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto). */
 export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode }) {
@@ -20,6 +20,13 @@ export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode
         </span>
         {p.estado !== "libre" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>
+      {p.dados && p.tirada !== null && (
+        <p className="dados">
+          <span className="dados-que">🎲 {p.habilidad}</span>
+          <span className="dados-cuenta">{cuentaDados(p.dados, p.extra)} =</span>
+          <b className="dados-total">{p.tirada}</b>
+        </p>
+      )}
       {p.dado !== null && p.bono !== null && (
         <p className={`dados ${p.modo === "d20" && p.dado === 20 ? "natural-20" : ""} ${p.modo === "d20" && p.dado === 1 ? "natural-1" : ""}`}>
           <span className="dados-que">🎲 {p.habilidad}</span>

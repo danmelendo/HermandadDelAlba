@@ -36,8 +36,9 @@ const NOMBRE_TIPO: Record<string, string> = {
 const SIEMPRE_MASTER = new Set(["comercio", "trueque", "prueba", "entrenamiento", "artesania", "profesion", "investigar"]);
 const sgn = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
-/** "🎲 **Sigilo**: 14 +7 +2 = **23**" (con aviso de 20 o 1 natural). */
-function lineaDados(p: { habilidad: string; dado: number; bono: number; extra: number; modo: string; tirada: number }): string {
+/** "🎲 **Sigilo**: 14 +7 +2 = **23**" (con aviso de 20 o 1 natural), o "🎲 **2d6**: 4 + 1 +3 = **8**". */
+function lineaDados(p: { habilidad: string; dado: number | null; bono: number; extra: number; modo: string; tirada: number; dados?: number[] | null }): string {
+  if (p.dados) return `🎲 **${p.habilidad}**: ${p.dados.join(" + ")}${p.extra ? ` ${sgn(p.extra)}` : ""} = **${p.tirada}**`;
   const toma = p.modo === "10" || p.modo === "20" ? `toma ${p.modo}: ` : "";
   const cuenta = [String(p.dado), sgn(p.bono), ...(p.extra ? [sgn(p.extra)] : [])].join(" ");
   const natural = p.modo === "d20" && p.dado === 20 ? " · ¡20 natural!" : p.modo === "d20" && p.dado === 1 ? " · 1 natural" : "";
@@ -146,8 +147,7 @@ async function publicaciones(canales: CanalD[]) {
       if (p.destinatario) partes[0] += ` con ${nombres.get(p.destinatario) ?? p.destinatario}`;
       texto = `**[${partes.join(" · ")}]** ${p.texto}`;
     }
-    if (p.dado !== null) texto = `${lineaDados(p)}
-${texto}`;
+    if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
     if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
     let primero: string | null = null;
     for (const t of trozos(texto)) {
@@ -292,17 +292,18 @@ async function leer(canales: CanalD[]) {
         texto: (x.texto || crudo).slice(0, 4000),
         destinatario,
         // Si lo escribe un jugador asignado, la base de datos tira (publicacion_tirada).
-        que: jugador ? x.que : null,
+        // Sin jugador asignado solo d20 y fórmulas (no hay ficha de la que sacar bonificadores).
+        que: jugador || x.que === "d20" || x.que?.startsWith("dados:") ? x.que : null,
         modo: x.modo,
         extra: x.extra,
         estado: pide ? "pendiente" : "libre",
         origen: "discord",
         discord_id: msg.id,
         created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
-      }, { onConflict: "discord_id", ignoreDuplicates: true }).select("habilidad, dado, bono, extra, modo, tirada");
+      }, { onConflict: "discord_id", ignoreDuplicates: true }).select("habilidad, dado, bono, extra, modo, tirada, dados");
       // El dado lo ha tirado la base de datos: se contesta en el canal con el resultado.
       const fila = nueva?.[0];
-      if (fila?.dado != null && c.webhook_url) {
+      if (fila?.tirada != null && c.webhook_url) {
         await porWebhook(c.webhook_url, { username: "Dados", content: `${autor} · ${lineaDados(fila)}` });
       }
     }

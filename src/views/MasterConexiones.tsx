@@ -54,7 +54,7 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
       <div className="rejilla-campos">
         <label><span className="etiqueta">Canal</span><input className="campo" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Taberna" /></label>
         <label>
-          <span className="etiqueta">Ilustración</span>
+          <span className="etiqueta">Fondo</span>
           <select className="campo" value={esc} onChange={(e) => setEsc(e.target.value)}>
             <option value="">Ninguna</option>
             {Object.values(ESCENAS).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}

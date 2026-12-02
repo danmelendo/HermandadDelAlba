@@ -19,7 +19,7 @@ import {
 import { RESULTADOS, TIPOS_PUB, defTipo, type Resultado } from "../lib/cronica";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
-import { opcionesTirada, sugerir } from "../lib/tiradas";
+import { opcionesTirada, SIN_FICHA, sugerir } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
@@ -87,11 +87,12 @@ function EfectosDe({ quien, otro, parte, cambiar }: { quien: Jugador; otro?: Jug
   );
 }
 
-/** El máster tira por el jugador: elige qué (con los bonificadores de su ficha) y tira el servidor. */
-function TirarPor({ p, autor }: { p: Publicacion; autor: Jugador }) {
+/** El máster tira en una publicación que no la traía: por el jugador (con los
+    bonificadores de su ficha) o, si no hay personaje, un d20 o una fórmula. Tira el servidor. */
+function TirarPor({ p, autor }: { p: Publicacion; autor?: Jugador }) {
   const qc = useQueryClient();
-  const ficha = useQuery({ queryKey: ["ficha-completa", autor.id], queryFn: () => fichaCompleta(autor.id) });
-  const opciones = useMemo(() => opcionesTirada(ficha.data?.datos), [ficha.data]);
+  const ficha = useQuery({ queryKey: ["ficha-completa", autor?.id], queryFn: () => fichaCompleta(autor!.id), enabled: !!autor });
+  const opciones = useMemo(() => (autor ? opcionesTirada(ficha.data?.datos) : SIN_FICHA), [autor, ficha.data]);
   const [eleccion, setEleccion] = useState<Eleccion>(sinTirada);
   const tirar = useMutation({
     mutationFn: () => tirarEnPublicacion(p.id, eleccion.que, eleccion.modo, extraNum(eleccion)),
@@ -99,7 +100,7 @@ function TirarPor({ p, autor }: { p: Publicacion; autor: Jugador }) {
   });
   return (
     <details className="tirar-por">
-      <summary className="etiqueta">🎲 Tirar por {autor.nombre}</summary>
+      <summary className="etiqueta">🎲 Tirar {autor ? `por ${autor.nombre}` : "dados"}</summary>
       <ElegirTirada opciones={opciones} valor={eleccion} cambiar={setEleccion} obligatoria />
       <button type="button" className="boton chico" disabled={!eleccion.que || tirar.isPending} onClick={() => tirar.mutate()}>
         {tirar.isPending ? "Tirando…" : eleccion.modo === "d20" ? "Tirar" : `Tomar ${eleccion.modo}`}
@@ -148,7 +149,7 @@ function Resolver({ p, jugadores, alCerrar }: { p: Publicacion; jugadores: Jugad
 
   return (
     <div className="responder">
-      {p.dado === null && autor && <TirarPor p={p} autor={autor} />}
+      {p.tirada === null && <TirarPor p={p} autor={autor} />}
       <div className="escribir-fila">
         {p.dado !== null && (
           <label>
@@ -216,10 +217,12 @@ function EscribirMaster({ canal }: { canal: number }) {
   const [tipo, setTipo] = useState("narracion");
   const [texto, setTexto] = useState("");
   const [privado, setPrivado] = useState(false);
+  const [tirada, setTirada] = useState<Eleccion>(sinTirada);
   const enviar = useMutation({
-    mutationFn: () => publicarComoMaster(canal, autor.trim() || "El máster", tipo, texto.trim(), privado),
+    mutationFn: () => publicarComoMaster(canal, autor.trim() || "El máster", tipo, texto.trim(), privado, tirada.que || null, extraNum(tirada)),
     onSuccess: () => {
       setTexto("");
+      setTirada(sinTirada);
       qc.invalidateQueries({ queryKey: ["cronica-master", canal] });
     },
   });
@@ -237,6 +240,7 @@ function EscribirMaster({ canal }: { canal: number }) {
           </select>
         </label>
       </div>
+      <ElegirTirada opciones={SIN_FICHA} valor={tirada} cambiar={setTirada} />
       <textarea className="campo" rows={3} maxLength={4000} placeholder="Lo que pasa…" value={texto} onChange={(e) => setTexto(e.target.value)} />
       <label className="casilla-linea">
         <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)

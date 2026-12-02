@@ -14,5 +14,11 @@ const casos = [
   "prueba: Iniciativa",
   "prueba: Fuerza para abrir la puerta, tomo 20",
   "prueba: Voluntad, tomo 10",
+  "ataque: le lanzo un tajo +1",
+  "ataque: a distancia, disparo al cuervo",
+  "accion: le golpeo, daño 1d8+3",
+  "tirada: 2d6 − 1",
+  "Hola, ¿tiramos 1d20?",
+  "accion: me lanzo al río 1d20",
 ];
 for (const c of casos) { const r = interpretar(c); console.log(JSON.stringify(c).padEnd(62), "→", r.tipo, r.que, r.modo, r.extra, r.pideMaster ? "#master" : ""); }

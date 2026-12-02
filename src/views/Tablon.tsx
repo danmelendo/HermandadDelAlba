@@ -3,8 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { apuntarseMision, tablero, type Mision } from "../lib/api";
 import { ESTADOS_MISION } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
-import { ESCENAS } from "../lib/escenas";
-import { CabeceraEscena } from "../components/Escena";
+
 
 /* El tablón de la Hermandad: los encargos que el máster ha clavado. Cada uno
    se apunta (o se borra) mientras la misión siga abierta. */
@@ -42,10 +41,10 @@ export function Tablon() {
   });
 
   const cabecera = (
-    <CabeceraEscena e={ESCENAS.sala} foco="10% 35%">
-      <span className="escena-titulo">Tablón de encargos</span>
-      <span className="escena-texto">Lo que la Hermandad ha clavado en la pared de la sala común.</span>
-    </CabeceraEscena>
+    <div className="cabecera-canal">
+      <span className="cabecera-canal-nombre">Tablón de encargos</span>
+      <span className="cabecera-canal-texto">Lo que la Hermandad ha clavado en la pared de la sala común.</span>
+    </div>
   );
   if (misiones.isLoading) return <>{cabecera}<p className="tenue-claro">Cargando…</p></>;
   if (misiones.error) return <>{cabecera}<p className="error-claro">{misiones.error.message}</p></>;

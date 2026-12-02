@@ -195,6 +195,7 @@ export type Publicacion = {
   dado: number | null;
   bono: number | null;
   extra: number;
+  dados: number[] | null;     // cada dado de una fórmula (2d6 → [4, 1]); el d20 va en `dado`
   cd: number | null;
   privado: boolean;
   estado: "libre" | "pendiente" | "resuelta" | "rechazada";
@@ -280,8 +281,9 @@ export async function publicacionesPendientes(canales: number[]): Promise<Public
   return ok(await supabase.from("publicaciones").select("*").eq("estado", "pendiente").in("canal_id", canales).order("id"));
 }
 
-export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false): Promise<void> {
-  ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master" }));
+/** Con `que` ('d20' o 'dados:NdM'), la base de datos tira al insertar (un PNJ no tiene ficha). */
+export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false, que: string | null = null, extra = 0): Promise<void> {
+  ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master", que, extra }));
 }
 
 export async function borrarPublicacion(id: number): Promise<void> {

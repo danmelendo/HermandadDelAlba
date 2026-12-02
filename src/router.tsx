@@ -14,10 +14,12 @@ import { MasterCronica } from "./views/MasterCronica";
 import { MasterTablon } from "./views/MasterTablon";
 import { MasterConexiones } from "./views/MasterConexiones";
 import { nubeConfigurada } from "./lib/supabase";
+import { Fondo } from "./components/Fondo";
 
 function Layout() {
   return (
     <div className="shell">
+      <Fondo />
       {!nubeConfigurada && (
         <p className="aviso">Sin conexión configurada: falta el <code>.env</code> con Supabase.</p>
       )}

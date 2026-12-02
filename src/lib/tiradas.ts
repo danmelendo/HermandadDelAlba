@@ -34,13 +34,31 @@ export function opcionesTirada(f: FichaDatos | null | undefined): OpcionTirada[]
   const at = esObjeto(d.atributos) ? d.atributos : {};
   for (const [k, n] of ATRIBUTOS) out.push({ que: `car:${k}`, nombre: `${n} (${CORTO[k]})`, bono: modificador(at[k]), grupo: "Características", tomar: true });
   const co = esObjeto(d.combate) ? d.combate : {};
-  out.push({ que: "ini", nombre: "Iniciativa", bono: num(co.ini), grupo: "Otras", tomar: false });
-  out.push({ que: "bmc", nombre: "Maniobra de combate (BMC)", bono: num(co.bmc), grupo: "Otras", tomar: false });
-  out.push({ que: "d20", nombre: "d20 a secas", bono: 0, grupo: "Otras", tomar: false });
-  return out;
+  const bab = num(co.bab);
+  const fue = modificador(at.fue), des = modificador(at.des);
+  out.push({ que: "ataque:cac", nombre: "Ataque cuerpo a cuerpo", bono: bab !== null && fue !== null ? bab + fue : null, grupo: "Combate", tomar: false });
+  out.push({ que: "ataque:dist", nombre: "Ataque a distancia", bono: bab !== null && des !== null ? bab + des : null, grupo: "Combate", tomar: false });
+  out.push({ que: "ini", nombre: "Iniciativa", bono: num(co.ini), grupo: "Combate", tomar: false });
+  out.push({ que: "bmc", nombre: "Maniobra de combate (BMC)", bono: num(co.bmc), grupo: "Combate", tomar: false });
+  return [...out, ...SIN_FICHA];
 }
 
+/** Lo que se puede tirar sin ficha (el máster por un PNJ): un d20. Las fórmulas van aparte (ElegirTirada). */
+export const SIN_FICHA: OpcionTirada[] = [{ que: "d20", nombre: "d20 a secas", bono: 0, grupo: "Otras", tomar: false }];
+
+/** Fórmulas de dados: 1-20 dados de estas caras (lo mismo que acepta el servidor). */
+export const CARAS = [4, 6, 8, 10, 12, 20, 100, 2, 3];
+export const formula = (que: string | null) => {
+  const m = /^dados:(\d+)d(\d+)$/.exec(que ?? "");
+  return m ? { n: Number(m[1]), caras: Number(m[2]) } : null;
+};
+
 export const signo = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+/** "4 + 1 +3" de una fórmula, sin el total. */
+export function cuentaDados(dados: number[], extra: number): string {
+  return `${dados.join(" + ")}${extra ? ` ${signo(extra)}` : ""}`;
+}
 
 /** "14 +7 +2" (o "toma 10: 10 +7"), sin el total. */
 export function cuenta(dado: number, bono: number, extra: number, modo: string): string {
