@@ -9,6 +9,7 @@
   3. [20261204000000_escenas.sql](migrations/20261204000000_escenas.sql): la ilustración de cada canal y el canal Entrenamiento.
   4. [20261205000000_dados.sql](migrations/20261205000000_dados.sql): ataques, fórmulas de dados (2d6+3…) y tiradas sin ficha (el máster por un PNJ).
   5. [20261206000000_contenedores.sql](migrations/20261206000000_contenedores.sql): objetos dentro de otros (la mochila) y `get_mi_equipo`.
+  6. [20261207000000_peticiones.sql](migrations/20261207000000_peticiones.sql): decide el máster. El jugador dice lo que quiere hacer; el máster pide tiradas, contesta o resuelve.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -17,6 +18,7 @@ npm run sql -- supabase/migrations/20261203000000_tiradas.sql
 npm run sql -- supabase/migrations/20261204000000_escenas.sql
 npm run sql -- supabase/migrations/20261205000000_dados.sql
 npm run sql -- supabase/migrations/20261206000000_contenedores.sql
+npm run sql -- supabase/migrations/20261207000000_peticiones.sql
 ```
 
 ## Máster de la campaña
@@ -45,14 +47,13 @@ Lo que se publica en la web sale en Discord por webhook, con el nombre del perso
 4. En el biombo → **Canales, Discord y Foundry**: pega el ID de cada canal de Discord (Discord → Ajustes → Avanzado → Modo desarrollador; clic derecho en el canal → Copiar ID).
 5. Cuando la gente escriba, aparecerá en «Quién es quién en Discord»: asigna cada persona a su jugador.
 
-En Discord se puede empezar un mensaje con `accion:`, `comercio:`, `trueque:`, `prueba:` (o `tirada:`), `entrenamiento:`, `artesania:`, `profesion:`, `investigar:` o `pensamiento:` para darle tipo.
+En Discord se puede empezar un mensaje con `accion:`, `comercio:`, `trueque:`, `entrenamiento:`, `artesania:`, `profesion:`, `investigar:` o `pensamiento:` para darle tipo. Sin prefijo, es charla.
 
-- **Tirada:** si justo después va lo que se tira, la base de datos tira con los bonificadores de la ficha y el bot contesta en el canal con el desglose. Por ejemplo: `prueba: Sigilo +2, me escondo`, `tirada: salvación de Reflejos`, `investigar: Diplomacia, tomo 10`.
-  - Ataques: `ataque: le lanzo un tajo` (cuerpo a cuerpo) o `ataque: a distancia, disparo`.
-  - Una fórmula en cualquier parte del mensaje se tira tal cual: `accion: le golpeo, daño 1d8+3`, `tirada: 2d6 − 1`. En charla y pensamientos no se tira nada.
-  - Lo que sale de la ficha solo funciona con personas asignadas a un jugador; el d20 y las fórmulas, con cualquiera.
-- **Máster:** en una acción, `#master` pide que la resuelva el máster.
+- **Tiradas:** los jugadores no tiran por su cuenta.
+  - Cuando el máster pide una tirada, el bot la anuncia mencionando al jugador: «🎲 @Fulano, tira Diplomacia».
+  - El jugador escribe **`tiro`** en ese canal, o pulsa Tirar en la web. La base de datos tira con su ficha y el bot contesta con el desglose.
 - **Con quién:** en `trueque:` y `con:`, se menciona (@) al otro jugador.
+- **Sin asignar:** las personas sin jugador asignado pueden escribir, pero no les llegan tiradas.
 
 Apagarlo: `npm run sql -- -e "delete from vault.secrets where name like 'roleros_discord_%'"`.
 

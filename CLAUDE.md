@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,7 +31,7 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
-supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores (el esquema base está en Roleros)
+supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
@@ -46,20 +46,26 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - escritura: `publicar`, `retirar_publicacion`, `apuntarse_mision` e `importar_foundry`.
   - Ninguna política de `insert` ni de `select` para `anon` en las tablas nuevas, salvo leer los `canales` activos.
 - **La ficha es del jugador:** en campañas `asincrona`, `get_ficha_revelada` la da entera (sin revelado). Los ojos de revelado del editor están apagados.
-- **Crónica = publicaciones por canal.**
-  - Tipos en `lib/cronica.ts`. El servidor (`publicar`) decide si pide máster: comercio, trueque, pruebas, entrenamiento, artesanía, profesión e investigar, siempre; charla y pensamiento, nunca; acción y «con otro personaje», si lo marca la casilla.
-  - Lo privado («solo para el máster») no lo ven los demás jugadores ni sale a Discord.
-  - El máster resuelve con `resolver_publicacion`, que es **atómica**: resultado (desplegable), respuesta, oro y objetos para el autor y el destinatario, y traspasos de objetos entre los dos petates. No lo repartas en llamadas sueltas.
+- **Crónica = publicaciones por canal. Decide el máster; el jugador solo dice lo que quiere hacer** ([20261207000000_peticiones.sql](supabase/migrations/20261207000000_peticiones.sql)). Dan lo pidió así: los jugadores no deciden lo que le toca decidir al máster.
+  - **El jugador** elige el tipo (charla, pensamiento, acción, comercio…) y escribe. No elige tiradas ni marca si interviene el máster: `publicar` deja libre la charla y el pensamiento, y todo lo demás `pendiente` del máster. Los parámetros viejos de tirada se ignoran.
+  - **El máster**, en cualquier publicación abierta (también en una charla, que puede volverse una prueba):
+    - **Pedir tirada** (`pedir_tirada`): crea una publicación `peticion` que cuelga de la original (`responde_a`) y va dirigida a quien tira (`para`). Lleva qué tirar, el modo, sus modificadores y la CD, oculta (`cd_visible = false`; `get_cronica` no la da hasta cerrar) o visible. La original pasa a `espera`.
+    - **Contestar** (`contestar_publicacion`): una narración que cuelga de ella, sin cerrar.
+    - **Resolver** (`resolver_publicacion`): resuelta o rechazada, atómica con oro, objetos y traspasos. La CD de la última tirada sugiere el resultado.
+    - **Sin más**: estado `vista`, sin sello ni mensaje.
+  - **El jugador tira** (`tirar_peticion`, botón «Tirar» o «tiro» en Discord). Tira el servidor con su ficha, y la original vuelve a `pendiente`, a la cola del máster.
+  - El punto de la pestaña Crónica sale mientras tenga tiradas por hacer o respuestas nuevas (`mis_avisos`).
+  - Lo privado («solo para el máster») lo ven su autor, el máster y aquel a quien va (`para`). No sale a Discord.
 - **Las tiradas las hace el servidor, nunca el móvil** ([20261203000000_tiradas.sql](supabase/migrations/20261203000000_tiradas.sql)). A diferencia de Roleros, aquí sí se tira.
-  - El jugador (o Discord) solo dice QUÉ tira, si toma 10 o 20 (`modo`, solo en habilidades y características) y los modificadores de la situación (`extra`). Qué tira (`que`):
+  - Qué tirar, el modo (tomar 10 o 20, solo en habilidades y características) y los modificadores (`extra`) los pone el máster al pedirla. Qué tira (`que`):
     - `hab:sigilo`, `salv:fort`, `car:fue`, `ini` o `bmc`;
     - `ataque:cac` o `ataque:dist` (ataque base + FUE / DES);
     - `d20`;
     - `dados:NdM`: cualquier fórmula, de 1 a 20 dados de 2, 3, 4, 6, 8, 10, 12, 20 o 100 caras, para el daño o lo que sea. Cada dado se guarda en `dados`; `dado` es solo el d20 natural.
-  - `d20` y `dados:` no necesitan ficha: los puede tirar el máster en sus publicaciones (un PNJ) y quien escriba en Discord sin estar asignado.
+  - `d20` y `dados:` no necesitan ficha: el máster los tira en sus publicaciones (un PNJ).
   - El trigger `publicacion_tirada` tira el d20 y saca el bonificador de la ficha guardada (`preparar_tirada`): el total de la habilidad ya lleva atributo, rangos, clase y penalizador de armadura. Lo que llegue en `dado`, `bono` o `tirada` se ignora.
   - Sin rangos no se puede usar una habilidad que pide entrenamiento.
-  - El máster puede tirar una vez en cualquier publicación que no la traiga (`tirar_en_publicacion`): por el jugador o, sin personaje, un d20 o una fórmula. Pone la CD al resolver. La app sugiere éxito o fallo; en salvaciones, el 20 natural siempre pasa y el 1 siempre falla.
+  - La CD sugiere éxito o fallo al resolver. En salvaciones, el 20 natural siempre pasa y el 1 siempre falla.
   - Lo que se ofrece en el desplegable sale de `lib/tiradas.ts`: solo es para enseñarlo, la cuenta buena es la del servidor.
 - **Discord sin servidor:**
   - `avisar_discord()` llama a la Edge Function con la URL y la clave de Vault; la llaman pg_cron cada minuto y los triggers.
