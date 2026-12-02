@@ -117,6 +117,10 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - «¿Quién llama a la puerta?».
   - Las tablas y las RPC conservan sus nombres de Roleros (`get_mi_petate`, `cuestionario_preg`…), que son compartidas.
 - **Capturas del móvil con Chrome sin ventana:** no baja de 500 px de ancho y recorta, así que mete la app en un `<iframe>` de 390 px. Usa `--headless=new`, porque el antiguo no pinta las WebP, y un `--virtual-time-budget` largo (unos 20 s), porque las rutas del jugador tardan en cargar las imágenes.
+- **Probar la app manejándola (puppeteer-core + el Chrome instalado):**
+  - Al máster no lo metas tecleando la contraseña: tras el login, el aviso de «¿guardar contraseña?» se queda el foco de la ventana y ya no llega ninguna tecla. Pide la sesión a Supabase (`/auth/v1/token?grant_type=password`) y ponla en `localStorage["hermandad:auth"]`.
+  - En una captura de página completa asoma la barra de «Cambios sin guardar» aunque esté escondida: mira si tiene la clase `visible`.
+  - Usa un jugador de prueba propio, con publicaciones privadas («Solo para el máster») para que los demás no las vean, y bórralo al acabar. «Prueba» (`prueba`) es de Dan: no lo toques.
 - **Datos de prueba visuales:** la campaña ya tiene jugadores reales (Riddick y Zaraki). Lo que metas en la campaña lo ven ellos: mejor un build sin `.env`, o borrarlo enseguida.
 
 ## Estado (2026-12-02)

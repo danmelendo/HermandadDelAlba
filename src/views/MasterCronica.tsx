@@ -128,7 +128,7 @@ function PedirTirada({ p, jugadores, alCerrar }: { p: Publicacion; jugadores: Ju
           <input className="campo cifra" inputMode="numeric" placeholder="—" value={cd} onChange={(e) => setCd(e.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
-      <ElegirTirada opciones={opciones} valor={eleccion} cambiar={setEleccion} obligatoria />
+      <ElegirTirada opciones={opciones} valor={eleccion} cambiar={setEleccion} obligatoria nota="lo tira el jugador cuando le llegue" />
       <input className="campo" maxLength={300} placeholder="Para qué (p. ej. «Tira Diplomacia para convencer al guardia»)" value={texto} onChange={(e) => setTexto(e.target.value)} />
       <label className="casilla-linea">
         <input type="checkbox" checked={cdVisible} onChange={(e) => setCdVisible(e.target.checked)} /> Enseñar la CD (si no, se ve al cerrar)
@@ -359,6 +359,7 @@ export function MasterCronica() {
     queryFn: () => publicacionesPendientes(ids),
     enabled: esMaster && canales.isSuccess,
     refetchInterval: 30_000,
+    staleTime: 0, // al entrar, siempre lo último (un jugador puede haber tirado hace un momento)
   });
   const abiertas = pendientes.data ?? [];
   const hilos = useQuery({
@@ -366,12 +367,14 @@ export function MasterCronica() {
     queryFn: () => hilosDe(abiertas.map((p) => p.id)),
     enabled: esMaster && abiertas.length > 0,
     refetchInterval: 30_000,
+    staleTime: 0,
   });
   const hilo = useQuery({
     queryKey: ["cronica-master", canal?.id],
     queryFn: () => cronicaMaster(canal!.id),
     enabled: esMaster && !!canal,
     refetchInterval: 30_000,
+    staleTime: 0,
   });
 
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
@@ -400,18 +403,10 @@ export function MasterCronica() {
         </p>
       </header>
 
-      {teToca.map((p) => <Abierta key={p.id} p={p} jugadores={js} hilo={hiloDe(p.id)} canal={nombreCanal(p.canal_id)} />)}
-      {esperan.length > 0 && (
-        <details className="pagina plegable">
-          <summary>
-            <h2>Esperan una tirada</h2>
-            <span className="tenue">{esperan.length}</span>
-          </summary>
-          <div className="lista">
-            {esperan.map((p) => <Abierta key={p.id} p={p} jugadores={js} hilo={hiloDe(p.id)} canal={nombreCanal(p.canal_id)} />)}
-          </div>
-        </details>
-      )}
+      {/* Una sola lista (primero lo que te toca, luego lo que espera una tirada): así, cuando
+          el jugador tira y la publicación cambia de estado, no se vuelve a montar y no se pierde
+          lo que el máster tuviera a medio escribir. */}
+      {[...teToca, ...esperan].map((p) => <Abierta key={p.id} p={p} jugadores={js} hilo={hiloDe(p.id)} canal={nombreCanal(p.canal_id)} />)}
 
       {activos.length === 0 && (
         <p className="tenue-claro">No hay canales. Créalos en <Link to="/master/conexiones" className="enlace-tenue">Canales, Discord y Foundry</Link>.</p>

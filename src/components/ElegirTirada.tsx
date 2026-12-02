@@ -9,12 +9,13 @@ export const extraNum = (e: Eleccion) => {
 
 /** Qué se tira (con el bonificador de la ficha) o una fórmula de dados (2d6…),
     tomar 10/20 y los modificadores de la situación. Solo elige: tira el servidor. */
-export function ElegirTirada({ opciones, valor, cambiar, obligatoria, solo }: {
+export function ElegirTirada({ opciones, valor, cambiar, obligatoria, solo, nota = "los dados los tira la app al publicar" }: {
   opciones: OpcionTirada[];
   valor: Eleccion;
   cambiar: (e: Eleccion) => void;
   obligatoria?: boolean;
   solo?: string; // solo esta habilidad y sus copias ("artesania")
+  nota?: string; // quién tira y cuándo
 }) {
   const lista = solo ? opciones.filter((o) => o.que === `hab:${solo}` || o.que.startsWith(`hab:${solo}-`)) : opciones;
   const grupos = [...new Set(lista.map((o) => o.grupo))];
@@ -81,7 +82,7 @@ export function ElegirTirada({ opciones, valor, cambiar, obligatoria, solo }: {
           </label>
           <p className="formula">
             {f ? `${f.n}d${f.caras}` : `${valor.modo === "d20" ? "d20" : valor.modo} ${signo(elegida.bono ?? 0)}`}{extra ? ` ${signo(extra)}` : ""}
-            <span className="nota"> · {valor.modo === "d20" ? "los dados los tira la app al publicar" : `sale ${Number(valor.modo) + (elegida.bono ?? 0) + extra}`}</span>
+            <span className="nota"> · {valor.modo === "d20" ? nota : `sale ${Number(valor.modo) + (elegida.bono ?? 0) + extra}`}</span>
           </p>
         </>
       )}

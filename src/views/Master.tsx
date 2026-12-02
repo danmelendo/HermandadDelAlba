@@ -115,7 +115,9 @@ export function Master() {
           <div className="lista">
             {deCampana?.filter((j) => j.activo).map((j) => {
               const r = resumen.data?.[j.id];
-              const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${r.nivel ? ` ${r.nivel}` : ""}` : "Sin ficha";
+              // La clase de Foundry ya trae el nivel ("Clériga 3", "Guerrero 2 / Pícaro 1").
+              const nivel = r?.nivel && !/\d/.test(r.clase ?? "") ? ` ${r.nivel}` : "";
+              const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${nivel}` : "Sin ficha";
               const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
               return (
                 <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
