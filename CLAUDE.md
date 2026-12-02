@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,7 +31,7 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
-supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados (el esquema base está en Roleros)
+supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
@@ -70,7 +70,9 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - El JSON exportado se convierte en el navegador (`convertirPf1`), sin suponer versión: lee `hp.value` u `offset` y `changes` en formato viejo o nuevo, y si llegan totales (`total`, `mod`), mandan ellos.
   - Lo que cambia en la web (oro total, PG actuales y objetos visibles) entra en `foundry_cola` por triggers. Lo que viene de Foundry entra con `roleros.desde_foundry = 'si'`, para no volver a la cola.
   - **El módulo de Foundry aún no existe:** falta saber la versión de Foundry y de pf1 del máster.
-- **Los objetos no van en la ficha: van en el petate** (`inventario` + `jugadores.oro`). Un objeto con `visible = false` no lo ve el jugador ni va a Foundry.
+- **Los objetos no van en la ficha: van en el equipo** (`inventario` + `jugadores.oro`). Un objeto con `visible = false` no lo ve el jugador ni va a Foundry.
+  - **Monedas:** el oro se guarda en po con decimales (87,63), pero se enseña siempre en monedas: «87 po · 6 pp · 3 pc» (`oro()` y `monedas()` de `lib/formato.ts`). En el despacho se edita con tres casillas: oro, plata y cobre. Aquí `pp` son piezas de plata; el platino de Foundry se convierte a oro al importar.
+  - **Contenedores:** `inventario.dentro_de` es el objeto que lo lleva (la mochila). Lo de Foundry lo trae (`dentro`) y lo enlazan `importar_foundry` y `foundry_subir`. En el despacho se elige con «Dentro de», sin dejar ciclos. El jugador lo lee con `get_mi_equipo`, que es `get_mi_petate` (de Roleros, no se toca) más `dentro_de`. En el Equipo, el contenedor se despliega con lo que lleva.
 - **Ficha = JSON libre:** listas como objetos con clave estable y en minúsculas ascii (`dotes.dote-xxx`), pintadas con `ordenados()`, y comparadas con `canon()`. El editor no se pinta hasta tener la ficha.
 - **Unidades de Pathfinder:** pies, libras, galones y °F.
 - **Service worker:** nunca cachea Supabase; la navegación va con `cache: "no-cache"`; si cambias su estrategia, sube `VERSION`.
@@ -82,6 +84,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - **Misiones:** carteles clavados en el tablón (`.mision`), con clavo de latón, un poco torcidos y con el estado en un sello de lacre. La tarjeta de la portada también va clavada (`.tarjeta.clavada`).
 - **Colores:** latón (`--oro`) y alba (`--alba`, `--alba-claro`) para títulos y pestañas; lacre (`--lacre`) para los botones principales.
 - **Pestañas:** una tabla de madera; los canales de la crónica, placas de latón.
+  - Todas a la vista, sin scroll horizontal: se reparten el ancho y la letra va con `clamp()` según la pantalla (hasta 320 px).
 - **Emblema:** el sol dorado de rayos ondulados sobre azul noche, como el de los estandartes de las ilustraciones.
   - Lo dibuja [scripts/emblema.mjs](scripts/emblema.mjs) en [public/emblema.svg](public/emblema.svg), que es la única fuente: [Emblema.tsx](src/components/Emblema.tsx) lo enseña como imagen, es el favicon y de él salen los iconos de `public/pwa`.
   - Los iconos se generan con Chrome sin ventana a partir del SVG; no hay Pillow.

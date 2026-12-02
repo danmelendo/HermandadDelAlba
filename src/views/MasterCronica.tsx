@@ -47,8 +47,8 @@ function EfectosDe({ quien, otro, parte, cambiar }: { quien: Jugador; otro?: Jug
       <legend className="quien" style={{ color: quien.color ?? undefined }}>{quien.nombre}</legend>
       <div className="efectos-form">
         <label className="oro-delta">
-          <span className="etiqueta">Oro (+/−)</span>
-          <input className="campo cifra" inputMode="decimal" placeholder="−15" value={parte.oro} onChange={(e) => cambiar({ ...parte, oro: e.target.value })} />
+          <span className="etiqueta">Oro en po (+/−)</span>
+          <input className="campo cifra" inputMode="decimal" placeholder="−15" title="En po: 1,5 = 1 po y 5 pp; 0,03 = 3 pc" value={parte.oro} onChange={(e) => cambiar({ ...parte, oro: e.target.value })} />
         </label>
         <span className="nota">Tiene {oro(quien.oro)}</span>
       </div>

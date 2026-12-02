@@ -5,7 +5,8 @@ export type Campana = { id: string; nombre: string; lema: string | null; orden: 
 export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string };
 
 export type ObjetoDado = { item: string; cantidad: number; notas?: string };
-export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null };
+/** dentro_de: el objeto que lo contiene (la mochila); null = suelto. */
+export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null; dentro_de: number | null };
 export type Petate = { oro: number; items: ItemPetate[] };
 export type ItemInventario = ItemPetate & { jugador_id: string; visible: boolean; foundry_item_id: string | null };
 export type Pregunta = { id: number; orden: number; texto: string; opciones: string[]; libre: boolean };
@@ -72,7 +73,8 @@ export async function borrarDiario(jugadorId: string, id: number): Promise<void>
 }
 
 export async function miPetate(jugadorId: string): Promise<Petate> {
-  return ok(await supabase.rpc("get_mi_petate", { p_jugador: jugadorId })) ?? { oro: 0, items: [] };
+  // get_mi_equipo = get_mi_petate (de Roleros) + dentro_de.
+  return ok(await supabase.rpc("get_mi_equipo", { p_jugador: jugadorId })) ?? { oro: 0, items: [] };
 }
 
 /* ------------------------------------------------------------ máster ---- */
@@ -85,7 +87,7 @@ export async function anadirItem(jugadorId: string, item: string, cantidad: numb
   ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible }));
 }
 
-export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible">>): Promise<void> {
+export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible" | "dentro_de">>): Promise<void> {
   ok(await supabase.from("inventario").update(cambios).eq("id", id));
 }
 
@@ -263,7 +265,7 @@ export async function apuntarseMision(jugadorId: string, mision: number, si: boo
 }
 
 /** Ficha convertida del JSON de Foundry (la conversión es de lib/foundry/pf1.ts). */
-export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro: number | null, objetos: { id: string; item: string; cantidad: number; notas?: string | null }[] | null): Promise<void> {
+export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro: number | null, objetos: { id: string; item: string; cantidad: number; notas?: string | null; dentro?: string }[] | null): Promise<void> {
   ok(await supabase.rpc("importar_foundry", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));
 }
 

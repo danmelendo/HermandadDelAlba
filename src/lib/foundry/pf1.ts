@@ -23,7 +23,8 @@ const txt = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 /** Lo que el conversor necesita del actor: el JSON exportado o lo que arma el módulo. */
 export type FuentePf1 = { name?: string; type?: string; system?: Obj; items?: Obj[]; _id?: string };
-export type ObjetoFoundry = { id: string; item: string; cantidad: number; notas: string | null };
+/** dentro: el id (de Foundry) del contenedor que lo lleva (la mochila). */
+export type ObjetoFoundry = { id: string; item: string; cantidad: number; notas: string | null; dentro?: string };
 export type Conversion = {
   nombre: string;
   ficha: Record<string, unknown>;
@@ -223,14 +224,16 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     const nombre = nombreObjeto(it);
     if (!nombre) return;
     const s = o(it.system);
-    const notas = [s.equipped === true ? "equipado" : "", dentro ? `en ${dentro}` : ""].filter(Boolean).join(" · ");
-    objetos.push({ id, item: nombre, cantidad: Math.max(1, Math.round(num(s.quantity) ?? 1)), notas: notas || null });
+    objetos.push({
+      id, item: nombre, cantidad: Math.max(1, Math.round(num(s.quantity) ?? 1)),
+      notas: s.equipped === true ? "equipado" : null, ...(dentro ? { dentro } : {}),
+    });
   };
   items.filter((i) => TIPOS_OBJETO.has(txt(i.type))).forEach((it, i) => {
     const id = txt(it._id) || `sin-id-${i + 1}`;
     meter(it, id);
     if (it.type === "container") {
-      Object.entries(o(o(it.system).items)).forEach(([cid, c], j) => meter(o(c), `${id}.${txt(o(c)._id) || cid || j}`, nombreObjeto(it)));
+      Object.entries(o(o(it.system).items)).forEach(([cid, c], j) => meter(o(c), `${id}.${txt(o(c)._id) || cid || j}`, id));
     }
   });
 

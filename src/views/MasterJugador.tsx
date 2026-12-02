@@ -25,7 +25,7 @@ import {
   claveNueva, conSigno, conTotales, copiasDe, CORTO, defHabilidad, ESQUEMA, esObjeto, estaVisible, HABILIDADES, modificador,
   ordenados, PENALIZADOR, PLANTILLA, rutasDe, type Campo, type DatosHabilidad, type DefHabilidad,
 } from "../lib/ficha";
-import { oro } from "../lib/formato";
+import { aPo, monedas, oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { Ojo } from "../components/Ojo";
 import { Retrato } from "../components/Retrato";
@@ -563,20 +563,56 @@ function DatosJugador({ jugadorId }: { jugadorId: string }) {
 /* Va aparte de la ficha y se guarda al momento (al salir de cada campo):
    el oro y los objetos también los mueve resolver_accion. */
 
-function FilaItem({ it, onCambio, onQuitar, ocupado }: {
+/** Lo que hay dentro de `id`, a cualquier profundidad (para no dejar meter una mochila dentro de lo que lleva). */
+function descendientes(id: number, todos: ItemInventario[]): Set<number> {
+  const out = new Set<number>();
+  const pila = [id];
+  while (pila.length) {
+    const p = pila.pop()!;
+    for (const x of todos) if (x.dentro_de === p && !out.has(x.id)) { out.add(x.id); pila.push(x.id); }
+  }
+  return out;
+}
+
+/** Contenedores primero y, debajo de cada uno, lo que lleva (con su sangría). */
+function enArbol(todos: ItemInventario[]): { it: ItemInventario; nivel: number }[] {
+  const ids = new Set(todos.map((i) => i.id));
+  const out: { it: ItemInventario; nivel: number }[] = [];
+  const vistos = new Set<number>();
+  const poner = (it: ItemInventario, nivel: number) => {
+    if (vistos.has(it.id)) return;
+    vistos.add(it.id);
+    out.push({ it, nivel });
+    todos.filter((h) => h.dentro_de === it.id).forEach((h) => poner(h, nivel + 1));
+  };
+  todos.filter((i) => i.dentro_de === null || !ids.has(i.dentro_de)).forEach((i) => poner(i, 0));
+  todos.forEach((i) => poner(i, 0)); // por si hubiera un ciclo
+  return out;
+}
+
+function FilaItem({ it, onCambio, onQuitar, ocupado, nivel, todos }: {
   it: ItemInventario;
   onCambio: (c: Partial<ItemInventario>) => void;
   onQuitar: () => void;
   ocupado: boolean;
+  nivel: number;
+  todos: ItemInventario[];
 }) {
+  const prohibidos = useMemo(() => descendientes(it.id, todos), [it.id, todos]);
   const [nombre, setNombre] = useState(it.item);
   const [cantidad, setCantidad] = useState(String(it.cantidad));
   useEffect(() => { setNombre(it.item); setCantidad(String(it.cantidad)); }, [it.item, it.cantidad]);
 
   return (
-    <div className="item-cabeza item">
+    <div className="item-cabeza item" style={{ paddingLeft: nivel * 18 }}>
+      {nivel > 0 && <span className="tenue-inline" aria-hidden="true">↳</span>}
       <input className="campo" aria-label="Objeto" value={nombre} onChange={(e) => setNombre(e.target.value)}
         onBlur={() => nombre.trim() && nombre !== it.item && onCambio({ item: nombre.trim() })} />
+      <select className="campo dentro-de" aria-label={`Dónde va ${it.item}`} title="Dentro de" value={it.dentro_de ?? ""} disabled={ocupado}
+        onChange={(e) => onCambio({ dentro_de: e.target.value ? Number(e.target.value) : null })}>
+        <option value="">Suelto</option>
+        {todos.filter((x) => x.id !== it.id && !prohibidos.has(x.id)).map((x) => <option key={x.id} value={x.id}>En: {x.item}</option>)}
+      </select>
       <input className="campo cifra total" type="number" min={1} aria-label="Cantidad" value={cantidad} onChange={(e) => setCantidad(e.target.value)}
         onBlur={() => Number(cantidad) >= 1 && Number(cantidad) !== it.cantidad && onCambio({ cantidad: Number(cantidad) })} />
       <Ojo estado={it.visible ? "propia" : false} que={it.item} ocupado={ocupado} onCambiar={(v) => onCambio({ visible: v })} />
@@ -588,9 +624,9 @@ function FilaItem({ it, onCambio, onQuitar, ocupado }: {
 function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroActual: number; raza: unknown }) {
   const qc = useQueryClient();
   const inv = useQuery({ queryKey: ["inventario", jugadorId], queryFn: () => inventarioDe(jugadorId) });
-  const [oroTxt, setOroTxt] = useState(String(oroActual));
+  const [bolsa, setBolsa] = useState(() => monedas(oroActual));
   const [nuevo, setNuevo] = useState("");
-  useEffect(() => setOroTxt(String(oroActual)), [oroActual]);
+  useEffect(() => setBolsa(monedas(oroActual)), [oroActual]);
 
   const refrescar = () => {
     qc.invalidateQueries({ queryKey: ["inventario", jugadorId] });
@@ -601,7 +637,23 @@ function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroAc
     onSuccess: refrescar,
   });
 
-  const oroNum = Number(oroTxt.replace(",", "."));
+  const guardarBolsa = () => {
+    const total = aPo(bolsa.po, bolsa.pp, bolsa.pc);
+    if (total !== Number(oroActual)) cambio.mutate(() => ponerOro(jugadorId, total));
+  };
+  const casillaMoneda = (k: "po" | "pp" | "pc", etiqueta: string) => (
+    <Celda etiqueta={etiqueta}>
+      <input
+        className="campo cifra"
+        inputMode="numeric"
+        aria-label={etiqueta}
+        value={bolsa[k]}
+        onChange={(e) => setBolsa((b) => ({ ...b, [k]: Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, "")) || 0)) }))}
+        onBlur={guardarBolsa}
+      />
+    </Celda>
+  );
+  const arbol = enArbol(inv.data ?? []);
   return (
     <section className="pagina">
       <div className="titulo-seccion">
@@ -609,21 +661,16 @@ function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroAc
         <span className="nota">Se guarda al momento</span>
       </div>
       <div className="rejilla-campos">
-        <Celda etiqueta="Oro (po)">
-          <input
-            className="campo cifra"
-            inputMode="decimal"
-            aria-label="Oro"
-            value={oroTxt}
-            onChange={(e) => setOroTxt(e.target.value)}
-            onBlur={() => Number.isFinite(oroNum) && oroNum >= 0 && oroNum !== oroActual && cambio.mutate(() => ponerOro(jugadorId, oroNum))}
-          />
-        </Celda>
+        {casillaMoneda("po", "Piezas de oro")}
+        {casillaMoneda("pp", "Piezas de plata")}
+        {casillaMoneda("pc", "Piezas de cobre")}
       </div>
-      {inv.data?.map((it) => (
+      {arbol.map(({ it, nivel }) => (
         <FilaItem
           key={it.id}
           it={it}
+          nivel={nivel}
+          todos={inv.data ?? []}
           ocupado={cambio.isPending}
           onCambio={(c) => cambio.mutate(() => cambiarItem(it.id, c))}
           onQuitar={() => cambio.mutate(() => quitarItem(it.id))}

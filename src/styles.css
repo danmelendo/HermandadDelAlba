@@ -163,29 +163,31 @@ a.pagina { color: var(--tinta); text-decoration: none; }
 .lista { display: flex; flex-direction: column; gap: 8px; }
 
 /* ------------------------------------------------------------ pestañas -- */
+/* Todas las pestañas a la vista, sin scroll: se reparten el ancho y la letra
+   se ajusta a la pantalla (en un móvil de 360 px, unos 11 px). */
 .pestanas {
   display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 0 4px;
+  gap: 0;
+  padding: 0 2px;
   background: linear-gradient(#3a2618, #24170f);
   border: 1px solid #5c4226;
   border-radius: 3px;
   box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.08), 0 3px 8px rgba(0, 0, 0, 0.45);
 }
-.pestanas::-webkit-scrollbar { display: none; }
 .pestana {
   position: relative;
-  flex: 1 0 auto;
-  padding: 8px 6px 7px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 1px 8px;
   color: var(--claro-tenue);
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
-  font: 600 0.76rem var(--titulo);
-  letter-spacing: 0.05em;
+  font: 600 clamp(0.62rem, 3vw, 0.78rem) var(--titulo);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
@@ -350,7 +352,21 @@ form.pagina > .boton { align-self: flex-start; }
 .prosa { margin: 0; white-space: pre-line; }
 .prosa::first-letter { float: left; margin: 0.06em 0.1em 0 0; font: 700 2.5em/0.85 var(--titulo); color: var(--rubrica); }
 
-.bolsa { margin: 0 0 6px; }
+.bolsa { display: flex; gap: 8px; margin: 0 0 10px; }
+.moneda { flex: 1; display: grid; justify-items: center; gap: 1px; padding: 6px 4px 5px; border: 1px solid var(--borde-suave); border-radius: 3px; background: rgba(255, 252, 242, 0.45); }
+.moneda b { font: 700 1.3rem/1.1 var(--titulo); font-variant-numeric: lining-nums tabular-nums; }
+.moneda span { font: 700 0.72rem var(--titulo); letter-spacing: 0.1em; color: var(--tinta-tenue); }
+.moneda.oro b { color: var(--oro-oscuro); }
+.moneda.plata b { color: #6f747c; }
+.moneda.cobre b { color: #9a5a2e; }
+.nota-objeto { font-style: italic; color: var(--tinta-tenue); font-size: 0.94rem; }
+.contenedor > details > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; cursor: pointer; list-style: none; }
+.contenedor > details > summary::-webkit-details-marker { display: none; }
+.contenedor > details > summary::before { content: "▸"; color: var(--rubrica); width: 1em; transition: transform 150ms ease-out; }
+.contenedor > details[open] > summary::before { transform: rotate(90deg); }
+.contenedor-cuenta { margin-left: auto; font: 600 0.74rem var(--titulo); letter-spacing: 0.06em; color: var(--tinta-tenue); text-transform: uppercase; }
+.entradas.contenido { margin: 4px 0 2px 1em; padding-left: 10px; border-left: 2px solid var(--borde-suave); }
+.dentro-de { width: auto; max-width: 9.5em; flex-shrink: 1; font-size: 0.9rem; }
 .bolsa-oro { font: 700 1.3rem var(--titulo); color: var(--oro-oscuro); }
 
 /* ------------------------------------------------------------ acciones -- */
