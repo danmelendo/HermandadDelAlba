@@ -67,7 +67,7 @@ export function ImportarFoundry({ jugadorId, abierto = false }: { jugadorId: str
           {conv.avisos.map((a) => <p key={a} className="error">{a}</p>)}
           <label className="casilla-linea">
             <input type="checkbox" checked={petate} onChange={(e) => setPetate(e.target.checked)} />
-            Cambiar también el oro y los objetos del petate por los de Foundry
+            Cambiar también el oro y los objetos del equipo por los de Foundry
           </label>
           <button className="boton" disabled={guardar.isPending} onClick={() => guardar.mutate()}>
             {guardar.isPending ? "Guardando…" : "Guardar en mi ficha"}

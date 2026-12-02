@@ -31,7 +31,7 @@ import { Ojo } from "../components/Ojo";
 import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
 
-/* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el biombo. */
+/* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el despacho. */
 const Asistente = lazy(() => import("../components/Asistente"));
 const SelectorConjuros = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorConjuros })));
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -188,7 +188,7 @@ function Editor({
   return (
     <main className="pantalla ancha">
       <header className="cabecera">
-        <Link to="/master" className="enlace-tenue">← Biombo</Link>
+        <Link to="/master" className="enlace-tenue">← Despacho</Link>
         <div className="quien-soy">
           <Retrato jugadorId={jugadorId} />
           <h1>{nombreJugador}</h1>
@@ -202,7 +202,7 @@ function Editor({
 
       <details className="pagina plegable">
         <summary>
-          <h2>Cuestionario</h2>
+          <h2>Registro de ingreso</h2>
           <span className="tenue">{respuestas.length} de {preguntas.length}</span>
         </summary>
         {respuestas.length === 0 && <p className="tenue">Sin respuestas todavía.</p>}
@@ -234,7 +234,7 @@ function Editor({
                   ? "El jugador ve «Aún no hay ficha». Márcala cuando esté lista (al importarla de Foundry se marca sola)."
                   : cuestionarioCompleto
                     ? "El jugador ya ve su ficha."
-                    : "Asignada, pero no la verá hasta que termine el cuestionario."}
+                    : "Asignada, pero no la verá hasta que termine el registro de ingreso."}
             </span>
           </span>
         </label>
@@ -605,7 +605,7 @@ function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroAc
   return (
     <section className="pagina">
       <div className="titulo-seccion">
-        <h2>Petate</h2>
+        <h2>Equipo</h2>
         <span className="nota">Se guarda al momento</span>
       </div>
       <div className="rejilla-campos">

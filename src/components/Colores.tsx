@@ -1,4 +1,4 @@
-/** Colores de jugador: el borde de su tarjeta en el biombo y su botón en la portada. */
+/** Colores de jugador: el borde de su tarjeta en el despacho y su botón en la portada. */
 export const COLORES = ["#C9A227", "#7FB3A8", "#B5728C", "#8C6BB1", "#6E9F4E", "#C46A3A", "#4F7DB5", "#A8A08A"];
 
 export function Colores({ valor, onCambio }: { valor: string; onCambio: (c: string) => void }) {

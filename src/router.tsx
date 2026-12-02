@@ -32,11 +32,11 @@ const raiz = createRootRoute({ component: Layout });
 const jugador = createRoute({ getParentRoute: () => raiz, path: "/j/$jugadorId", component: JugadorLayout });
 const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "/", component: Ficha }),
-  createRoute({ getParentRoute: () => jugador, path: "petate", component: Petate }),
+  createRoute({ getParentRoute: () => jugador, path: "equipo", component: Petate }),
   createRoute({ getParentRoute: () => jugador, path: "cronica", component: Cronica }),
   createRoute({ getParentRoute: () => jugador, path: "tablon", component: Tablon }),
   createRoute({ getParentRoute: () => jugador, path: "diario", component: Diario }),
-  createRoute({ getParentRoute: () => jugador, path: "cuestionario", component: Cuestionario }),
+  createRoute({ getParentRoute: () => jugador, path: "registro", component: Cuestionario }),
 ];
 
 const rutas = [

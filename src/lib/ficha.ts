@@ -33,7 +33,7 @@ export const IDENTIDAD: Campo[] = [
 ];
 
 export const ESQUEMA: Seccion[] = [
-  { tipo: "identidad", titulo: "Quién eres", campos: IDENTIDAD },
+  { tipo: "identidad", titulo: "Personaje", campos: IDENTIDAD },
   { tipo: "pg", clave: "pg", titulo: "Puntos de golpe" },
   {
     tipo: "grupo", clave: "atributos", titulo: "Atributos", mod: true,

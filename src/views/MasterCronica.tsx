@@ -64,7 +64,7 @@ function EfectosDe({ quien, otro, parte, cambiar }: { quien: Jugador; otro?: Jug
       </button>
       {otro && !!inv.data?.length && (
         <div className="traspasos">
-          <span className="etiqueta">Recibe del petate de {otro.nombre}</span>
+          <span className="etiqueta">Recibe del equipo de {otro.nombre}</span>
           {inv.data.filter((it) => it.visible).map((it) => {
             const n = parte.traspasos[it.id] ?? 0;
             return (
@@ -239,7 +239,7 @@ function EscribirMaster({ canal }: { canal: number }) {
       </div>
       <textarea className="campo" rows={3} maxLength={4000} placeholder="Lo que pasa…" value={texto} onChange={(e) => setTexto(e.target.value)} />
       <label className="casilla-linea">
-        <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el biombo, no sale a Discord)
+        <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)
       </label>
       <button className="boton" disabled={!texto.trim() || enviar.isPending}>{enviar.isPending ? "Publicando…" : "Publicar"}</button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
@@ -275,7 +275,7 @@ export function MasterCronica() {
   return (
     <main className="pantalla">
       <header className="cabecera">
-        <Link to="/master" className="enlace-tenue">← Biombo</Link>
+        <Link to="/master" className="enlace-tenue">← Despacho</Link>
         <h1>Crónica</h1>
         <p className="sub">{pend.length ? `${pend.length} por resolver, de lo más antiguo a lo más nuevo.` : "Nada por resolver."}</p>
       </header>

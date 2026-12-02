@@ -18,7 +18,7 @@ export function Petate() {
 
   return (
     <section className="pagina">
-      <h2>Petate</h2>
+      <h2>Equipo</h2>
       <p className="bolsa">
         <span className="bolsa-oro">{oro(petate.data.oro)}</span>
       </p>

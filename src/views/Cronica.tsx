@@ -12,7 +12,7 @@ import { marcarCronicaVista } from "./Jugador";
 
 /* La crónica: lo que pasa en cada canal, escrito por los jugadores (aquí o en
    Discord) y por el máster. Lo que pide máster queda "esperando" hasta que lo
-   resuelva desde el biombo. */
+   resuelva desde el despacho. */
 
 const CLAVE_CANAL = "hermandad:canal";
 const canalGuardado = () => {

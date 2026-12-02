@@ -6,7 +6,7 @@ import { CAMPANA } from "../lib/campana";
 import { ESTADOS_MISION, type EstadoMision } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
 
-/* El tablón de la Hermandad, desde el biombo. Una misión oculta no la ve nadie
+/* El tablón de la Hermandad, desde el despacho. Una misión oculta no la ve nadie
    (ni sale a Discord) hasta marcarla como visible. */
 
 type Borrador = { id?: number; titulo: string; descripcion: string; recompensa: string; nivel: string; plazas: string; estado: EstadoMision; visible: boolean; orden: string };
@@ -96,8 +96,8 @@ export function MasterTablon() {
   return (
     <main className="pantalla">
       <header className="cabecera">
-        <Link to="/master" className="enlace-tenue">← Biombo</Link>
-        <h1>Tablón</h1>
+        <Link to="/master" className="enlace-tenue">← Despacho</Link>
+        <h1>Tablón de encargos</h1>
         <p className="sub">Las misiones ocultas no las ve nadie hasta clavarlas.</p>
       </header>
 

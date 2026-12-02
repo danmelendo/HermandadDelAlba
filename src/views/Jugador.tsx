@@ -39,16 +39,16 @@ export function JugadorLayout() {
 
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
 
-  /* Si la campaña tiene cuestionario, hasta acabarlo no hay nada más. */
+  /* Si la campaña tiene registro de ingreso (cuestionario), hasta acabarlo no hay nada más. */
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: nubeConfigurada });
   const respuestas = useQuery({ queryKey: ["respuestas", jugadorId], queryFn: () => misRespuestas(jugadorId), enabled: nubeConfigurada });
   const sabido = !nubeConfigurada || (preguntas.isSuccess && respuestas.isSuccess);
   const completo = !nubeConfigurada || (sabido && preguntas.data!.every((p) => respuestas.data!.some((r) => r.pregunta_id === p.id)));
-  const enCuestionario = pathname.endsWith("/cuestionario");
+  const enCuestionario = pathname.endsWith("/registro");
   // Solo dentro de /j/<id>: al pulsar "Cambiar" la ruta pasa a "/" un instante antes de desmontar esto.
   const dentro = pathname.startsWith(`/j/${jugadorId}`);
   useEffect(() => {
-    if (dentro && sabido && !completo && !enCuestionario) navigate({ to: "/j/$jugadorId/cuestionario", params: { jugadorId }, replace: true });
+    if (dentro && sabido && !completo && !enCuestionario) navigate({ to: "/j/$jugadorId/registro", params: { jugadorId }, replace: true });
   }, [dentro, sabido, completo, enCuestionario, jugadorId, navigate]);
 
   // Jugador dado de baja, o de otra campaña: a la portada a elegir otra vez.
@@ -66,11 +66,11 @@ export function JugadorLayout() {
 
   const pestanas = [
     { to: "/j/$jugadorId", nombre: "Ficha", exacta: true },
-    { to: "/j/$jugadorId/petate", nombre: "Petate" },
+    { to: "/j/$jugadorId/equipo", nombre: "Equipo" },
     { to: "/j/$jugadorId/cronica", nombre: "Crónica", punto: contestado },
     { to: "/j/$jugadorId/tablon", nombre: "Tablón" },
     { to: "/j/$jugadorId/diario", nombre: "Diario" },
-    { to: "/j/$jugadorId/cuestionario", nombre: "Cuestionario" },
+    { to: "/j/$jugadorId/registro", nombre: "Registro" },
   ] as const;
   const hayCuestionario = !!preguntas.data?.length;
 
@@ -81,7 +81,7 @@ export function JugadorLayout() {
           {completo && <Retrato jugadorId={jugadorId} editable />}
           <div>
             <p className="sub">{yo?.nombre ?? "…"}</p>
-            <h1 className={nombre ? "" : "desconocido"}>{nombre ?? "Sin ficha"}</h1>
+            <h1 className={nombre ? "" : "desconocido"}>{nombre ?? "Sin nombre todavía"}</h1>
           </div>
         </div>
         <button
@@ -101,7 +101,7 @@ export function JugadorLayout() {
       {completo && (
         <>
           <nav className="pestanas" aria-label="Secciones">
-            {pestanas.filter((p) => hayCuestionario || !p.to.endsWith("/cuestionario")).map((p) => (
+            {pestanas.filter((p) => hayCuestionario || !p.to.endsWith("/registro")).map((p) => (
               <Link
                 key={p.to}
                 to={p.to}

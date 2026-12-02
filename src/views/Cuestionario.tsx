@@ -85,7 +85,8 @@ export function Cuestionario() {
   return (
     <>
       <div className="intro">
-        <p className="sub">No hay respuestas buenas ni malas. Responde como lo harías tú.</p>
+        <h1 className="titulo-registro">Registro de ingreso</h1>
+        <p className="sub">Antes de entrar en la Hermandad, el escribano toma nota. No hay respuestas buenas ni malas.</p>
         {total > 0 && respuestas.isSuccess && (
           <p className="progreso">
             {hechas} de {total} respondidas
@@ -102,7 +103,7 @@ export function Cuestionario() {
       {total > 0 && hechas === total && (
         <section className="tarjeta final">
           <h2>¡Listo!</h2>
-          <p className="tenue">El máster ya tiene tus respuestas. Ya puedes moverte por el resto de pestañas, y cambiar cualquier respuesta hasta que empiece la partida.</p>
+          <p className="tenue">Tu registro está en los archivos de la Hermandad. Ya puedes moverte por la sede, y cambiar cualquier respuesta hasta que empiece la partida.</p>
         </section>
       )}
     </>

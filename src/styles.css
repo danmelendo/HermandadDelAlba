@@ -1,7 +1,8 @@
 /* =============================================================================
-   La Hermandad del Alba · un libro antiguo de fantasía.
-   Tapa de cuero oscuro (el fondo) y páginas de pergamino (las tarjetas), con
-   tinta parda y títulos en rojo de rúbrica, como en los manuscritos.
+   La Hermandad del Alba · la sede de un gremio de aventureros al amanecer.
+   Arriba, el cielo del alba; abajo, la madera oscura de la sala. Las tarjetas
+   son avisos de pergamino; las misiones, carteles clavados en el tablón con
+   su sello de lacre. Latón para los títulos, lacre para los botones.
      · Cinzel   → títulos, etiquetas y botones (inscripción). Nunca por debajo
                   de 0,7 rem: en mayúsculas pequeñas no se lee en el móvil.
      · Alegreya → texto. Letra de libro con el ojo grande: se lee bien en
@@ -13,12 +14,17 @@
    con "?" en el contenido, no apagando la tarjeta entera.
    ============================================================================= */
 :root {
-  --cuero: #17110d;
+  --cuero: #1a120c;          /* madera oscura de la sala */
+  --noche: #1b2538;
+  --alba: #f0ad55;
+  --alba-claro: #ffd98a;
+  --lacre: #9b2a1c;
+  --lacre-oscuro: #6e1a10;
   --pergamino: #ecdfc2;
   --tinta: #2a1f17;
   --tinta-tenue: #5c4935;
-  --rubrica: #8c2318;
-  --oro: #c99a3e;
+  --rubrica: #962617;
+  --oro: #d4a24c;            /* latón */
   --oro-oscuro: #8a6414;
   --borde: rgba(122, 95, 58, 0.55);
   --borde-suave: rgba(122, 95, 58, 0.3);
@@ -56,9 +62,14 @@ body {
   color: var(--claro);
   font: 400 1.0625rem/1.45 var(--texto);
   background:
-    radial-gradient(ellipse 120% 70% at 50% 0%, #2c1f15 0%, transparent 70%),
-    radial-gradient(ellipse at 50% 120%, #0c0806 0%, transparent 60%),
-    var(--cuero);
+    /* el sol asomando por arriba */
+    radial-gradient(ellipse 70% 22% at 50% 0%, rgba(255, 196, 110, 0.38), transparent 75%),
+    radial-gradient(ellipse 120% 40% at 50% 0%, rgba(214, 110, 72, 0.28), transparent 70%),
+    /* tablas de la pared */
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 72px),
+    repeating-linear-gradient(90deg, transparent 0 36px, rgba(255, 220, 170, 0.018) 36px 38px, transparent 38px 72px),
+    /* de la noche al alba, y luego madera */
+    linear-gradient(180deg, var(--noche) 0, #36293a 120px, #3a2419 260px, #24170f 420px, var(--cuero) 640px);
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
@@ -91,11 +102,15 @@ h1, h2 { margin: 0; font-family: var(--titulo); font-weight: 700; }
 h1 {
   font-size: 1.45rem;
   line-height: 1.15;
-  color: var(--oro);
+  color: var(--alba-claro);
   letter-spacing: 0.03em;
-  text-shadow: 0 1px 0 #000, 0 0 14px rgba(201, 154, 62, 0.15);
+  text-shadow: 0 1px 0 #000, 0 0 18px rgba(240, 173, 85, 0.25);
 }
-h1.logo { font-size: 1.9rem; line-height: 1.2; letter-spacing: 0.05em; text-align: center; }
+h1.logo { font-size: 1.9rem; line-height: 1.15; letter-spacing: 0.05em; text-align: center; }
+.logo-sub { margin: 2px 0 0; text-align: center; color: var(--claro-tenue); font: 600 0.8rem var(--titulo); letter-spacing: 0.22em; text-transform: uppercase; }
+.emblema { display: block; flex-shrink: 0; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
+.inicio-cabecera .emblema { margin: 4px auto 8px; }
+.cabecera-despacho { display: flex; align-items: center; gap: 10px; }
 h1.desconocido { color: var(--claro-tenue); font-weight: 600; }
 h2 {
   font-size: 0.82rem;
@@ -141,8 +156,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.8em; }
     radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(110, 72, 30, 0.22) 100%),
     var(--grano),
     linear-gradient(170deg, #f1e6cc 0%, var(--pergamino) 45%, #e4d4b0 100%);
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px #6f5432, 0 5px 14px rgba(0, 0, 0, 0.5);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #6f5432, 0 1px 0 2px rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.55);
 }
 .pagina::before, .tarjeta::before {
   content: "";
@@ -161,7 +176,11 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid rgba(201, 154, 62, 0.25);
+  padding: 0 4px;
+  background: linear-gradient(#3a2618, #24170f);
+  border: 1px solid #5c4226;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.08), 0 3px 8px rgba(0, 0, 0, 0.45);
 }
 .pestanas::-webkit-scrollbar { display: none; }
 .pestana {
@@ -179,7 +198,7 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   margin-bottom: -1px;
 }
 .pestana:hover { color: var(--claro); }
-.pestana.activa { color: var(--oro); border-bottom-color: var(--oro); }
+.pestana.activa { color: var(--alba-claro); border-bottom-color: var(--alba); text-shadow: 0 0 10px rgba(240, 173, 85, 0.45); }
 .punto {
   position: absolute;
   top: 6px;
@@ -188,7 +207,7 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   height: 7px;
   border-radius: 50%;
   background: #d24a36;
-  box-shadow: 0 0 0 2px var(--cuero);
+  box-shadow: 0 0 0 2px #2c1d12;
 }
 
 /* -------------------------------------------------------------- botones -- */
@@ -199,11 +218,12 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   gap: 6px;
   min-height: 40px;
   padding: 8px 14px;
-  color: #f1e4c6;
-  background: linear-gradient(#3b2a1d, #22170f);
-  border: 1px solid #8a6a3a;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 235, 200, 0.1), 0 2px 5px rgba(0, 0, 0, 0.3);
+  color: #fbecd0;
+  background: linear-gradient(#ad3423, var(--lacre) 55%, var(--lacre-oscuro));
+  border: 1px solid #4f120b;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 210, 180, 0.25), 0 2px 5px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   font: 600 0.82rem var(--titulo);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -211,14 +231,14 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   cursor: pointer;
   transition: border-color 150ms ease-out, transform 100ms ease-out;
 }
-.boton:hover:not(:disabled) { border-color: var(--oro); }
+.boton:hover:not(:disabled) { border-color: var(--alba); }
 .boton:active:not(:disabled) { transform: scale(0.98); }
 .boton:disabled { opacity: 0.45; cursor: default; }
-.boton.grande { min-height: 46px; font-size: 0.9rem; border-left-width: 4px; }
+.boton.grande { min-height: 48px; font-size: 0.9rem; border-left-width: 5px; }
 .boton.chico { min-height: 32px; padding: 5px 10px; font-size: 0.76rem; }
 .boton.bloque { width: 100%; }
-.boton.claro { background: transparent; color: var(--claro); border-color: rgba(233, 220, 192, 0.35); box-shadow: none; }
-.boton.secundario { background: transparent; color: var(--tinta); border: 1px dashed var(--borde); box-shadow: none; }
+.boton.claro { background: rgba(0, 0, 0, 0.2); color: var(--claro); border-color: rgba(233, 220, 192, 0.35); box-shadow: none; text-shadow: none; }
+.boton.secundario { background: transparent; color: var(--tinta); border: 1px dashed var(--borde); box-shadow: none; text-shadow: none; }
 .boton.secundario:hover:not(:disabled) { border-color: var(--rubrica); color: var(--rubrica); }
 
 .boton.opcion {
@@ -233,6 +253,7 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   font: 400 0.98rem/1.25 var(--texto);
   letter-spacing: 0;
   text-transform: none;
+  text-shadow: none;
 }
 .boton.opcion:hover:not(:disabled) { border-color: var(--rubrica); }
 .boton.opcion.elegida { background: rgba(140, 35, 24, 0.09); border-color: var(--rubrica); box-shadow: inset 3px 0 0 var(--rubrica); }
@@ -396,7 +417,7 @@ form.pagina > .boton { align-self: flex-start; }
   text-align: center;
 }
 
-/* ------------------------------------------------------- biombo (máster) -- */
+/* ------------------------------------------------------- despacho (máster) -- */
 .titulo-seccion { display: flex; align-items: flex-start; gap: 8px; }
 .titulo-seccion h2 { flex: 1; }
 .nota { font-style: italic; font-size: 0.95rem; color: var(--tinta-tenue); }
@@ -429,7 +450,7 @@ form.pagina > .boton { align-self: flex-start; }
 .ojo.heredado { opacity: 0.55; border-style: dashed; cursor: default; }
 .ojo:disabled:not(.heredado) { opacity: 0.6; }
 
-/* Asistente PF1e y selector de conjuros (biombo) */
+/* Asistente PF1e y selector de conjuros (despacho) */
 .asistente select.campo, .selector-conjuros select.campo { padding: 5px 6px; }
 .asistente .opciones { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 0.94rem; }
 .asistente .opciones label { display: flex; align-items: flex-start; gap: 6px; }
@@ -447,7 +468,7 @@ form.pagina > .boton { align-self: flex-start; }
 .selector-conjuros .propiedades { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; }
 .selector-conjuros .propiedades small { color: var(--tinta-tenue); }
 
-/* Habilidades (biombo): nombre · clase · rangos · otros · total · ojo */
+/* Habilidades (despacho): nombre · clase · rangos · otros · total · ojo */
 .hab-cabecera { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
 .hab-cabecera .celda-campo { width: 200px; }
 .hab-cabecera .nota { margin: 0 0 6px; }
@@ -656,8 +677,8 @@ button.retrato { cursor: pointer; }
 /* ======================================================= mesa asíncrona == */
 /* ------------------------------------------------------------- crónica -- */
 .canales { margin: 0; }
-.canales .chip { color: var(--claro); background: rgba(0, 0, 0, 0.2); border-color: rgba(241, 228, 198, 0.25); }
-.canales .chip.activo { color: var(--tinta); background: #f1e4c6; border-color: #f1e4c6; }
+.canales .chip { color: var(--claro); background: rgba(0, 0, 0, 0.25); border-color: rgba(212, 162, 76, 0.35); border-radius: 3px; font-family: var(--titulo); font-size: 0.82rem; letter-spacing: 0.04em; }
+.canales .chip.activo { color: #2a1a0e; background: linear-gradient(#f3cf86, var(--oro)); border-color: #8a6420; }
 .canales .globo { margin-left: 6px; }
 .centrado { align-self: center; }
 
@@ -666,7 +687,6 @@ button.retrato { cursor: pointer; }
 .pub-cabeza { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .pub-autor { font: 700 0.92rem var(--titulo); letter-spacing: 0.03em; color: var(--rubrica); }
 .pub-meta { flex: 1; margin: 0; }
-.pub-prueba { margin: 2px 0 0; font: 600 0.85rem var(--texto); color: var(--tinta-tenue); }
 .pub-texto { margin: 4px 0 0; white-space: pre-line; }
 .pub-pensamiento .pub-texto { font-style: italic; color: var(--tinta-tenue); }
 .pub-narracion .pub-texto { font-size: 1.04rem; }
@@ -688,8 +708,34 @@ button.retrato { cursor: pointer; }
 .traspaso .campo { width: 70px; }
 
 /* ---------------------------------------------------------------- tablón -- */
-.mision-titulo { flex: 1; margin: 0; }
-.mision-cumplida, .mision-fallida { opacity: 0.75; }
+.mision { margin-top: 6px; padding-top: 18px; }
+.mision:nth-child(odd) { transform: rotate(-0.6deg); }
+.mision:nth-child(even) { transform: rotate(0.5deg); }
+.mision::after, .tarjeta.clavada::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6d79a, #a5752c 55%, #4b3311);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+.mision-texto { margin: 6px 0 0; white-space: pre-line; }
+.mision-titulo { flex: 1; margin: 0; font-size: 1rem; color: var(--tinta); text-transform: none; letter-spacing: 0.02em; }
+.mision-titulo::after { display: none; }
+.mision .sello {
+  padding: 4px 10px;
+  color: #fbe6c8;
+  background: radial-gradient(circle at 35% 30%, #c4483a, var(--lacre) 60%, var(--lacre-oscuro));
+  border: none;
+  border-radius: 40% 55% 45% 60%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+  transform: rotate(-6deg);
+}
+.mision-cumplida .sello { background: radial-gradient(circle at 35% 30%, #7d9a63, var(--musgo) 60%, #2f4224); }
+.mision-cumplida, .mision-fallida { opacity: 0.8; }
 .plegable.oculta summary h2 { color: var(--tinta-tenue); }
 .formulario-mision { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 
@@ -717,3 +763,10 @@ button.retrato { cursor: pointer; }
 .tirar-por { margin-bottom: 4px; }
 .tirar-por summary { cursor: pointer; }
 .tirar-por[open] { display: flex; flex-direction: column; gap: 8px; }
+
+/* --------------------------------------------------------------- despacho -- */
+.tarjeta.clavada { padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) {
+  .mision:nth-child(odd), .mision:nth-child(even) { transform: none; }
+}
+.titulo-registro { margin: 0 0 4px; }

@@ -7,6 +7,7 @@ import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { supabase } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
+import { Emblema } from "../components/Emblema";
 import { Colores, COLORES } from "../components/Colores";
 
 /* Supabase Auth exige correo. El máster entra con un nombre corto ("Dan")
@@ -65,7 +66,10 @@ export function Master() {
       <header className="cabecera fila">
         <div>
           <Link to="/" className="enlace-tenue">← Inicio</Link>
-          <h1>Biombo</h1>
+          <div className="cabecera-despacho">
+            <Emblema tam={40} />
+            <h1>Despacho</h1>
+          </div>
         </div>
         {sesion && (
           <button className="boton chico claro" onClick={async () => { await supabase.auth.signOut(); qc.clear(); }}>
@@ -95,7 +99,7 @@ export function Master() {
           <Link to="/master/tablon" className="pagina contador">
             <span className="contador-num">✦</span>
             <span>
-              <span className="jugador-nombre">Tablón</span>
+              <span className="jugador-nombre">Tablón de encargos</span>
               <span className="jugador-meta">Misiones de la Hermandad</span>
             </span>
           </Link>
@@ -124,7 +128,7 @@ export function Master() {
                     <span className="jugador-pj">{pj}{estado}</span>
                     <span className="jugador-meta">
                       {oro(j.oro)}
-                      {!!preguntas.data?.length && ` · Cuestionario ${r?.respuestas ?? 0}/${preguntas.data.length}`}
+                      {!!preguntas.data?.length && ` · Registro ${r?.respuestas ?? 0}/${preguntas.data.length}`}
                     </span>
                   </span>
                 </Link>

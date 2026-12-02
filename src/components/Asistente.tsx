@@ -11,7 +11,7 @@ import {
 } from "../lib/reglas/equipo";
 import { RAZAS, razaDe } from "../lib/reglas/razas";
 
-/* Se carga aparte (lazy) desde el biombo: los datos de reglas no viajan al
+/* Se carga aparte (lazy) desde el despacho: los datos de reglas no viajan al
    móvil de los jugadores. */
 
 const ATRIBUTOS = Object.keys(CORTO) as Atributo[];
@@ -353,7 +353,7 @@ export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir }: {
               onAnadir({ nombre: desc.nombre, notas: desc.notas, precio: total, cantidad: porUnidades ? cantidad : 1, visible, cobrar });
               setClave(""); setProps([]); setCalidad("normal"); setCantidad(1);
             }}>
-              Añadir al petate
+              Añadir al equipo
             </button>
           </div>
         </>

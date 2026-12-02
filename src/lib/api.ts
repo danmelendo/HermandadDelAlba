@@ -149,7 +149,7 @@ export async function revelar(jugadorId: string, ruta: string, si: boolean): Pro
 
 export type ResumenJugador = { nombre?: string; clase?: string; nivel?: number; asignada?: boolean; respuestas: number; pendientes: number };
 
-/** Portada del biombo: de cada jugador, su personaje, el cuestionario y sus acciones pendientes. */
+/** Portada del despacho: de cada jugador, su personaje, el cuestionario y sus acciones pendientes. */
 export async function resumenMaster(): Promise<Record<string, ResumenJugador>> {
   const [fichas, resp, pend] = await Promise.all([
     supabase.from("fichas").select("jugador_id, datos, asignada"),
@@ -387,7 +387,7 @@ export async function nuevaClaveFoundry(campanaId: string): Promise<string> {
   return clave;
 }
 
-/** Pendientes de la crónica por jugador (para la portada del biombo). */
+/** Pendientes de la crónica por jugador (para la portada del despacho). */
 export async function pendientesCronica(): Promise<{ jugador_id: string | null; canal_id: number }[]> {
   return ok(await supabase.from("publicaciones").select("jugador_id, canal_id").eq("estado", "pendiente"));
 }

@@ -20,7 +20,7 @@ export function TarjetaMision({ m, pie }: { m: Mision; pie?: React.ReactNode }) 
           {m.recompensa && <div><dt>Recompensa</dt><dd>{m.recompensa}</dd></div>}
         </dl>
       )}
-      {m.descripcion && <p className="prosa">{m.descripcion}</p>}
+      {m.descripcion && <p className="mision-texto">{m.descripcion}</p>}
       <p className="nota">
         {m.apuntados.length === 0 ? "Nadie apuntado" : `Van: ${m.apuntados.map((a) => a.nombre).join(", ")}`}
         {m.plazas ? ` · ${m.apuntados.length}/${m.plazas} plazas` : ""}

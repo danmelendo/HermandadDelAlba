@@ -193,7 +193,7 @@ export function MasterConexiones() {
   return (
     <main className="pantalla">
       <header className="cabecera">
-        <Link to="/master" className="enlace-tenue">← Biombo</Link>
+        <Link to="/master" className="enlace-tenue">← Despacho</Link>
         <h1>Canales, Discord y Foundry</h1>
       </header>
 

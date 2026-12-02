@@ -1,6 +1,6 @@
 # CLAUDE.md — La Hermandad del Alba
 
-App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pathfinder 1e). Nació como copia de **Roleros** (el repo hermano de Dan), sin la mesa de combate. UI en **español de España**, mobile-first, 480 px de ancho máximo (el biombo llega a 720).
+App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pathfinder 1e). Nació como copia de **Roleros** (el repo hermano de Dan), sin la mesa de combate. UI en **español de España**, mobile-first, 480 px de ancho máximo (el despacho llega a 720).
 
 > ⚠️ **El repo es público** (GitHub Pages gratis lo exige).
 > - `HANDOFF.md` y `master/` están en `.gitignore`.
@@ -21,14 +21,14 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
 
 ```
 src/
-  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, petate, crónica, tablón, diario, cuestionario)  ·  /master  ·  /master/cronica  ·  /master/tablon  ·  /master/conexiones  ·  /master/$id
+  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, equipo, crónica, tablón, diario, registro)  ·  /master (despacho)  ·  /master/cronica  ·  /master/tablon  ·  /master/conexiones  ·  /master/$id
   lib/api.ts            TODAS las llamadas a Supabase, tipadas
   lib/campana.ts        CAMPANA: la de esta app
   lib/cronica.ts        tipos de publicación (quién pide máster y si llevan tirada), resultados, estados de misión
   lib/tiradas.ts        qué puede tirar un personaje (con su bonificador), desglose y sugerencia por CD
   lib/foundry/pf1.ts    actor de Foundry (pf1) → ficha + oro + objetos del petate
   lib/ficha.ts          ESQUEMA de la ficha, HABILIDADES, conTotales()
-  lib/reglas/           datos del Manual básico de PF1e para el asistente del biombo
+  lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
 supabase/migrations/    lo propio de la Hermandad (el esquema base está en Roleros)
@@ -70,23 +70,37 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - **Unidades de Pathfinder:** pies, libras, galones y °F.
 - **Service worker:** nunca cachea Supabase; la navegación va con `cache: "no-cache"`; si cambias su estrategia, sube `VERSION`.
 
-## Aspecto
+## Aspecto: la sede de un gremio al amanecer
 
-El de Roleros, de libro antiguo: cuero (`--cuero`) y tarjetas de pergamino (`.pagina`). Pero con letra para leer en el móvil (Dan dijo que la de Roleros era poco legible):
-
-- **Alegreya** para el texto, a 17 px: letra de libro con el ojo grande. Sustituye a EB Garamond.
-- **Cinzel** para títulos, etiquetas y botones, **nunca por debajo de 0,7 rem**.
-- **Nada de góticas:** la fraktur del título y de la capitular era ilegible.
-
-Las fuentes se sirven desde la app (`@fontsource`, subconjunto latin). Los iconos de `public/pwa` todavía son los de Roleros.
-
-Para mirar el móvil con Chrome sin ventana: no baja de 500 px de ancho y recorta la captura. Mete la app en un `<iframe>` de 390 px.
+- **Fondo:** arriba, el cielo del alba (de `--noche` al ámbar, con el sol asomando); abajo, madera oscura (`--cuero`) con tablas.
+- **Tarjetas:** avisos de pergamino (`.pagina`).
+- **Misiones:** carteles clavados en el tablón (`.mision`), con clavo de latón, un poco torcidos y con el estado en un sello de lacre. La tarjeta de la portada también va clavada (`.tarjeta.clavada`).
+- **Colores:** latón (`--oro`) y alba (`--alba`, `--alba-claro`) para títulos y pestañas; lacre (`--lacre`) para los botones principales.
+- **Pestañas:** una tabla de madera; los canales de la crónica, placas de latón.
+- **Emblema:** un escudo con el sol del alba saliendo en un valle y un camino hacia él.
+  - Está en [Emblema.tsx](src/components/Emblema.tsx) y en [public/emblema.svg](public/emblema.svg), que es el favicon y la fuente de los iconos de `public/pwa`. Si cambias uno, cambia el otro.
+  - Los iconos se generan con Chrome sin ventana a partir del SVG; no hay Pillow.
+  - Nada de símbolos religiosos: una espada vertical se leía como una cruz.
+- **Letra para leer en el móvil** (Dan dijo que la de Roleros era poco legible):
+  - **Alegreya** para el texto, a 17 px.
+  - **Cinzel** para títulos, etiquetas y botones, **nunca por debajo de 0,7 rem**.
+  - **Nada de góticas.**
+  - Fuentes servidas desde la app (`@fontsource`, subconjunto latin).
+- **Nombres del gremio, no de Roleros:**
+  - Despacho (no despacho).
+  - Registro o registro de ingreso (no cuestionario).
+  - Equipo (no petate).
+  - Tablón de encargos.
+  - «¿Quién llama a la puerta?».
+  - Las tablas y las RPC conservan sus nombres de Roleros (`get_mi_petate`, `cuestionario_preg`…), que son compartidas.
+- **Capturas del móvil con Chrome sin ventana:** no baja de 500 px de ancho y recorta. Mete la app en un `<iframe>` de 390 px.
+- **Datos de prueba visuales:** la campaña ya tiene jugadores reales (Riddick y Zaraki). Lo que metas en la campaña lo ven ellos: mejor un build sin `.env`, o borrarlo enseguida.
 
 ## Estado (2026-12-02)
 
 **Hecho**
 - Portada (solo jugadores de la Hermandad), ficha con importación del JSON de Foundry, petate, crónica por canales, tablón con apuntarse, diario y retrato.
-- Biombo:
+- Despacho:
   - jugadores y editor de ficha (con el asistente PF1e);
   - crónica con cola de lo pendiente y resolución con oro, objetos y traspasos;
   - tablón de misiones;
