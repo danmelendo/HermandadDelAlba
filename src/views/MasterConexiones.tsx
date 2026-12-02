@@ -1,0 +1,216 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate } from "@tanstack/react-router";
+import {
+  actoresFoundry,
+  atarDiscord,
+  autoresDiscord,
+  canalesDiscord,
+  claveFoundryUsada,
+  colaFoundry,
+  guardarCanal,
+  listarCanales,
+  listarJugadores,
+  nuevaClaveFoundry,
+  reintentarFoundry,
+  vincularActor,
+  vincularAutorDiscord,
+  type Canal,
+  type CanalDiscord,
+  type Jugador,
+} from "../lib/api";
+import { CAMPANA } from "../lib/campana";
+import { haceCuanto } from "../lib/formato";
+import { useSesion } from "../lib/sesion";
+
+/* Lo que une la web con fuera:
+   · los canales de la crónica y su canal de Discord,
+   · quién es quién en Discord,
+   · Foundry: la clave del módulo, qué actor es de quién y la cola de cambios. */
+
+function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
+  const qc = useQueryClient();
+  const [nombre, setNombre] = useState(c?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(c?.descripcion ?? "");
+  const [orden, setOrden] = useState(String(c?.orden ?? 0));
+  const [tablon, setTablon] = useState(c?.tablon ?? false);
+  const [activo, setActivo] = useState(c?.activo ?? true);
+  const [channel, setChannel] = useState(discord?.channel_id ?? "");
+  const guardar = useMutation({
+    mutationFn: async () => {
+      await guardarCanal({ id: c?.id, campana_id: CAMPANA, nombre: nombre.trim(), descripcion: descripcion.trim() || null, orden: Number(orden) || 0, tablon, activo });
+      if (c && channel.trim() !== (discord?.channel_id ?? "")) await atarDiscord(c.id, channel);
+    },
+    onSuccess: () => {
+      ["canales", "canales-discord"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      if (!c) { setNombre(""); setDescripcion(""); }
+    },
+  });
+
+  return (
+    <form className="canal-fila" onSubmit={(e) => { e.preventDefault(); if (nombre.trim()) guardar.mutate(); }}>
+      <div className="rejilla-campos">
+        <label><span className="etiqueta">Canal</span><input className="campo" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Taberna" /></label>
+        <label><span className="etiqueta">Orden</span><input className="campo cifra" inputMode="numeric" value={orden} onChange={(e) => setOrden(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
+        {c && (
+          <label>
+            <span className="etiqueta">ID del canal de Discord</span>
+            <input className="campo cifra" inputMode="numeric" placeholder="Sin Discord" value={channel} onChange={(e) => setChannel(e.target.value.replace(/\D/g, ""))} />
+          </label>
+        )}
+      </div>
+      <input className="campo" maxLength={300} placeholder="Descripción (opcional)" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+      <div className="fila">
+        <label className="casilla-linea"><input type="checkbox" checked={tablon} onChange={(e) => setTablon(e.target.checked)} /> Anuncia las misiones</label>
+        {c && <label className="casilla-linea"><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Abierto</label>}
+        <button className="boton chico" disabled={!nombre.trim() || guardar.isPending}>{c ? "Guardar" : "Añadir canal"}</button>
+      </div>
+      {discord && (
+        <p className="nota">
+          {discord.webhook_url ? "Conectado a Discord" : "Discord: esperando a la función (se conecta en menos de un minuto)"}
+          {discord.leido_at && ` · leído ${haceCuanto(discord.leido_at)}`}
+        </p>
+      )}
+      {guardar.error && <p className="error">{guardar.error.message}</p>}
+    </form>
+  );
+}
+
+function ElegirJugador({ valor, jugadores, onCambio, ocupado }: { valor: string | null; jugadores: Jugador[]; onCambio: (id: string | null) => void; ocupado?: boolean }) {
+  return (
+    <select className="campo" value={valor ?? ""} disabled={ocupado} onChange={(e) => onCambio(e.target.value || null)}>
+      <option value="">— Nadie —</option>
+      {jugadores.filter((j) => j.activo).map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+    </select>
+  );
+}
+
+function Discord({ jugadores }: { jugadores: Jugador[] }) {
+  const qc = useQueryClient();
+  const autores = useQuery({ queryKey: ["autores-discord"], queryFn: autoresDiscord, refetchInterval: 60_000 });
+  const vincular = useMutation({
+    mutationFn: ({ id, j }: { id: string; j: string | null }) => vincularAutorDiscord(id, j),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["autores-discord"] }),
+  });
+  return (
+    <section className="pagina">
+      <h2>Quién es quién en Discord</h2>
+      <p className="nota">Aparece aquí cualquiera que haya escrito en un canal conectado. Lo que escriba alguien sin jugador asignado sale con su nombre de Discord, pero no puede recibir oro ni objetos.</p>
+      {autores.data?.length === 0 && <p className="tenue">Todavía no ha escrito nadie.</p>}
+      {autores.data?.map((a) => (
+        <div key={a.discord_id} className="fila vinculo">
+          <span>{a.nombre} <span className="tenue-inline">· {haceCuanto(a.visto_at)}</span></span>
+          <ElegirJugador valor={a.jugador_id} jugadores={jugadores} ocupado={vincular.isPending} onCambio={(j) => vincular.mutate({ id: a.discord_id, j })} />
+        </div>
+      ))}
+      {vincular.error && <p className="error">{vincular.error.message}</p>}
+    </section>
+  );
+}
+
+function Foundry({ jugadores }: { jugadores: Jugador[] }) {
+  const qc = useQueryClient();
+  const [clave, setClave] = useState<string | null>(null);
+  const usada = useQuery({ queryKey: ["clave-foundry"], queryFn: () => claveFoundryUsada(CAMPANA) });
+  const actores = useQuery({ queryKey: ["actores-foundry"], queryFn: () => actoresFoundry(CAMPANA), refetchInterval: 60_000 });
+  const cola = useQuery({ queryKey: ["cola-foundry"], queryFn: () => colaFoundry(jugadores.map((j) => j.id)), refetchInterval: 60_000 });
+  const generar = useMutation({
+    mutationFn: () => nuevaClaveFoundry(CAMPANA),
+    onSuccess: (c) => { setClave(c); qc.invalidateQueries({ queryKey: ["clave-foundry"] }); },
+  });
+  const vincular = useMutation({
+    mutationFn: ({ actor, j }: { actor: string; j: string | null }) => vincularActor(actor, j),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["actores-foundry"] }),
+  });
+  const reintentar = useMutation({
+    mutationFn: ({ id, descartar }: { id: number; descartar: boolean }) => reintentarFoundry(id, descartar),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cola-foundry"] }),
+  });
+  const nombre = (id: string) => jugadores.find((j) => j.id === id)?.nombre ?? id;
+  const esperando = (cola.data ?? []).filter((o) => !o.error);
+  const fallidas = (cola.data ?? []).filter((o) => o.error);
+
+  return (
+    <section className="pagina">
+      <h2>Foundry</h2>
+      <p className="nota">
+        Los jugadores ya pueden traer su ficha subiendo el JSON exportado. La sincronización automática (en los dos sentidos) la hará el
+        módulo de Foundry cuando esté listo: mientras Foundry esté apagado, lo que cambie aquí espera en la cola.
+      </p>
+
+      <h3 className="subtitulo">Clave del módulo</h3>
+      <p className="nota">
+        {usada.data ? `Creada ${haceCuanto(usada.data.creada_at)}${usada.data.usada_at ? ` · último uso ${haceCuanto(usada.data.usada_at)}` : " · sin usar todavía"}.` : "No hay clave."}
+        {" "}Generar otra invalida la anterior.
+      </p>
+      {clave && (
+        <p className="clave-nueva">
+          <code>{clave}</code>
+          <span className="nota">Cópiala ahora: no se vuelve a enseñar. Va en la configuración del módulo, en el navegador del máster de Foundry.</span>
+        </p>
+      )}
+      <button className="boton chico secundario" disabled={generar.isPending} onClick={() => (!usada.data || confirm("¿Generar una clave nueva? La anterior deja de valer.")) && generar.mutate()}>
+        {usada.data ? "Generar otra clave" : "Generar clave"}
+      </button>
+      {generar.error && <p className="error">{generar.error.message}</p>}
+
+      <h3 className="subtitulo">Personajes de Foundry</h3>
+      {actores.data?.length === 0 && <p className="tenue">El módulo aún no ha subido ningún personaje.</p>}
+      {actores.data?.map((a) => (
+        <div key={a.actor_id} className="fila vinculo">
+          <span>{a.nombre} <span className="tenue-inline">· {haceCuanto(a.visto_at)}</span></span>
+          <ElegirJugador valor={a.jugador_id} jugadores={jugadores} ocupado={vincular.isPending} onCambio={(j) => vincular.mutate({ actor: a.actor_id, j })} />
+        </div>
+      ))}
+      {vincular.error && <p className="error">{vincular.error.message}</p>}
+
+      <h3 className="subtitulo">Cola hacia Foundry</h3>
+      <p className="nota">{esperando.length === 0 ? "Nada esperando." : `${esperando.length} ${esperando.length === 1 ? "cambio espera" : "cambios esperan"} a que se encienda Foundry.`}</p>
+      {fallidas.map((o) => (
+        <div key={o.id} className="fila vinculo">
+          <span>
+            {nombre(o.jugador_id)} · {o.op} <span className="error">{o.error}</span>
+          </span>
+          <span className="fila">
+            <button className="boton chico secundario" onClick={() => reintentar.mutate({ id: o.id, descartar: false })}>Reintentar</button>
+            <button className="boton chico secundario" onClick={() => reintentar.mutate({ id: o.id, descartar: true })}>Descartar</button>
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function MasterConexiones() {
+  const { sesion, esMaster, comprobando } = useSesion();
+  const canales = useQuery({ queryKey: ["canales"], queryFn: () => listarCanales(CAMPANA), enabled: esMaster });
+  const discord = useQuery({ queryKey: ["canales-discord"], queryFn: canalesDiscord, enabled: esMaster, refetchInterval: 60_000 });
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
+
+  if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
+  if (!sesion || !esMaster) return <Navigate to="/master" />;
+
+  return (
+    <main className="pantalla">
+      <header className="cabecera">
+        <Link to="/master" className="enlace-tenue">← Biombo</Link>
+        <h1>Canales, Discord y Foundry</h1>
+      </header>
+
+      <section className="pagina">
+        <h2>Canales</h2>
+        <p className="nota">
+          Para atar un canal a Discord: en Discord, Ajustes → Avanzado → Modo desarrollador; luego clic derecho en el canal → Copiar ID del canal.
+          Desde ese momento lo que se escribe aquí sale allí, y lo que se escribe allí llega aquí en menos de un minuto. Allí se puede empezar con
+          «accion:», «comercio:», «prueba:»… para darle tipo.
+        </p>
+        {canales.data?.map((c) => <FilaCanal key={c.id} c={c} discord={discord.data?.find((d) => d.canal_id === c.id)} />)}
+        <h3 className="subtitulo">Nuevo canal</h3>
+        <FilaCanal />
+      </section>
+
+      {jugadores.data && <Discord jugadores={jugadores.data} />}
+      {jugadores.data && <Foundry jugadores={jugadores.data} />}
+    </main>
+  );
+}

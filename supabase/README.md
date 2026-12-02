@@ -1,0 +1,45 @@
+# Supabase de la Hermandad
+
+**La base de datos es la de Roleros** (mismo proyecto de Supabase). La Hermandad es la campaña `hermandad-del-alba`:
+
+- Está marcada como `activa = false` para que la portada de Roleros no la enseñe. Esta app no mira `activa`: su campaña es fija ([src/lib/campana.ts](../src/lib/campana.ts)).
+- El esquema base (jugadores, fichas, inventario, cuestionario, retratos, diario…) vive en las migraciones del repo **Roleros**. Aquí solo está lo propio: [migrations/20261202000000_cronica_tablon_foundry.sql](migrations/20261202000000_cronica_tablon_foundry.sql).
+- Esa migración **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, hay que reaplicar esta migración.
+
+Ejecutar SQL: `npm run sql -- supabase/migrations/20261202000000_cronica_tablon_foundry.sql` (idempotente).
+
+## Máster de la campaña
+
+El máster de la Hermandad **no** va en `masters` (eso le daría todas las campañas de Roleros, con sus secretos). Va en `masters_campana`:
+
+1. Supabase → Authentication → Users → **Add user** (correo y contraseña, *Auto Confirm*). El login de la app acepta el correo entero, o un nombre corto que se traduce a `<nombre>@roleros.local`.
+2. En SQL:
+
+```sql
+insert into public.masters_campana (user_id, campana_id)
+select id, 'hermandad-del-alba' from auth.users where email = 'CORREO';
+```
+
+Las políticas «master de campana» le dejan ver y cambiar solo lo de su campaña, también en las tablas de Roleros (jugadores, fichas, inventario…). Comprobado: no ve fichas, objetos, bestiario ni acciones de Roleros, ni puede escribir en ellos.
+
+## Discord
+
+Lo que se publica en la web sale en Discord por webhook, con el nombre del personaje. Lo que se escribe en Discord llega a la web en menos de un minuto. No hace falta ningún servidor encendido: una Edge Function ([functions/discord](functions/discord/index.ts)) a la que llaman pg_cron (cada minuto) y los triggers.
+
+1. <https://discord.com/developers/applications> → **New Application** → *Bot*:
+   - **Reset Token** y copia el token a `.env` como `DISCORD_TOKEN`.
+   - Activa **Message Content Intent**.
+2. *OAuth2 → URL Generator*: scope `bot`, permisos *View Channels*, *Read Message History*, *Send Messages* y *Manage Webhooks*. Abre la URL e invita al bot al servidor.
+3. `npm run discord`: despliega la función, le pone sus secretos y guarda en Vault la URL y la clave que usa `avisar_discord()`.
+4. En el biombo → **Canales, Discord y Foundry**: pega el ID de cada canal de Discord (Discord → Ajustes → Avanzado → Modo desarrollador; clic derecho en el canal → Copiar ID).
+5. Cuando la gente escriba, aparecerá en «Quién es quién en Discord»: asigna cada persona a su jugador.
+
+En Discord se puede empezar un mensaje con `accion:`, `comercio:`, `trueque:`, `prueba:`, `entrenamiento:`, `artesania:`, `profesion:`, `investigar:` o `pensamiento:` para darle tipo. En una prueba, «Sigilo, saco 17» rellena la habilidad y la tirada. En una acción, `#master` pide que la resuelva el máster. En `trueque:` y `con:`, se menciona (@) al otro jugador.
+
+Apagarlo: `npm run sql -- -e "delete from vault.secrets where name like 'roleros_discord_%'"`.
+
+## Foundry
+
+- **Ya funciona:** el jugador sube el JSON que exporta Foundry (pf1) desde su pestaña Ficha. Se convierte en el navegador ([src/lib/foundry/pf1.ts](../src/lib/foundry/pf1.ts)).
+- **Preparado en la base de datos, falta el módulo:** la sincronización en los dos sentidos. Funciones `foundry_pendientes`, `foundry_hecho` y `foundry_subir` (con la clave que genera el biombo), más la tabla `foundry_cola`, donde esperan el oro, los PG y los objetos que cambian en la web mientras Foundry está apagado.
+  - El módulo está pendiente de saber qué versión de Foundry y de pf1 usa el máster.

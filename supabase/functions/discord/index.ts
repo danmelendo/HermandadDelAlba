@@ -1,0 +1,331 @@
+// =============================================================================
+// La Hermandad del Alba · puente con Discord (Supabase Edge Function, Deno)
+//
+// La llaman pg_cron (cada minuto) y los triggers de la base de datos, siempre
+// por avisar_discord(), con la cabecera x-roleros-clave. En cada pasada:
+//   1. crea el webhook de los canales que aún no lo tienen,
+//   2. manda las publicaciones nuevas de la web (con el nombre del personaje),
+//   3. manda las respuestas del máster,
+//   4. pone, cambia o quita los anuncios de las misiones del tablón,
+//   5. borra de Discord lo que se retiró en la web,
+//   6. lee lo nuevo de cada canal y lo mete en la crónica.
+//
+// Secretos de la función: DISCORD_TOKEN (bot) y ROLEROS_CLAVE. SUPABASE_URL y
+// SUPABASE_SERVICE_ROLE_KEY los pone Supabase. Opcional: APP_URL.
+// El bot necesita en Discord: "Message Content Intent" activado y, en cada
+// canal, ver, leer el historial y gestionar webhooks.
+// =============================================================================
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { interpretar } from "./interpretar.ts";
+
+const API = "https://discord.com/api/v10";
+const TOKEN = Deno.env.get("DISCORD_TOKEN") ?? "";
+const CLAVE = Deno.env.get("ROLEROS_CLAVE") ?? "";
+const APP_URL = Deno.env.get("APP_URL") ?? "https://danmelendo.github.io/HermandadDelAlba/";
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+/* ------------------------------------------------------------- tipos ---- */
+
+const NOMBRE_TIPO: Record<string, string> = {
+  pensamiento: "Pensamiento", charla: "Charla", accion: "Acción", entre_pj: "Con otro personaje",
+  comercio: "Comercio", trueque: "Trueque", prueba: "Prueba de habilidad", entrenamiento: "Entrenamiento",
+  artesania: "Artesanía", profesion: "Profesión", investigar: "Investigar", narracion: "Narración",
+};
+const SIEMPRE_MASTER = new Set(["comercio", "trueque", "prueba", "entrenamiento", "artesania", "profesion", "investigar"]);
+const RESULTADO: Record<string, string> = { exito: "Éxito", parcial: "Éxito parcial", fallo: "Fallo", sin_tirada: "Sin tirada" };
+
+
+/* ------------------------------------------------------- Discord HTTP ---- */
+
+class Limite extends Error {}
+
+async function llamar(url: string, init: RequestInit = {}, conBot = true): Promise<Response> {
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await fetch(url, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(conBot ? { Authorization: `Bot ${TOKEN}` } : {}), ...(init.headers ?? {}) },
+    });
+    if (r.status !== 429) return r;
+    const espera = Number((await r.json().catch(() => ({}))).retry_after ?? 5);
+    if (espera > 3 || intento === 1) throw new Limite(`Discord pide esperar ${espera}s`);
+    await new Promise((ok) => setTimeout(ok, espera * 1000 + 100));
+  }
+  throw new Limite("Discord");
+}
+
+async function json<T>(r: Response): Promise<T> {
+  if (!r.ok) throw new Error(`Discord ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return (r.status === 204 ? null : await r.json()) as T;
+}
+
+/** Nombre válido para un webhook (Discord no deja "discord" ni "clyde"). */
+const usuario = (s: string) => (s.replace(/discord/gi, "d1scord").replace(/clyde/gi, "c1yde").trim() || "Alguien").slice(0, 80);
+
+/** Discord corta en 2000 caracteres: se trocea por líneas. */
+function trozos(texto: string, max = 1900): string[] {
+  const out: string[] = [];
+  let resto = texto;
+  while (resto.length > max) {
+    let corte = resto.lastIndexOf("\n", max);
+    if (corte < max / 2) corte = resto.lastIndexOf(" ", max);
+    if (corte < max / 2) corte = max;
+    out.push(resto.slice(0, corte));
+    resto = resto.slice(corte).trimStart();
+  }
+  out.push(resto);
+  return out;
+}
+
+async function porWebhook(webhook: string, cuerpo: Record<string, unknown>): Promise<{ id: string }> {
+  return json(await llamar(`${webhook}?wait=true`, {
+    method: "POST",
+    body: JSON.stringify({ allowed_mentions: { parse: [] }, ...cuerpo }),
+  }, false));
+}
+
+/* ---------------------------------------------------------- utilidades ---- */
+
+type CanalD = {
+  canal_id: number; channel_id: string; guild_id: string | null; webhook_url: string | null; ultimo_mensaje: string | null;
+  canales: { campana_id: string; nombre: string; tablon: boolean; activo: boolean };
+};
+
+async function nombresPJ(ids: string[]): Promise<Map<string, string>> {
+  const m = new Map<string, string>();
+  if (!ids.length) return m;
+  const { data: js } = await db.from("jugadores").select("id, nombre").in("id", ids);
+  const { data: fs } = await db.from("fichas").select("jugador_id, datos->>nombre").in("jugador_id", ids);
+  for (const j of js ?? []) m.set(j.id, j.nombre);
+  for (const f of (fs ?? []) as { jugador_id: string; nombre: string | null }[]) if (f.nombre?.trim()) m.set(f.jugador_id, f.nombre.trim());
+  return m;
+}
+
+const enlace = (c: CanalD | undefined, mensaje: string | null) =>
+  c?.guild_id && mensaje ? `https://discord.com/channels/${c.guild_id}/${c.channel_id}/${mensaje}` : null;
+
+/* ------------------------------------------------------------- pasos ---- */
+
+async function webhooks(canales: CanalD[]) {
+  for (const c of canales.filter((x) => !x.webhook_url)) {
+    const w = await json<{ id: string; token: string; guild_id?: string }>(
+      await llamar(`${API}/channels/${c.channel_id}/webhooks`, { method: "POST", body: JSON.stringify({ name: "Hermandad del Alba" }) }),
+    );
+    c.webhook_url = `${API}/webhooks/${w.id}/${w.token}`;
+    c.guild_id = w.guild_id ?? c.guild_id;
+    await db.from("canales_discord").update({ webhook_url: c.webhook_url, guild_id: c.guild_id }).eq("canal_id", c.canal_id);
+  }
+}
+
+async function publicaciones(canales: CanalD[]) {
+  const { data } = await db.from("publicaciones").select("*").eq("a_discord", true).order("id").limit(25);
+  const pubs = data ?? [];
+  const nombres = await nombresPJ(pubs.map((p) => p.destinatario).filter(Boolean));
+  for (const p of pubs) {
+    const c = canales.find((x) => x.canal_id === p.canal_id);
+    if (!c?.webhook_url) {
+      await db.from("publicaciones").update({ a_discord: false }).eq("id", p.id);
+      continue;
+    }
+    let texto: string;
+    if (p.tipo === "pensamiento") texto = `💭 *${p.texto}*`;
+    else if (p.tipo === "charla" || p.tipo === "narracion") texto = p.texto;
+    else {
+      const partes = [NOMBRE_TIPO[p.tipo] ?? p.tipo];
+      if (p.destinatario) partes[0] += ` con ${nombres.get(p.destinatario) ?? p.destinatario}`;
+      if (p.habilidad) partes.push(p.habilidad);
+      if (p.tirada !== null) partes.push(`tirada ${p.tirada}`);
+      texto = `**[${partes.join(" · ")}]** ${p.texto}`;
+    }
+    if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
+    let primero: string | null = null;
+    for (const t of trozos(texto)) {
+      const m = await porWebhook(c.webhook_url, { username: usuario(p.autor), content: t });
+      primero ??= m.id;
+    }
+    await db.from("publicaciones").update({ a_discord: false, discord_id: primero }).eq("id", p.id);
+  }
+}
+
+async function resoluciones(canales: CanalD[]) {
+  const { data } = await db.from("publicaciones").select("*").eq("resolucion_a_discord", true).eq("a_discord", false).order("id").limit(25);
+  for (const p of data ?? []) {
+    const c = canales.find((x) => x.canal_id === p.canal_id);
+    if (!c?.webhook_url) {
+      await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
+      continue;
+    }
+    const titulo = p.estado === "rechazada" ? "Rechazada" : RESULTADO[p.resultado] ?? "Resuelta";
+    const link = enlace(c, p.discord_id);
+    const lineas = [`**${titulo}** · ${p.autor}${link ? ` · ${link}` : ""}`];
+    if (p.respuesta_dm) lineas.push(...String(p.respuesta_dm).split("\n").map((l: string) => `> ${l}`));
+    for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
+      const cosas: string[] = [];
+      if (e.oro) cosas.push(`${e.oro > 0 ? "+" : "−"}${Math.abs(e.oro)} po`);
+      if (e.recibe.length) cosas.push(`recibe ${e.recibe.map((r) => `${r.item}${r.cantidad > 1 ? ` ×${r.cantidad}` : ""}${r.de ? ` (de ${r.de})` : ""}`).join(", ")}`);
+      if (cosas.length) lineas.push(`-# ${e.nombre}: ${cosas.join(" · ")}`);
+    }
+    for (const t of trozos(lineas.join("\n"))) await porWebhook(c.webhook_url, { username: "El máster", content: t });
+    await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
+  }
+}
+
+const COLOR_MISION: Record<string, number> = { abierta: 0x4f6b3f, en_curso: 0xc99a3e, cumplida: 0x6e5b47, fallida: 0x8c2318 };
+const ESTADO_MISION: Record<string, string> = { abierta: "Abierta", en_curso: "En curso", cumplida: "Cumplida", fallida: "Fallida" };
+
+async function misiones(canales: CanalD[]) {
+  const { data } = await db.from("misiones").select("*").eq("a_discord", true).order("id").limit(15);
+  for (const m of data ?? []) {
+    const c = canales.find((x) => x.canales.campana_id === m.campana_id && x.canales.tablon && x.webhook_url);
+    if (!c?.webhook_url) {
+      await db.from("misiones").update({ a_discord: false }).eq("id", m.id);
+      continue;
+    }
+    if (!m.visible) {
+      if (m.discord_id) {
+        const r = await llamar(`${c.webhook_url}/messages/${m.discord_id}`, { method: "DELETE" }, false);
+        if (!r.ok && r.status !== 404) throw new Error(`Discord ${r.status} al quitar una misión`);
+      }
+      await db.from("misiones").update({ a_discord: false, discord_id: null }).eq("id", m.id);
+      continue;
+    }
+    const { data: ap } = await db.from("misiones_apuntados").select("jugador_id").eq("mision_id", m.id).order("created_at");
+    const ids = (ap ?? []).map((a) => a.jugador_id);
+    const nombres = await nombresPJ(ids);
+    const fields = [
+      m.recompensa && { name: "Recompensa", value: m.recompensa.slice(0, 1000), inline: true },
+      m.nivel && { name: "Nivel", value: m.nivel, inline: true },
+      { name: "Estado", value: ESTADO_MISION[m.estado] ?? m.estado, inline: true },
+      { name: m.plazas ? `Van (${ids.length}/${m.plazas})` : "Van", value: ids.length ? ids.map((i) => nombres.get(i) ?? i).join(", ") : "Nadie todavía" },
+    ].filter(Boolean);
+    const cuerpo = {
+      username: "Tablón de la Hermandad",
+      embeds: [{
+        title: m.titulo,
+        description: (m.descripcion ?? "").slice(0, 4000) || undefined,
+        color: COLOR_MISION[m.estado] ?? 0x6e5b47,
+        fields,
+        footer: { text: m.estado === "abierta" ? `Apúntate en ${APP_URL}` : "Cerrada" },
+      }],
+    };
+    let id = m.discord_id as string | null;
+    if (id) {
+      const r = await llamar(`${c.webhook_url}/messages/${id}`, { method: "PATCH", body: JSON.stringify(cuerpo) }, false);
+      if (r.status === 404) id = null;
+      else await json(r);
+    }
+    if (!id) id = (await porWebhook(c.webhook_url, cuerpo)).id;
+    await db.from("misiones").update({ a_discord: false, discord_id: id }).eq("id", m.id);
+  }
+}
+
+async function borrados(canales: CanalD[]) {
+  const { data } = await db.from("discord_borrar").select("*").order("id").limit(25);
+  for (const b of data ?? []) {
+    const c = canales.find((x) => x.canal_id === b.canal_id);
+    if (c?.webhook_url) {
+      const r = await llamar(`${c.webhook_url}/messages/${b.message_id}`, { method: "DELETE" }, false);
+      if (!r.ok && r.status !== 404) throw new Error(`Discord ${r.status} al borrar`);
+    }
+    await db.from("discord_borrar").delete().eq("id", b.id);
+  }
+}
+
+type Mensaje = {
+  id: string; content: string; webhook_id?: string; type: number;
+  author: { id: string; username: string; global_name?: string | null; bot?: boolean };
+  mentions?: { id: string }[];
+  attachments?: { url: string; filename: string }[];
+};
+
+async function leer(canales: CanalD[]) {
+  for (const c of canales.filter((x) => x.canales.activo)) {
+    if (!c.ultimo_mensaje) {
+      // Primera vez: se empieza desde ahora, sin traerse el historial.
+      const ult = await json<Mensaje[]>(await llamar(`${API}/channels/${c.channel_id}/messages?limit=1`));
+      await db.from("canales_discord").update({ ultimo_mensaje: ult[0]?.id ?? "0", leido_at: new Date().toISOString() }).eq("canal_id", c.canal_id);
+      continue;
+    }
+    const msgs = (await json<Mensaje[]>(await llamar(`${API}/channels/${c.channel_id}/messages?limit=50&after=${c.ultimo_mensaje}`)))
+      .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    const campana = c.canales.campana_id;
+    for (const msg of msgs) {
+      if (msg.webhook_id || msg.author.bot || (msg.type !== 0 && msg.type !== 19)) continue;
+      const visible = msg.author.global_name || msg.author.username;
+      await db.from("discord_autores").upsert(
+        { discord_id: msg.author.id, campana_id: campana, nombre: visible, visto_at: new Date().toISOString() },
+        { onConflict: "discord_id,campana_id" },
+      );
+      const adjuntos = (msg.attachments ?? []).map((a) => a.url).join("\n");
+      const crudo = [msg.content, adjuntos].filter(Boolean).join("\n").trim();
+      if (!crudo) continue;
+
+      const { data: yo } = await db.from("discord_autores").select("jugador_id").eq("discord_id", msg.author.id).eq("campana_id", campana).maybeSingle();
+      const jugador = yo?.jugador_id ?? null;
+      const x = interpretar(crudo);
+      let destinatario: string | null = null;
+      for (const men of msg.mentions ?? []) {
+        const { data: d } = await db.from("discord_autores").select("jugador_id").eq("discord_id", men.id).eq("campana_id", campana).maybeSingle();
+        if (d?.jugador_id && d.jugador_id !== jugador) { destinatario = d.jugador_id; break; }
+      }
+      if (x.tipo === "trueque" && !destinatario) x.tipo = "comercio";
+      if (x.tipo === "entre_pj" && !destinatario) x.tipo = "accion";
+      const pide = !!jugador && (SIEMPRE_MASTER.has(x.tipo) || (["accion", "entre_pj"].includes(x.tipo) && x.pideMaster));
+      const autor = jugador ? (await nombresPJ([jugador])).get(jugador) ?? visible : visible;
+
+      await db.from("publicaciones").upsert({
+        canal_id: c.canal_id,
+        jugador_id: jugador,
+        autor: autor.slice(0, 80),
+        tipo: x.tipo,
+        texto: (x.texto || crudo).slice(0, 4000),
+        destinatario,
+        habilidad: ["prueba", "artesania", "profesion", "investigar"].includes(x.tipo) ? x.habilidad : null,
+        tirada: x.tirada,
+        estado: pide ? "pendiente" : "libre",
+        origen: "discord",
+        discord_id: msg.id,
+        created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
+      }, { onConflict: "discord_id", ignoreDuplicates: true });
+    }
+    const ultimo = msgs.length ? msgs[msgs.length - 1].id : c.ultimo_mensaje;
+    await db.from("canales_discord").update({ ultimo_mensaje: ultimo, leido_at: new Date().toISOString() }).eq("canal_id", c.canal_id);
+  }
+}
+
+/* -------------------------------------------------------------- entrada -- */
+
+Deno.serve(async (req) => {
+  if (!CLAVE || req.headers.get("x-roleros-clave") !== CLAVE) return new Response("No", { status: 401 });
+  if (!TOKEN) return Response.json({ ok: false, motivo: "Falta DISCORD_TOKEN" });
+
+  // Cerrojo: una sola pasada a la vez (60 s como mucho).
+  const ahora = new Date();
+  const { data: cogido } = await db.from("discord_cerrojo")
+    .update({ hasta: new Date(ahora.getTime() + 60_000).toISOString() })
+    .eq("id", 1).lt("hasta", ahora.toISOString()).select();
+  if (!cogido?.length) return Response.json({ ok: true, ocupado: true });
+
+  const hecho: Record<string, string> = {};
+  try {
+    const { data } = await db.from("canales_discord").select("canal_id, channel_id, guild_id, webhook_url, ultimo_mensaje, canales(campana_id, nombre, tablon, activo)");
+    const canales = (data ?? []) as unknown as CanalD[];
+    const pasos: [string, (c: CanalD[]) => Promise<void>][] = [
+      ["webhooks", webhooks], ["publicaciones", publicaciones], ["resoluciones", resoluciones],
+      ["misiones", misiones], ["borrados", borrados], ["leer", leer],
+    ];
+    for (const [nombre, paso] of pasos) {
+      try {
+        await paso(canales);
+        hecho[nombre] = "ok";
+      } catch (e) {
+        hecho[nombre] = e instanceof Error ? e.message : String(e);
+        if (e instanceof Limite) break;
+      }
+    }
+  } finally {
+    await db.from("discord_cerrojo").update({ hasta: new Date(Date.now() - 1000).toISOString() }).eq("id", 1);
+  }
+  return Response.json({ ok: true, hecho });
+});

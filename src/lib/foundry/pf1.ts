@@ -1,0 +1,287 @@
+/* =============================================================================
+   Foundry (sistema pf1) → ficha de Roleros.
+
+   Sirve para las dos entradas:
+     · el JSON que exporta Foundry (clic derecho en el actor → Export Data):
+       trae los datos "de origen", sin totales; aquí se calculan como en el
+       Manual básico (ataque base y salvaciones por clase, CA por armadura…);
+     · el módulo roleros-sync, que manda el actor ya preparado por Foundry:
+       si llegan los totales (`total`, `mod`, `max`), mandan ellos.
+
+   Lo que no está en la ficha (los objetos) va aparte, al petate.
+   Todo es defensivo: un campo que falta se queda sin poner, nunca rompe.
+   ============================================================================= */
+import { conTotales, defHabilidad, esObjeto, HABILIDADES, modificador, PENALIZADOR, type DatosHabilidad, type Item } from "../ficha";
+
+type Obj = Record<string, unknown>;
+const o = (v: unknown): Obj => (esObjeto(v) ? v : {});
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+const txt = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+/** Lo que el conversor necesita del actor: el JSON exportado o lo que arma el módulo. */
+export type FuentePf1 = { name?: string; type?: string; system?: Obj; items?: Obj[]; _id?: string };
+export type ObjetoFoundry = { id: string; item: string; cantidad: number; notas: string | null };
+export type Conversion = {
+  nombre: string;
+  ficha: Record<string, unknown>;
+  oro: number | null;
+  objetos: ObjetoFoundry[];
+  avisos: string[];
+};
+
+const ATRIBUTOS: [string, string][] = [["str", "fue"], ["dex", "des"], ["con", "con"], ["int", "int"], ["wis", "sab"], ["cha", "car"]];
+
+const ALINEAMIENTOS: Record<string, string> = {
+  lg: "Legal bueno", ng: "Neutral bueno", cg: "Caótico bueno",
+  ln: "Legal neutral", tn: "Neutral", n: "Neutral", cn: "Caótico neutral",
+  le: "Legal maligno", ne: "Neutral maligno", ce: "Caótico maligno",
+};
+
+/** Claves de habilidad de pf1 → clave del catálogo de la ficha. */
+const HAB_PF1: Record<string, string> = {
+  acr: "acrobacias", apr: "tasacion", blf: "enganar", clm: "trepar", crf: "artesania", dip: "diplomacia",
+  dev: "inutilizar-mecanismo", dis: "disfrazarse", esc: "escapismo", fly: "volar", han: "trato-animales",
+  hea: "sanar", int: "intimidar", kar: "conocimiento-arcano", kdu: "conocimiento-dungeons",
+  ken: "conocimiento-ingenieria", kge: "conocimiento-geografia", khi: "conocimiento-historia",
+  klo: "conocimiento-local", kna: "conocimiento-naturaleza", kno: "conocimiento-nobleza",
+  kpl: "conocimiento-planos", kre: "conocimiento-religion", lin: "linguistica", per: "percepcion",
+  prf: "interpretar", pro: "profesion", rid: "montar", sen: "averiguar-intenciones", slt: "juego-de-manos",
+  spl: "conocimiento-conjuros", ste: "sigilo", sur: "supervivencia", swm: "nadar", umd: "usar-objeto-magico",
+};
+
+const TIPOS_OBJETO = new Set(["weapon", "equipment", "consumable", "loot", "container"]);
+
+/** HTML de Foundry → texto con saltos de línea. Sin DOM: vale en el navegador y en el módulo. */
+export function textoPlano(html: unknown, max = 8000): string {
+  const s = txt(html)
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/\s*(p|div|h[1-6]|li|tr)\s*>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, "$1")
+    .replace(/\[\[[^\]]*\]\]/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+/** Clave estable de lista a partir del id de Foundry (minúsculas ascii, lo exige campo_path). */
+const claveDe = (prefijo: string, id: unknown, i: number) => {
+  const limpio = txt(id).toLowerCase().replace(/[^a-z0-9]/g, "");
+  return limpio ? `${prefijo}-${limpio}` : `${prefijo}-${i + 1}`;
+};
+
+/** Nombre que ve el jugador: si el objeto no está identificado, el de sin identificar. */
+function nombreObjeto(it: Obj): string {
+  const s = o(it.system);
+  if (s.identified === false) {
+    const sin = txt(o(s.unidentified).name);
+    if (sin) return sin;
+  }
+  return txt(it.name);
+}
+
+/** Bonificadores raciales a atributos (los `changes` de la raza): solo fórmulas numéricas. */
+function racialesAtributo(raza: Obj | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  const changes = o(raza?.system).changes;
+  const lista = Array.isArray(changes) ? changes : esObjeto(changes) ? Object.values(changes) : [];
+  for (const c of lista) {
+    const ch = o(c);
+    const destino = txt(ch.target) === "ability" ? txt(ch.subTarget) : txt(ch.target);
+    const v = num(ch.formula);
+    if (v !== null && ATRIBUTOS.some(([k]) => k === destino)) out[destino] = (out[destino] ?? 0) + v;
+  }
+  return out;
+}
+
+const progresionBab = (tipo: unknown, nivel: number) =>
+  tipo === "high" ? nivel : tipo === "med" ? Math.floor((nivel * 3) / 4) : tipo === "low" ? Math.floor(nivel / 2) : 0;
+const progresionSalv = (tipo: unknown, nivel: number) =>
+  tipo === "high" ? 2 + Math.floor(nivel / 2) : tipo === "low" ? Math.floor(nivel / 3) : 0;
+
+export function convertirPf1(fuente: FuentePf1): Conversion {
+  const avisos: string[] = [];
+  const sys = o(fuente.system);
+  const items = (Array.isArray(fuente.items) ? fuente.items : []).map(o);
+  const deTipo = (t: string) => items.filter((i) => i.type === t);
+  const abil = o(sys.abilities), attr = o(sys.attributes), det = o(sys.details), skills = o(sys.skills);
+
+  const clases = deTipo("class").filter((c) => txt(o(c.system).subType) !== "mythic");
+  const raza = deTipo("race")[0];
+  const nivelClase = (c: Obj) => num(o(c.system).level) ?? 0;
+  const nivelTotal = num(o(det.level).value) ?? clases.reduce((n, c) => n + nivelClase(c), 0);
+
+  /* ---- atributos */
+  const racial = racialesAtributo(raza);
+  const atributos: Record<string, number> = {};
+  for (const [k, nuestro] of ATRIBUTOS) {
+    const a = o(abil[k]);
+    const total = num(a.total);
+    const base = num(a.value);
+    if (total !== null) atributos[nuestro] = total;
+    else if (base !== null) atributos[nuestro] = base + (racial[k] ?? 0) - (num(a.damage) ?? 0) - (num(a.drain) ?? 0) - (num(a.userPenalty) ?? 0);
+  }
+  const mod = (k: string) => modificador(atributos[k]) ?? 0;
+
+  /* ---- PG */
+  const hp = o(attr.hp);
+  const pgMaxCalc = clases.reduce((n, c) => n + (num(o(c.system).hp) ?? 0) + (num(o(o(o(c.system).fc).hp).value) ?? 0), 0) + mod("con") * nivelTotal;
+  const pgMax = num(hp.max) ?? (pgMaxCalc || null);
+  const pgActual = num(hp.value) ?? (pgMax !== null && num(hp.offset) !== null ? pgMax + num(hp.offset)! : pgMax);
+
+  /* ---- ataque base y salvaciones */
+  const bab = num(o(attr.bab).total) ?? clases.reduce((n, c) => n + progresionBab(o(c.system).bab, nivelClase(c)), 0);
+  const salv = o(attr.savingThrows);
+  const salvacion = (k: "fort" | "ref" | "will", at: string) =>
+    num(o(salv[k]).total) ??
+    clases.reduce((n, c) => n + progresionSalv(o(o(o(c.system).savingThrows)[k]).value, nivelClase(c)), 0) + mod(at);
+
+  /* ---- armadura (para CA y penalizador de habilidades si no vienen los totales) */
+  const equipado = items.filter((i) => i.type === "equipment" && o(i.system).equipped === true);
+  let armadura = 0, escudo = 0, maxDes: number | null = null, pen = 0;
+  for (const e of equipado) {
+    const s = o(e.system), ar = o(s.armor);
+    const valor = (num(ar.value) ?? 0) + (num(ar.enh) ?? 0);
+    const sub = txt(s.subType) || txt(s.equipmentType);
+    if (sub === "shield") escudo += valor;
+    else if (sub === "armor") armadura += valor;
+    const md = num(ar.dex);
+    if (md !== null && (sub === "armor" || sub === "shield")) maxDes = maxDes === null ? md : Math.min(maxDes, md);
+    pen += Math.abs(num(ar.acp) ?? 0);
+  }
+  const desCA = maxDes === null ? mod("des") : Math.min(mod("des"), maxDes);
+  const ac = o(attr.ac);
+  const ca = num(o(ac.normal).total) ?? 10 + desCA + armadura + escudo;
+  const toque = num(o(ac.touch).total) ?? 10 + desCA;
+  const desprevenido = num(o(ac.flatFooted).total) ?? 10 + armadura + escudo + Math.min(0, desCA);
+  const ini = num(o(attr.init).total) ?? mod("des");
+  const bmc = num(o(attr.cmb).total) ?? bab + mod("fue");
+  const dmc = num(o(attr.cmd).total) ?? 10 + bab + mod("fue") + mod("des");
+  const tierra = o(o(attr.speed).land);
+  const velocidad = num(tierra.total) ?? num(tierra.base);
+  const penArmadura = num(o(attr.acp).total) ?? pen;
+
+  /* ---- habilidades */
+  const deClase = new Set<string>();
+  for (const c of clases) for (const [k, v] of Object.entries(o(o(c.system).classSkills))) if (v === true) deClase.add(k);
+  const habilidades: Record<string, DatosHabilidad> = {};
+  const poner = (clave: string, s: Obj, pf1: string, base?: string, detalle?: string) => {
+    const rangos = num(s.rank) ?? 0;
+    const cs = s.cs === true || deClase.has(pf1);
+    const h: DatosHabilidad = { rangos, clase: cs };
+    if (base) h.base = base;
+    if (detalle) h.detalle = detalle;
+    // Con el total de Foundry, "otros" es lo que falta para cuadrar con él.
+    const total = num(s.mod);
+    const def = defHabilidad(clave, h);
+    if (total !== null && def) {
+      const calc = rangos + mod(def.at) + (cs && rangos > 0 ? 3 : 0) - (def.armadura ? penArmadura : 0);
+      if (total !== calc) h.otros = total - calc;
+    }
+    habilidades[clave] = h;
+  };
+  for (const [pf1, nuestro] of Object.entries(HAB_PF1)) {
+    const s = o(skills[pf1]);
+    const subs = Object.entries(o(s.subSkills));
+    const def = HABILIDADES.find((d) => d.clave === nuestro);
+    if (def?.abierta && subs.length) {
+      subs.forEach(([, sv], i) => {
+        const ss = o(sv);
+        poner(i === 0 ? nuestro : `${nuestro}-${i + 1}`, ss, pf1, i === 0 ? undefined : nuestro, txt(ss.name) || undefined);
+      });
+    } else if (Object.keys(s).length) {
+      poner(nuestro, s, pf1);
+    }
+  }
+
+  /* ---- listas: dotes, rasgos, raciales, conjuros */
+  const lista = (prefijo: string, filtro: (i: Obj) => boolean, extra?: (i: Obj) => Partial<Item>) => {
+    const out: Record<string, Item> = {};
+    items.filter(filtro).forEach((it, i) => {
+      const texto = textoPlano(o(o(it.system).description).value, 400);
+      out[claveDe(prefijo, it._id, i)] = { nombre: txt(it.name), ...(texto ? { texto } : {}), origen: "foundry", orden: i, ...extra?.(it) };
+    });
+    return out;
+  };
+  const subtipo = (i: Obj) => txt(o(i.system).subType) || "feat";
+  const dotes = lista("dote", (i) => i.type === "feat" && subtipo(i) === "feat");
+  const rasgos = lista("rasgo", (i) => i.type === "feat" && ["classFeat", "trait", "misc"].includes(subtipo(i)));
+  const raciales = lista("racial", (i) => i.type === "feat" && subtipo(i) === "racial");
+  const conjuros = lista("conjuro", (i) => i.type === "spell", (i) => {
+    const nv = num(o(i.system).level);
+    return nv === null ? {} : { nivel: nv };
+  });
+
+  /* ---- objetos (al petate), con lo que haya dentro de los contenedores */
+  const objetos: ObjetoFoundry[] = [];
+  const meter = (it: Obj, id: string, dentro?: string) => {
+    const nombre = nombreObjeto(it);
+    if (!nombre) return;
+    const s = o(it.system);
+    const notas = [s.equipped === true ? "equipado" : "", dentro ? `en ${dentro}` : ""].filter(Boolean).join(" · ");
+    objetos.push({ id, item: nombre, cantidad: Math.max(1, Math.round(num(s.quantity) ?? 1)), notas: notas || null });
+  };
+  items.filter((i) => TIPOS_OBJETO.has(txt(i.type))).forEach((it, i) => {
+    const id = txt(it._id) || `sin-id-${i + 1}`;
+    meter(it, id);
+    if (it.type === "container") {
+      Object.entries(o(o(it.system).items)).forEach(([cid, c], j) => meter(o(c), `${id}.${txt(o(c)._id) || cid || j}`, nombreObjeto(it)));
+    }
+  });
+
+  /* ---- oro (en po): monedas normales + las sin peso */
+  const monedas = (c: unknown) => {
+    const m = o(c);
+    return (num(m.pp) ?? 0) * 10 + (num(m.gp) ?? 0) + (num(m.sp) ?? 0) / 10 + (num(m.cp) ?? 0) / 100;
+  };
+  const oro = esObjeto(sys.currency) || esObjeto(sys.altCurrency) ? Math.round((monedas(sys.currency) + monedas(sys.altCurrency)) * 100) / 100 : null;
+
+  /* ---- identidad */
+  const nombre = txt(fuente.name);
+  const nombreClase = clases.map((c) => `${txt(c.name)} ${nivelClase(c)}`.trim()).join(" / ");
+  const alin = txt(det.alignment).toLowerCase();
+
+  if (!Object.keys(sys).length) avisos.push("El fichero no trae datos de sistema: ¿es un actor de Foundry?");
+  if (!clases.length) avisos.push("No hay clases: el ataque base y las salvaciones salen a 0.");
+  if (fuente.type && fuente.type !== "character") avisos.push(`El actor es de tipo «${fuente.type}», no un personaje.`);
+
+  const ficha: Record<string, unknown> = {
+    nombre,
+    raza: txt(raza?.name),
+    clase: nombreClase,
+    nivel: nivelTotal || 1,
+    alineamiento: ALINEAMIENTOS[alin] ?? txt(det.alignment),
+    deidad: txt(det.deity),
+    pg: { max: pgMax ?? 0, actual: pgActual ?? pgMax ?? 0 },
+    atributos,
+    combate: { ca, toque, desprevenido, ini, bab, bmc, dmc, velocidad: velocidad === null ? "" : `${velocidad} pies` },
+    salvaciones: { fort: salvacion("fort", "con"), ref: salvacion("ref", "des"), vol: salvacion("will", "sab") },
+    habilidades,
+    raciales,
+    rasgos,
+    dotes,
+    conjuros,
+    [PENALIZADOR]: penArmadura,
+  };
+  const bio = textoPlano(o(det.biography).value);
+  if (bio) ficha.trasfondo = bio;
+
+  return { nombre, ficha: conTotales(ficha), oro, objetos, avisos };
+}
+
+/** Lee el texto de un fichero exportado. Lanza un error legible si no lo es. */
+export function leerExportacion(texto: string): FuentePf1 {
+  let datos: unknown;
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    throw new Error("Ese fichero no es un JSON.");
+  }
+  if (!esObjeto(datos) || !esObjeto(datos.system)) throw new Error("No parece un actor exportado de Foundry (falta «system»).");
+  return datos as FuentePf1;
+}

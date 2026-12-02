@@ -1,0 +1,381 @@
+import { supabase } from "./supabase";
+import { CAMPANA } from "./campana";
+
+export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean };
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string };
+
+export type ObjetoDado = { item: string; cantidad: number; notas?: string };
+export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null };
+export type Petate = { oro: number; items: ItemPetate[] };
+export type ItemInventario = ItemPetate & { jugador_id: string; visible: boolean; foundry_item_id: string | null };
+export type Pregunta = { id: number; orden: number; texto: string; opciones: string[]; libre: boolean };
+export type Respuesta = { pregunta_id: number; respuesta: string };
+export type RespuestaMaster = Respuesta & { jugador_id: string; updated_at: string };
+export type FichaDatos = Record<string, unknown>;
+
+function ok<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+/* ----------------------------------------------------------- jugador ---- */
+
+/** La campaña de esta app. Al jugador (anon) no le llega: está "cerrada" para Roleros. */
+export async function miCampana(): Promise<Campana | null> {
+  return ok(await supabase.from("campanas").select("*").eq("id", CAMPANA).maybeSingle());
+}
+
+/** Jugadores de la Hermandad (los de Roleros no salen). */
+export async function listarJugadores(): Promise<Jugador[]> {
+  return ok(await supabase.from("jugadores").select("*").eq("campana_id", CAMPANA).order("orden"));
+}
+
+/** Las preguntas activas de UNA campaña (cada jugador responde las de la suya). */
+export async function listarPreguntas(campanaId: string): Promise<Pregunta[]> {
+  return ok(await supabase.from("cuestionario_preg").select("id, orden, texto, opciones, libre").eq("activa", true).eq("campana_id", campanaId).order("orden"));
+}
+
+export async function misRespuestas(jugadorId: string): Promise<Respuesta[]> {
+  return ok(await supabase.rpc("get_mis_respuestas", { p_jugador: jugadorId }));
+}
+
+export async function enviarRespuesta(jugadorId: string, preguntaId: number, respuesta: string): Promise<void> {
+  ok(await supabase.rpc("enviar_respuesta", { p_jugador: jugadorId, p_pregunta: preguntaId, p_respuesta: respuesta }));
+}
+
+/** Solo lo revelado: el filtrado lo hace el servidor, nunca el cliente.
+ *  null = todavía no hay ficha que ver (cuestionario a medias o sin asignar). */
+export async function fichaRevelada(jugadorId: string): Promise<FichaDatos | null> {
+  return ok(await supabase.rpc("get_ficha_revelada", { p_jugador: jugadorId })) ?? null;
+}
+
+export async function retrato(jugadorId: string): Promise<string | null> {
+  return ok(await supabase.rpc("get_retrato", { p_jugador: jugadorId })) ?? null;
+}
+
+export async function ponerRetrato(jugadorId: string, imagen: string | null): Promise<void> {
+  ok(await supabase.rpc("poner_retrato", { p_jugador: jugadorId, p_imagen: imagen ?? "" }));
+}
+
+export type EntradaDiario = { id: number; texto: string; created_at: string; updated_at: string };
+
+export async function miDiario(jugadorId: string): Promise<EntradaDiario[]> {
+  return ok(await supabase.rpc("get_mi_diario", { p_jugador: jugadorId }));
+}
+
+export async function escribirDiario(jugadorId: string, id: number | null, texto: string): Promise<void> {
+  ok(await supabase.rpc("escribir_diario", { p_jugador: jugadorId, p_id: id, p_texto: texto }));
+}
+
+export async function borrarDiario(jugadorId: string, id: number): Promise<void> {
+  ok(await supabase.rpc("borrar_diario", { p_jugador: jugadorId, p_id: id }));
+}
+
+export async function miPetate(jugadorId: string): Promise<Petate> {
+  return ok(await supabase.rpc("get_mi_petate", { p_jugador: jugadorId })) ?? { oro: 0, items: [] };
+}
+
+/* ------------------------------------------------------------ máster ---- */
+
+export async function inventarioDe(jugadorId: string): Promise<ItemInventario[]> {
+  return ok(await supabase.from("inventario").select("*").eq("jugador_id", jugadorId).order("item"));
+}
+
+export async function anadirItem(jugadorId: string, item: string, cantidad: number, notas: string | null = null, visible = true): Promise<void> {
+  ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible }));
+}
+
+export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible">>): Promise<void> {
+  ok(await supabase.from("inventario").update(cambios).eq("id", id));
+}
+
+export async function quitarItem(id: number): Promise<void> {
+  ok(await supabase.from("inventario").delete().eq("id", id));
+}
+
+export async function ponerOro(jugadorId: string, oro: number): Promise<void> {
+  ok(await supabase.from("jugadores").update({ oro }).eq("id", jugadorId));
+}
+
+/** El id es un slug del nombre ("María José" → "maria-jose"), único entre TODAS las campañas (y Roleros). */
+export async function crearJugador(nombre: string, color: string, campanaId: string, existentes: Jugador[]): Promise<Jugador> {
+  const base = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "jugador";
+  const ids = new Set(existentes.map((j) => j.id));
+  const orden = Math.max(0, ...existentes.filter((j) => j.campana_id === campanaId).map((j) => j.orden)) + 1;
+  // La tabla es compartida con Roleros: un id puede estar cogido allí sin que
+  // lo veamos (jugadores de baja). Si choca, se prueba con el siguiente número.
+  for (let n = 1; n < 50; n++) {
+    const id = n === 1 ? base : `${base}-${n}`;
+    if (ids.has(id)) continue;
+    const res = await supabase.from("jugadores").insert({ id, nombre: nombre.trim(), color, orden, campana_id: campanaId }).select().single();
+    if (res.error?.code === "23505") continue;
+    return ok(res);
+  }
+  throw new Error("No se ha podido elegir un identificador libre");
+}
+
+/** Nombre, color o baja (activo = false). El id no se toca nunca. */
+export async function cambiarJugador(id: string, cambios: Partial<Pick<Jugador, "nombre" | "color" | "activo">>): Promise<void> {
+  ok(await supabase.from("jugadores").update(cambios).eq("id", id));
+}
+
+/** ¿Máster de la Hermandad? (el de Roleros también lo es de todas). */
+export async function esMaster(): Promise<boolean> {
+  return ok(await supabase.rpc("es_master_de", { p_campana: CAMPANA })) === true;
+}
+
+export async function fichaCompleta(jugadorId: string): Promise<{ datos: FichaDatos; asignada: boolean } | null> {
+  return ok(await supabase.from("fichas").select("datos, asignada").eq("jugador_id", jugadorId).maybeSingle());
+}
+
+/** El tick de "asignada": desde ese momento el jugador ve su ficha. */
+export async function asignarFicha(jugadorId: string, si: boolean): Promise<void> {
+  ok(await supabase.from("fichas").update({ asignada: si }).eq("jugador_id", jugadorId));
+}
+
+export async function guardarFicha(jugadorId: string, datos: FichaDatos): Promise<void> {
+  ok(await supabase.from("fichas").upsert({ jugador_id: jugadorId, datos, updated_at: new Date().toISOString() }));
+}
+
+export async function rutasReveladas(jugadorId: string): Promise<string[]> {
+  const filas = ok(await supabase.from("ficha_revelado").select("campo_path").eq("jugador_id", jugadorId));
+  return (filas as { campo_path: string }[]).map((f) => f.campo_path);
+}
+
+export async function revelar(jugadorId: string, ruta: string, si: boolean): Promise<void> {
+  if (si) ok(await supabase.from("ficha_revelado").upsert({ jugador_id: jugadorId, campo_path: ruta }));
+  else ok(await supabase.from("ficha_revelado").delete().eq("jugador_id", jugadorId).eq("campo_path", ruta));
+}
+
+export type ResumenJugador = { nombre?: string; clase?: string; nivel?: number; asignada?: boolean; respuestas: number; pendientes: number };
+
+/** Portada del biombo: de cada jugador, su personaje, el cuestionario y sus acciones pendientes. */
+export async function resumenMaster(): Promise<Record<string, ResumenJugador>> {
+  const [fichas, resp, pend] = await Promise.all([
+    supabase.from("fichas").select("jugador_id, datos, asignada"),
+    supabase.from("cuestionario_resp").select("jugador_id"),
+    supabase.from("publicaciones").select("jugador_id").eq("estado", "pendiente").not("jugador_id", "is", null),
+  ]);
+  const out: Record<string, ResumenJugador> = {};
+  const de = (id: string) => (out[id] ??= { respuestas: 0, pendientes: 0 });
+  for (const x of ok(pend) as { jugador_id: string }[]) de(x.jugador_id).pendientes++;
+  for (const f of ok(fichas) as { jugador_id: string; datos: FichaDatos; asignada: boolean }[]) {
+    const r = de(f.jugador_id);
+    r.asignada = f.asignada;
+    if (typeof f.datos.nombre === "string" && f.datos.nombre) r.nombre = f.datos.nombre;
+    if (typeof f.datos.clase === "string" && f.datos.clase) r.clase = f.datos.clase;
+    if (typeof f.datos.nivel === "number") r.nivel = f.datos.nivel;
+  }
+  for (const x of ok(resp) as { jugador_id: string }[]) de(x.jugador_id).respuestas++;
+  return out;
+}
+
+export async function respuestasDe(jugadorId: string): Promise<RespuestaMaster[]> {
+  return ok(await supabase.from("cuestionario_resp").select("jugador_id, pregunta_id, respuesta, updated_at").eq("jugador_id", jugadorId));
+}
+
+/* ------------------------------------------- mesa asíncrona: crónica ---- */
+
+export type Canal = { id: number; campana_id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; tablon: boolean };
+export type Efecto = { jugador: string; nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] };
+export type Publicacion = {
+  id: number;
+  canal_id: number;
+  jugador_id: string | null;
+  autor: string;
+  color: string | null;
+  tipo: string;
+  texto: string;
+  destinatario: string | null;
+  destinatario_nombre: string | null;
+  habilidad: string | null;
+  tirada: number | null;
+  privado: boolean;
+  estado: "libre" | "pendiente" | "resuelta" | "rechazada";
+  resultado: string | null;
+  respuesta_dm: string | null;
+  efectos: Efecto[];
+  origen: "web" | "discord" | "master";
+  created_at: string;
+  resuelta_at: string | null;
+};
+export type NuevaPublicacion = {
+  canal: number;
+  tipo: string;
+  texto: string;
+  destinatario?: string | null;
+  habilidad?: string | null;
+  tirada?: number | null;
+  pideMaster?: boolean;
+  privado?: boolean;
+};
+export type Mision = {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  recompensa: string | null;
+  nivel: string | null;
+  plazas: number | null;
+  estado: "abierta" | "en_curso" | "cumplida" | "fallida";
+  created_at: string;
+  apuntados: { id: string; nombre: string }[];
+};
+export type MisionMaster = Omit<Mision, "apuntados"> & { campana_id: string; visible: boolean; orden: number; discord_id: string | null };
+
+export async function listarCanales(campanaId: string): Promise<Canal[]> {
+  return ok(await supabase.from("canales").select("*").eq("campana_id", campanaId).order("orden").order("id"));
+}
+
+export async function cronica(jugadorId: string, canal: number, antes?: number): Promise<Publicacion[]> {
+  return ok(await supabase.rpc("get_cronica", { p_jugador: jugadorId, p_canal: canal, p_antes: antes ?? null })) ?? [];
+}
+
+export async function publicar(jugadorId: string, p: NuevaPublicacion): Promise<number> {
+  return ok(await supabase.rpc("publicar", {
+    p_jugador: jugadorId, p_canal: p.canal, p_tipo: p.tipo, p_texto: p.texto,
+    p_destinatario: p.destinatario ?? null, p_habilidad: p.habilidad ?? null, p_tirada: p.tirada ?? null,
+    p_pide_master: !!p.pideMaster, p_privado: !!p.privado,
+  }));
+}
+
+export async function retirarPublicacion(jugadorId: string, id: number): Promise<void> {
+  ok(await supabase.rpc("retirar_publicacion", { p_jugador: jugadorId, p_id: id }));
+}
+
+export async function ultimaResolucion(jugadorId: string): Promise<string | null> {
+  return ok(await supabase.rpc("ultima_resolucion", { p_jugador: jugadorId })) ?? null;
+}
+
+export async function tablero(jugadorId: string): Promise<Mision[]> {
+  return ok(await supabase.rpc("get_tablero", { p_jugador: jugadorId })) ?? [];
+}
+
+export async function apuntarseMision(jugadorId: string, mision: number, si: boolean): Promise<void> {
+  ok(await supabase.rpc("apuntarse_mision", { p_jugador: jugadorId, p_mision: mision, p_si: si }));
+}
+
+/** Ficha convertida del JSON de Foundry (la conversión es de lib/foundry/pf1.ts). */
+export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro: number | null, objetos: { id: string; item: string; cantidad: number; notas?: string | null }[] | null): Promise<void> {
+  ok(await supabase.rpc("importar_foundry", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));
+}
+
+/* ---------------------------------------- mesa asíncrona: el máster ---- */
+
+/** Todo lo de un canal (también lo privado), las 80 últimas. */
+export async function cronicaMaster(canal: number): Promise<Publicacion[]> {
+  const filas = ok(await supabase.from("publicaciones").select("*").eq("canal_id", canal).order("id", { ascending: false }).limit(80)) as Publicacion[];
+  return filas.reverse();
+}
+
+/** Lo que espera al máster en los canales dados (los de una campaña). */
+export async function publicacionesPendientes(canales: number[]): Promise<Publicacion[]> {
+  if (!canales.length) return [];
+  return ok(await supabase.from("publicaciones").select("*").eq("estado", "pendiente").in("canal_id", canales).order("id"));
+}
+
+export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false): Promise<void> {
+  ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master" }));
+}
+
+export async function borrarPublicacion(id: number): Promise<void> {
+  ok(await supabase.from("publicaciones").delete().eq("id", id));
+}
+
+export type EfectoPedido = { jugador: string; oro?: number; objetos?: ObjetoDado[]; traspasos?: { inventario_id: number; cantidad: number }[] };
+
+export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada", resultado: string | null, respuesta: string, efectos: EfectoPedido[]): Promise<void> {
+  ok(await supabase.rpc("resolver_publicacion", { p_id: id, p_estado: estado, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos }));
+}
+
+export async function cambiarCampana(id: string, cambios: Partial<Pick<Campana, "asincrona" | "nombre" | "lema">>): Promise<void> {
+  ok(await supabase.from("campanas").update(cambios).eq("id", id));
+}
+
+export async function guardarCanal(c: Partial<Canal> & { campana_id: string; nombre: string }): Promise<void> {
+  if (c.id) ok(await supabase.from("canales").update(c).eq("id", c.id));
+  else ok(await supabase.from("canales").insert(c));
+}
+
+export type CanalDiscord = { canal_id: number; channel_id: string; guild_id: string | null; webhook_url: string | null; leido_at: string | null };
+
+export async function canalesDiscord(): Promise<CanalDiscord[]> {
+  return ok(await supabase.from("canales_discord").select("canal_id, channel_id, guild_id, webhook_url, leido_at"));
+}
+
+/** Ata (o desata, con channelId vacío) un canal a uno de Discord. */
+export async function atarDiscord(canal: number, channelId: string): Promise<void> {
+  const id = channelId.trim();
+  if (!id) ok(await supabase.from("canales_discord").delete().eq("canal_id", canal));
+  else ok(await supabase.from("canales_discord").upsert({ canal_id: canal, channel_id: id, webhook_url: null, ultimo_mensaje: null }));
+}
+
+export type AutorDiscord = { discord_id: string; nombre: string; jugador_id: string | null; visto_at: string };
+
+export async function autoresDiscord(): Promise<AutorDiscord[]> {
+  return ok(await supabase.from("discord_autores").select("*").eq("campana_id", CAMPANA).order("visto_at", { ascending: false }));
+}
+
+export async function vincularAutorDiscord(discordId: string, jugadorId: string | null): Promise<void> {
+  ok(await supabase.from("discord_autores").update({ jugador_id: jugadorId }).eq("discord_id", discordId).eq("campana_id", CAMPANA));
+}
+
+export async function misionesMaster(campanaId: string): Promise<(MisionMaster & { apuntados: string[] })[]> {
+  const [m, a] = await Promise.all([
+    supabase.from("misiones").select("*").eq("campana_id", campanaId).order("orden").order("id", { ascending: false }),
+    supabase.from("misiones_apuntados").select("mision_id, jugador_id"),
+  ]);
+  const apuntados = ok(a) as { mision_id: number; jugador_id: string }[];
+  return (ok(m) as MisionMaster[]).map((x) => ({ ...x, apuntados: apuntados.filter((y) => y.mision_id === x.id).map((y) => y.jugador_id) }));
+}
+
+export async function guardarMision(m: Partial<MisionMaster> & { campana_id: string; titulo: string }): Promise<void> {
+  const { id, ...resto } = m;
+  if (id) ok(await supabase.from("misiones").update(resto).eq("id", id));
+  else ok(await supabase.from("misiones").insert(resto));
+}
+
+export async function borrarMision(id: number): Promise<void> {
+  ok(await supabase.from("misiones").delete().eq("id", id));
+}
+
+/* ------------------------------------------------------------ Foundry ---- */
+
+export type ActorFoundry = { actor_id: string; campana_id: string; nombre: string; jugador_id: string | null; visto_at: string };
+export type OpFoundry = { id: number; jugador_id: string; op: string; datos: Record<string, unknown>; creada_at: string; aplicada_at: string | null; error: string | null };
+
+export async function actoresFoundry(campanaId: string): Promise<ActorFoundry[]> {
+  return ok(await supabase.from("foundry_actores").select("*").eq("campana_id", campanaId).order("nombre"));
+}
+
+export async function vincularActor(actorId: string, jugadorId: string | null): Promise<void> {
+  ok(await supabase.from("foundry_actores").update({ jugador_id: jugadorId }).eq("actor_id", actorId));
+}
+
+/** Lo que espera a Foundry y lo que falló, de los jugadores dados. */
+export async function colaFoundry(jugadores: string[]): Promise<OpFoundry[]> {
+  if (!jugadores.length) return [];
+  return ok(await supabase.from("foundry_cola").select("*").in("jugador_id", jugadores).is("aplicada_at", null).order("id"));
+}
+
+export async function reintentarFoundry(id: number, descartar: boolean): Promise<void> {
+  if (descartar) ok(await supabase.from("foundry_cola").delete().eq("id", id));
+  else ok(await supabase.from("foundry_cola").update({ error: null }).eq("id", id));
+}
+
+export async function claveFoundryUsada(campanaId: string): Promise<{ creada_at: string; usada_at: string | null } | null> {
+  return ok(await supabase.from("foundry_claves").select("creada_at, usada_at").eq("campana_id", campanaId).maybeSingle());
+}
+
+/** Clave nueva para el módulo de Foundry. Solo se guarda su sha256: se enseña una vez. */
+export async function nuevaClaveFoundry(campanaId: string): Promise<string> {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const clave = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clave))), (b) => b.toString(16).padStart(2, "0")).join("");
+  ok(await supabase.from("foundry_claves").upsert({ campana_id: campanaId, hash, creada_at: new Date().toISOString(), usada_at: null }));
+  return clave;
+}
+
+/** Pendientes de la crónica por jugador (para la portada del biombo). */
+export async function pendientesCronica(): Promise<{ jugador_id: string | null; canal_id: number }[]> {
+  return ok(await supabase.from("publicaciones").select("jugador_id, canal_id").eq("estado", "pendiente"));
+}
