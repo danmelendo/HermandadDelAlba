@@ -74,7 +74,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {p.destinatario_nombre && <> · con {p.destinatario_nombre}</>}
           {" · "}{haceCuanto(p.created_at)}
           {p.origen === "discord" && <> · Discord</>}
-          {p.privado && <> · solo el máster</>}
+          {p.privado && (p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
         </span>
         {p.estado !== "libre" && p.estado !== "vista" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>
@@ -83,7 +83,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
       {p.texto !== "…" && <p className="pub-texto">{p.texto}</p>}
-      {(p.respuesta_dm || p.resultado) && (
+      {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">
           <span className="etiqueta">El máster{p.resultado && ` · ${nombreResultado(p.resultado)}`}</span>
           {p.respuesta_dm}

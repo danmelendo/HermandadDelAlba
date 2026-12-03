@@ -144,7 +144,7 @@ export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Pu
     tira sin ver la conversación). Las ya tiradas se quedan dos días, con su resultado. */
 function TePidenTirar({ jugadorId }: { jugadorId: string }) {
   const qc = useQueryClient();
-  const tiradas = useQuery({ queryKey: ["mis-tiradas", jugadorId], queryFn: () => misTiradas(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000 });
+  const tiradas = useQuery({ queryKey: ["mis-tiradas", jugadorId], queryFn: () => misTiradas(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000, staleTime: 0 });
   const lista = tiradas.data ?? [];
   if (!lista.length) return null;
   const pendientes = lista.filter((t) => t.tirada === null);
@@ -190,7 +190,7 @@ function TePidenTirar({ jugadorId }: { jugadorId: string }) {
 
 /** Los hilos abiertos en los que participas (de todos los canales): lo que te toca, a mano. */
 function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] }) {
-  const mios = useQuery({ queryKey: ["mis-hilos", jugadorId], queryFn: () => misHilos(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000 });
+  const mios = useQuery({ queryKey: ["mis-hilos", jugadorId], queryFn: () => misHilos(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000, staleTime: 0 });
   const lista = mios.data ?? [];
   if (!lista.length) return null;
   const nombreCanal = (id: number) => canales.find((c) => c.id === id)?.nombre ?? "?";
@@ -218,6 +218,7 @@ function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
     queryFn: () => cronica(jugadorId, canal.id),
     enabled: nubeConfigurada,
     refetchInterval: 30_000,
+    staleTime: 0, // al entrar, lo último: el máster puede haber pedido una tirada hace un momento
   });
   const [antiguas, setAntiguas] = useState<Publicacion[]>([]);
   const [sinMas, setSinMas] = useState(false);

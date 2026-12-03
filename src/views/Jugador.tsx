@@ -34,7 +34,8 @@ export function JugadorLayout() {
     queryKey: ["avisos", jugadorId],
     queryFn: () => misAvisos(jugadorId),
     enabled: nubeConfigurada,
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
+    staleTime: 0,
   });
 
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
