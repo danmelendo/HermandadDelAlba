@@ -26,15 +26,15 @@ export const CARPETA_PLANTILLAS: Record<string, string> = {
 export function normalizarRuta(ruta: unknown): string {
   let r = String(ruta ?? "").trim();
   if (!r || /^(data:|blob:)/i.test(r)) return "";
-  try { r = decodeURI(r); } catch { /* tal cual */ }
   if (/^https?:\/\//i.test(r)) {
     try {
       const u = new URL(r);
-      if (typeof location !== "undefined" && u.origin === location.origin) r = decodeURI(u.pathname);
+      if (typeof location !== "undefined" && u.origin === location.origin) r = u.pathname;
       else return r; // externa (https): se queda
     } catch { return ""; }
   }
-  return r.replace(/^\/+/, "");
+  // Tramo a tramo y del todo: Foundry guarda las comas como %2C, y decodeURI no las traduce.
+  return r.replace(/^\/+/, "").split("/").map((t) => { try { return decodeURIComponent(t); } catch { return t; } }).join("/");
 }
 
 const esLocal = (r: string) => !!r && !/^https?:\/\//i.test(r);
@@ -145,16 +145,44 @@ async function docDeDiario(j: any): Promise<Obj> {
   return docDesdeDatos(datos, j.id, carpetaDe(j), defecto);
 }
 
-/** Una imagen de Foundry → WebP (con su transparencia), como mucho 2400 px por lado. */
-async function aWebp(blob: Blob): Promise<{ datos: Blob; ancho: number; alto: number; tipo: string }> {
-  const bmp = await createImageBitmap(blob);
-  const escala = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
-  const ancho = Math.round(bmp.width * escala), alto = Math.round(bmp.height * escala);
+/** Un SVG listo para dibujar, a 2000 px por el lado largo (es vectorial: sale nítido). */
+async function svgADibujo(blob: Blob): Promise<{ img: HTMLImageElement; ancho: number; alto: number; soltar: () => void }> {
+  const texto = await blob.text();
+  const num = (re: RegExp) => Number(re.exec(texto)?.[1]) || 0;
+  const caja = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(texto);
+  let w = num(/<svg[^>]*\swidth\s*=\s*["']([\d.]+)(?:px)?["']/i) || Number(caja?.[1]) || 1600;
+  let h = num(/<svg[^>]*\sheight\s*=\s*["']([\d.]+)(?:px)?["']/i) || Number(caja?.[2]) || 1600;
+  const escala = 2000 / Math.max(w, h);
+  w = Math.round(w * escala);
+  h = Math.round(h * escala);
+  const url = URL.createObjectURL(new Blob([texto], { type: "image/svg+xml" }));
+  const img = new Image(w, h);
+  img.src = url;
+  await img.decode();
+  return { img, ancho: w, alto: h, soltar: () => URL.revokeObjectURL(url) };
+}
+
+/** Una imagen de Foundry (PNG, JPG, WebP o SVG) → WebP con su transparencia, como mucho 2400 px por lado. */
+export async function aWebp(blob: Blob): Promise<{ datos: Blob; ancho: number; alto: number; tipo: string }> {
+  let fuente: CanvasImageSource, w: number, h: number, soltar: () => void;
+  if (blob.type === "image/svg+xml") {
+    const s = await svgADibujo(blob);
+    ({ ancho: w, alto: h, soltar } = s);
+    fuente = s.img;
+  } else {
+    const bmp = await createImageBitmap(blob);
+    fuente = bmp;
+    w = bmp.width;
+    h = bmp.height;
+    soltar = () => bmp.close();
+  }
+  const escala = Math.min(1, 2400 / Math.max(w, h));
+  const ancho = Math.round(w * escala), alto = Math.round(h * escala);
   const lienzo = document.createElement("canvas");
   lienzo.width = ancho;
   lienzo.height = alto;
-  lienzo.getContext("2d")!.drawImage(bmp, 0, 0, ancho, alto);
-  bmp.close();
+  lienzo.getContext("2d")!.drawImage(fuente, 0, 0, ancho, alto);
+  soltar();
   const datos = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/webp", 0.86));
   if (!datos) throw new Error("No se pudo convertir a WebP");
   return { datos, ancho, alto, tipo: "image/webp" };
@@ -174,9 +202,10 @@ async function subirRecurso(ruta: string, conocidos: Record<string, string>, cla
   if (!cabeza.ok) throw new Error(`No está en Foundry: ${ruta}`);
   const etag = cabeza.headers.get("etag") ?? cabeza.headers.get("last-modified") ?? "";
   if (ruta in conocidos && etag && conocidos[ruta] === etag) return;
-  const original = await (await fetch(url)).blob();
+  const bajado = await (await fetch(url)).blob();
+  const original = /\.svg$/i.test(ruta) && bajado.type !== "image/svg+xml" ? new Blob([bajado], { type: "image/svg+xml" }) : bajado;
   let datos: Blob, ancho = 0, alto = 0, tipo = original.type;
-  if (/^image\/(png|jpeg|webp|gif)$/.test(original.type) || /\.(png|jpe?g|webp)$/i.test(ruta)) {
+  if (/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(original.type) || /\.(png|jpe?g|webp|svg)$/i.test(ruta)) {
     ({ datos, ancho, alto, tipo } = await aWebp(original));
   } else if (/^video\/(webm|mp4)$/.test(original.type) && original.size <= 12 * 1024 * 1024) {
     datos = original;
