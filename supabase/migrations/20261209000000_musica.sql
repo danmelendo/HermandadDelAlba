@@ -10,6 +10,6 @@
 alter table public.canales add column if not exists musica text;
 do $$
 begin
-  alter table public.canales add constraint canales_musica check (musica ~ '^https://[^\s]{5,500}$');
+  alter table public.canales add constraint canales_musica check (musica ~ '^https://\S+$' and char_length(musica) between 13 and 500);
 exception when duplicate_object then null;
 end $$;

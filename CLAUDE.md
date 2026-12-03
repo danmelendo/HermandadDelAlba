@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 

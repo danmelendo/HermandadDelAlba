@@ -24,6 +24,7 @@
   18. [20261220000000_fichas_pnj.sql](migrations/20261220000000_fichas_pnj.sql): `jugadores.pnj`, fichas de PNJ que no salen en la portada.
   19. [20261221000000_imagenes.sql](migrations/20261221000000_imagenes.sql): imágenes en la crónica (`imagenes_pub`), con aprobación del máster para las de los jugadores. Redefine `publicacion_json` y `publicacion_avisos`.
   20. [20261222000000_foundry_conservar.sql](migrations/20261222000000_foundry_conservar.sql): lo que sube Foundry no vacía los rasgos raciales ni corta descripciones enteras (redefine `foundry_subir`).
+  21. [20261223000000_musica_url.sql](migrations/20261223000000_musica_url.sql): arregla el check de la música del canal (Postgres no admite `{5,500}`: fallaba con cualquier enlace).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -47,6 +48,7 @@ npm run sql -- supabase/migrations/20261219000000_sumar_al_hilo.sql
 npm run sql -- supabase/migrations/20261220000000_fichas_pnj.sql
 npm run sql -- supabase/migrations/20261221000000_imagenes.sql
 npm run sql -- supabase/migrations/20261222000000_foundry_conservar.sql
+npm run sql -- supabase/migrations/20261223000000_musica_url.sql
 ```
 
 ## Máster de la campaña
