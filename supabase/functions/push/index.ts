@@ -16,6 +16,17 @@ const PUBLICA = Deno.env.get("VAPID_PUBLIC") ?? "";
 const PRIVADA = Deno.env.get("VAPID_PRIVATE") ?? "";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
+/** El texto sin las marcas de Discord (**, *, __, ~~, ||, >, #…): el aviso es texto plano. Lo del spoiler no se enseña. */
+const sinFormato = (t: string) =>
+  t.replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒")
+    .replace(/```\w*\n?/g, "")
+    .replace(/^(#{1,3} |-# |>>> |> |\s*[-*] )/gm, "")
+    .replace(/(\*\*\*|\*\*|__|~~|`)/g, "")
+    .replace(/(^|\s)[*_](?=\S)|(?<=\S)[*_](?=\s|$)/g, "$1")
+    .replace(/\\([\\*_~`|>#-])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+
 type Aviso = { id: number; campana_id: string; jugador_id: string | null; al_master: boolean; titulo: string; cuerpo: string | null; url: string | null };
 type Sus = { id: number; endpoint: string; p256dh: string; auth: string };
 
@@ -40,7 +51,7 @@ Deno.serve(async (req) => {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ titulo: a.titulo, cuerpo: a.cuerpo, url: a.url }),
+          JSON.stringify({ titulo: a.titulo, cuerpo: a.cuerpo && sinFormato(a.cuerpo), url: a.url }),
           { TTL: 60 * 60 * 24 },
         );
         enviados++;

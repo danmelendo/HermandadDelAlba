@@ -7,6 +7,7 @@ import { useSesion } from "../lib/sesion";
 import { SIN_FICHA } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
+import { CampoTexto } from "../components/TextoDiscord";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
 import { decorar } from "./MasterHilo";
@@ -46,7 +47,7 @@ function EscribirMaster({ canal }: { canal: number }) {
         </label>
       </div>
       <ElegirTirada opciones={SIN_FICHA} valor={tirada} cambiar={setTirada} />
-      <textarea className="campo" rows={3} maxLength={4000} placeholder="Lo que pasa…" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <CampoTexto placeholder="Lo que pasa…" valor={texto} cambiar={setTexto} />
       <label className="casilla-linea">
         <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)
       </label>

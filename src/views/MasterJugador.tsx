@@ -533,11 +533,15 @@ function DatosJugador({ jugadorId }: { jugadorId: string }) {
     <details className="pagina plegable" open={!j.activo}>
       <summary>
         <h2>Jugador</h2>
-        <span className="tenue">{j.activo ? "de alta" : "de baja"}</span>
+        <span className="tenue">{j.activo ? (j.pnj ? "PNJ" : "de alta") : "de baja"}</span>
       </summary>
       <div className="nuevo-jugador">
         <input className="campo" aria-label="Nombre del jugador" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         <Colores valor={color} onCambio={setColor} />
+        <label className="casilla-linea">
+          <input type="checkbox" checked={!!j.pnj} disabled={cambiar.isPending} onChange={(e) => cambiar.mutate({ pnj: e.target.checked })} />
+          {" "}Es un PNJ <span className="tenue-inline">(no sale en la portada ni en «con quién»; en el despacho, tras el botón PNJs)</span>
+        </label>
         <div className="fila-botones">
           <button className="boton chico" disabled={!tocado || !nombre.trim() || cambiar.isPending} onClick={() => cambiar.mutate({ nombre: nombre.trim(), color })}>
             Guardar

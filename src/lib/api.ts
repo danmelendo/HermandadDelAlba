@@ -3,7 +3,7 @@ import { CAMPANA } from "./campana";
 
 export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean };
 /** nombre: el del jugador (la persona); personaje: el de su ficha, que es el que sale en la crónica. */
-export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; personaje?: string };
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; personaje?: string; pnj?: boolean };
 /** Nombre con el que sale en la crónica: el del personaje si lo tiene. */
 export const nombrePj = (j: Pick<Jugador, "nombre" | "personaje">) => j.personaje || j.nombre;
 /** Para el máster, en las listas: «Personaje · jugador» (si se llaman distinto). */
@@ -153,7 +153,7 @@ export async function crearJugador(nombre: string, color: string, campanaId: str
 }
 
 /** Nombre, color o baja (activo = false). El id no se toca nunca. */
-export async function cambiarJugador(id: string, cambios: Partial<Pick<Jugador, "nombre" | "color" | "activo">>): Promise<void> {
+export async function cambiarJugador(id: string, cambios: Partial<Pick<Jugador, "nombre" | "color" | "activo" | "pnj">>): Promise<void> {
   ok(await supabase.from("jugadores").update(cambios).eq("id", id));
 }
 
@@ -347,8 +347,9 @@ export async function misHilos(jugadorId: string): Promise<MiHilo[]> {
 }
 
 /** Responder dentro de un hilo. Una intención se lo devuelve al máster. */
-export async function responderHilo(jugadorId: string, raiz: number, tipo: string, texto: string): Promise<void> {
-  ok(await supabase.rpc("responder_hilo", { p_jugador: jugadorId, p_raiz: raiz, p_tipo: tipo, p_texto: texto }));
+/** Responde en un hilo; con `con`/`pnjs`, suma a la vez a esos personajes y PNJ. */
+export async function responderHilo(jugadorId: string, raiz: number, tipo: string, texto: string, con: string[] = [], pnjs: number[] = []): Promise<void> {
+  ok(await supabase.rpc("responder_hilo", { p_jugador: jugadorId, p_raiz: raiz, p_tipo: tipo, p_texto: texto, p_con: con, p_pnjs: pnjs }));
 }
 
 /** Tira lo que le ha pedido el máster. Tira el servidor, con su ficha. */

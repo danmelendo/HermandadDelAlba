@@ -19,7 +19,7 @@ export function Inicio() {
     if (id) navigate({ to: "/j/$jugadorId", params: { jugadorId: id }, replace: true });
   }, [navigate]);
 
-  const activos = (jugadores.data ?? []).filter((j) => j.activo);
+  const activos = (jugadores.data ?? []).filter((j) => j.activo && !j.pnj); // las fichas de PNJ, solo en el despacho
 
   return (
     <main className="pantalla">

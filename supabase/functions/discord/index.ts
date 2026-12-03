@@ -120,6 +120,39 @@ function conQuien(p: { destinatario: string | null; con?: string[] | null; con_p
   return todos.length === 1 ? todos[0] : `${todos.slice(0, -1).join(", ")} y ${todos.at(-1)}`;
 }
 
+/* El retrato del personaje (el de la app) como avatar del mensaje. Discord
+   necesita una URL pública: se sube a un bucket público con el hash de la
+   imagen como nombre (impredecible, y cambia si cambia el retrato, así que
+   Discord no se queda con la vieja). Sin retrato, sin avatar. */
+const BUCKET = "retratos-discord";
+const avatares = new Map<string, Promise<string | null>>();
+let bucketListo: Promise<unknown> | null = null;
+function avatar(jugadorId: string | null): Promise<string | null> {
+  if (!jugadorId) return Promise.resolve(null);
+  if (!avatares.has(jugadorId)) avatares.set(jugadorId, subirAvatar(jugadorId).catch(() => null));
+  return avatares.get(jugadorId)!;
+}
+async function subirAvatar(jugadorId: string): Promise<string | null> {
+  const { data } = await db.from("retratos").select("imagen").eq("jugador_id", jugadorId).maybeSingle();
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(data?.imagen ?? "");
+  if (!m) return null;
+  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  const ruta = `${hash}.${m[1].split("/")[1].replace("jpeg", "jpg")}`;
+  bucketListo ??= db.storage.createBucket(BUCKET, { public: true }).catch(() => null);
+  await bucketListo;
+  const { error } = await db.storage.from(BUCKET).upload(ruta, bytes, { contentType: m[1], upsert: false, cacheControl: "31536000" });
+  if (error && !/exist|duplicate/i.test(error.message)) throw error;
+  return db.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl;
+}
+
+/* Un prefijo (« *(a Zaraki)* », «**[Acción]**») delante de un texto con formato:
+   si el texto empieza por algo que en Discord solo vale a principio de línea
+   (título, cita, lista, código), el prefijo va en su propia línea. */
+const DE_LINEA = /^(#{1,3} |-# |>>> |> |```|\s*[-*] |\s*\d{1,9}\. )/;
+const conPrefijo = (prefijo: string, texto: string) => `${prefijo}${DE_LINEA.test(texto) ? "\n" : " "}${texto}`;
+
 const enlace = (c: CanalD | undefined, mensaje: string | null) =>
   c?.guild_id && mensaje ? `https://discord.com/channels/${c.guild_id}/${c.channel_id}/${mensaje}` : null;
 
@@ -166,17 +199,17 @@ async function publicaciones(canales: CanalD[]) {
       continue;
     }
     let texto: string;
-    if (p.tipo === "pensamiento") texto = `💭 *${p.texto}*`;
-    else if (p.tipo === "charla" || p.tipo === "narracion") texto = conQuien(p, nombres) ? `*(a ${conQuien(p, nombres)})* ${p.texto}` : p.texto;
-    else {
-      const partes = [NOMBRE_TIPO[p.tipo] ?? p.tipo];
-      const con = conQuien(p, nombres);
-      if (con) partes[0] += ` con ${con}`;
-      texto = `**[${partes.join(" · ")}]** ${p.texto}`;
-    }
+    // En una respuesta, `con` es a quién se suma al hilo.
+    const con = conQuien(p, nombres);
+    const a = p.responde_a ? "suma a" : "a";
+    if (p.tipo === "pensamiento") {
+      // En cursiva entera solo si es una línea sin formato propio (si no, se rompería).
+      texto = /[\n*_]/.test(p.texto) ? conPrefijo("💭", p.texto) : `💭 *${p.texto}*`;
+    } else if (p.tipo === "charla" || p.tipo === "narracion") texto = con ? conPrefijo(`*(${a} ${con})*`, p.texto) : p.texto;
+    else texto = conPrefijo(`**[${NOMBRE_TIPO[p.tipo] ?? p.tipo}${con ? ` · ${p.responde_a ? "suma a" : "con"} ${con}` : ""}]**`, p.texto);
     if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
     // «Continuar» del máster: resultado y efectos sin cerrar el hilo.
-    if (p.tipo === "narracion" && p.resultado) texto = `**${RESULTADO[p.resultado] ?? p.resultado}** · ${texto === "…" ? "" : texto}`;
+    if (p.tipo === "narracion" && p.resultado) texto = texto === "…" ? `**${RESULTADO[p.resultado] ?? p.resultado}**` : conPrefijo(`**${RESULTADO[p.resultado] ?? p.resultado}** ·`, texto);
     for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
       const cosas: string[] = [];
       if (e.oro) cosas.push(`${e.oro > 0 ? "+" : "−"}${Math.abs(e.oro)} po`);
@@ -193,8 +226,10 @@ async function publicaciones(canales: CanalD[]) {
     }
     if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
     let primero: string | null = null;
+    // Lo de un jugador sale con el retrato de su personaje; lo del máster o un PNJ, sin él.
+    const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
     for (const t of trozos(texto)) {
-      const m = await porWebhook(c.webhook_url, { username: usuario(p.autor), content: t });
+      const m = await porWebhook(c.webhook_url, { username: usuario(p.autor), content: t, ...(cara ? { avatar_url: cara } : {}) });
       primero ??= m.id;
     }
     await db.from("publicaciones").update({ a_discord: false, discord_id: primero }).eq("id", p.id);
@@ -211,8 +246,10 @@ async function resoluciones(canales: CanalD[]) {
     }
     // Una tirada pedida que el jugador acaba de tirar: el resultado.
     if (p.tipo === "peticion") {
+      // Sale a nombre del personaje que ha tirado, con su retrato.
       const quien = (await nombresPJ([p.para])).get(p.para) ?? "Alguien";
-      await porWebhook(c.webhook_url, { username: "Dados", content: `${quien} · ${lineaDados(p)}` });
+      const cara = await avatar(p.para);
+      await porWebhook(c.webhook_url, { username: usuario(quien), content: lineaDados(p), ...(cara ? { avatar_url: cara } : {}) });
       await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
       continue;
     }

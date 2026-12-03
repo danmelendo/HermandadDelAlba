@@ -20,6 +20,8 @@
   14. [20261215000000_tablon_foundry.sql](migrations/20261215000000_tablon_foundry.sql): el tablón de Foundry (HDA - Tablón de misiones) en el tablón de la app.
   15. [20261217000000_decide_el_master.sql](migrations/20261217000000_decide_el_master.sql): todo lo que no es hablar o pensar llega al máster (decide él); `master_dentro` para no decir «Espera al máster» en conversaciones en las que aún no ha entrado.
   16. [20261218000000_tirada_resultado.sql](migrations/20261218000000_tirada_resultado.sql): `tirar_peticion` devuelve lo que ha salido (para la animación del d20).
+  17. [20261219000000_sumar_al_hilo.sql](migrations/20261219000000_sumar_al_hilo.sql): al responder en un hilo se puede sumar a varios personajes y PNJ a la vez.
+  18. [20261220000000_fichas_pnj.sql](migrations/20261220000000_fichas_pnj.sql): `jugadores.pnj`, fichas de PNJ que no salen en la portada.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -39,6 +41,8 @@ npm run sql -- supabase/migrations/20261214000000_cofres.sql
 npm run sql -- supabase/migrations/20261215000000_tablon_foundry.sql
 npm run sql -- supabase/migrations/20261217000000_decide_el_master.sql
 npm run sql -- supabase/migrations/20261218000000_tirada_resultado.sql
+npm run sql -- supabase/migrations/20261219000000_sumar_al_hilo.sql
+npm run sql -- supabase/migrations/20261220000000_fichas_pnj.sql
 ```
 
 ## Máster de la campaña
@@ -57,7 +61,7 @@ Las políticas «master de campana» le dejan ver y cambiar solo lo de su campa�
 
 ## Discord
 
-Lo que se publica en la web sale en Discord por webhook, con el nombre del personaje. Lo que se escribe en Discord llega a la web en menos de un minuto. No hace falta ningún servidor encendido: una Edge Function ([functions/discord](functions/discord/index.ts)) a la que llaman pg_cron (cada minuto) y los triggers.
+Lo que se publica en la web sale en Discord por webhook, con el nombre del personaje y su retrato de la app como avatar (la función sube el retrato al bucket público `retratos-discord`, con el hash de la imagen como nombre). El texto va tal cual: la app usa el mismo formato que Discord. Lo que se escribe en Discord llega a la web en menos de un minuto. No hace falta ningún servidor encendido: una Edge Function ([functions/discord](functions/discord/index.ts)) a la que llaman pg_cron (cada minuto) y los triggers.
 
 1. <https://discord.com/developers/applications> → **New Application** → *Bot*:
    - **Reset Token** y copia el token a `.env` como `DISCORD_TOKEN`.

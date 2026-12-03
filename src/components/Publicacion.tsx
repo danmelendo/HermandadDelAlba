@@ -3,6 +3,8 @@ import { listaY, type Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
+import { sinFormato } from "../lib/discordmd";
+import { TextoDiscord } from "./TextoDiscord";
 
 /** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
 function Dados({ p }: { p: Publicacion }) {
@@ -41,7 +43,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
   const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
   const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
-      en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && <>: «{p.responde_a_texto}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
+      en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && <>: «{sinFormato(p.responde_a_texto)}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
     </p>
   );
 
@@ -64,7 +66,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {p.extra ? <> con {signo(p.extra)}</> : null}
           {p.cd !== null && <> · CD {p.cd}</>}
         </p>
-        {p.texto && p.texto !== "Tira." && <p className="pub-texto">{p.texto}</p>}
+        {p.texto && p.texto !== "Tira." && <TextoDiscord className="pub-texto" texto={p.texto} />}
         <Dados p={p} />
         {pie}
       </article>
@@ -77,7 +79,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
         <span className="pub-autor" style={{ color: p.color ?? undefined }}>{p.autor}</span>
         <span className="etiqueta pub-meta">
           {nombreTipoPub(p.tipo)}
-          {con.length > 0 && <> · con {listaY(con)}</>}
+          {con.length > 0 && <> · {p.responde_a !== null ? "suma a" : "con"} {listaY(con)}</>}
           {" · "}{haceCuanto(p.created_at)}
           {p.origen === "discord" && <> · Discord</>}
           {p.privado && (con.length || p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
@@ -88,11 +90,11 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       <Dados p={p} />
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
-      {p.texto !== "…" && <p className="pub-texto">{p.texto}</p>}
+      {p.texto !== "…" && <TextoDiscord className="pub-texto" texto={p.texto} />}
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">
           <span className="etiqueta">El máster{p.resultado && ` · ${nombreResultado(p.resultado)}`}</span>
-          {p.respuesta_dm}
+          {p.respuesta_dm && <TextoDiscord texto={p.respuesta_dm} />}
         </blockquote>
       )}
       {p.efectos.length > 0 && (

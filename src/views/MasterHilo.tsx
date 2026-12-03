@@ -28,6 +28,7 @@ import { useSesion } from "../lib/sesion";
 import { opcionesTirada, sugerir } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
+import { CampoTexto } from "../components/TextoDiscord";
 import { useCanales } from "./Cronica";
 
 /* Un hilo desde el despacho: todo en orden y, debajo, lo que el máster puede
@@ -114,7 +115,7 @@ function Traspasos({ de, parte, cambiar }: { de: Jugador; parte: Parte; cambiar:
 /** Pedir una tirada a uno o a varios (prueba de grupo). Cada uno tira con su ficha. */
 function PedirTirada({ raiz, jugadores, participantes, alCerrar }: { raiz: Publicacion; jugadores: Jugador[]; participantes: string[]; alCerrar: () => void }) {
   const qc = useQueryClient();
-  const activos = jugadores.filter((j) => j.activo);
+  const activos = jugadores.filter((j) => j.activo && !j.pnj);
   const [paras, setParas] = useState<string[]>(() => (raiz.jugador_id ? [raiz.jugador_id] : participantes.slice(0, 1)));
   // Los bonificadores que se enseñan son los del primero elegido; cada uno tira con los suyos.
   const primero = paras[0] ?? "";
@@ -194,7 +195,7 @@ function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void
   return (
     <div className="form-master">
       <input className="campo" maxLength={80} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="El máster, o un PNJ" aria-label="Quién contesta" />
-      <textarea className="campo" rows={3} maxLength={4000} placeholder="Lo que pasa (el hilo sigue abierto)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <CampoTexto placeholder="Lo que pasa (el hilo sigue abierto)" valor={texto} cambiar={setTexto} />
       <div className="fila">
         <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
         <button type="button" className="boton chico" disabled={!texto.trim() || enviar.isPending} onClick={() => enviar.mutate()}>Contestar</button>
@@ -261,7 +262,7 @@ function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar }: {
           </select>
         </label>
       </div>
-      <textarea className="campo" rows={3} placeholder="Qué pasa (lo verán en la crónica y en Discord)" value={respuesta} onChange={(e) => setRespuesta(e.target.value)} />
+      <CampoTexto placeholder="Qué pasa (lo verán en la crónica y en Discord)" valor={respuesta} cambiar={setRespuesta} />
       {gente.map((j) => (
         <EfectosDe key={j.id} quien={j} otros={gente.filter((o) => o.id !== j.id)} parte={parte(j.id)} cambiar={(x) => setPartes((ps) => ({ ...ps, [j.id]: x }))} />
       ))}

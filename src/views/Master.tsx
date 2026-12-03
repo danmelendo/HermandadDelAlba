@@ -70,6 +70,32 @@ export function Master() {
   }, {}));
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: esMaster });
 
+  // Tarjeta de un jugador (o de una ficha de PNJ) en el despacho.
+  const tarjeta = (j: Jugador) => {
+    const r = resumen.data?.[j.id];
+    // La clase de Foundry ya trae el nivel ("Clériga 3", "Guerrero 2 / Pícaro 1").
+    const nivel = r?.nivel && !/\d/.test(r.clase ?? "") ? ` ${r.nivel}` : "";
+    const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${nivel}` : "Sin ficha";
+    const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
+    return (
+      <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
+        <Retrato jugadorId={j.id} />
+        <span className="jugador-datos">
+          <span className="fila">
+            <span className="jugador-nombre">{j.nombre}</span>
+          </span>
+          <span className="jugador-pj">{pj}{estado}</span>
+          <span className="jugador-meta">
+            {oro(j.oro)}
+            {!!preguntas.data?.length && ` · Registro ${r?.respuestas ?? 0}/${preguntas.data.length}`}
+          </span>
+        </span>
+      </Link>
+    );
+  };
+  const pnjs = (deCampana ?? []).filter((j) => j.activo && j.pnj);
+  const [verPnjs, setVerPnjs] = useState(false);
+
   return (
     <main className="pantalla">
       <header className="cabecera fila">
@@ -125,30 +151,22 @@ export function Master() {
           </Link>
 
           <div className="lista">
-            {deCampana?.filter((j) => j.activo).map((j) => {
-              const r = resumen.data?.[j.id];
-              // La clase de Foundry ya trae el nivel ("Clériga 3", "Guerrero 2 / Pícaro 1").
-              const nivel = r?.nivel && !/\d/.test(r.clase ?? "") ? ` ${r.nivel}` : "";
-              const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${nivel}` : "Sin ficha";
-              const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
-              return (
-                <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
-                  <Retrato jugadorId={j.id} />
-                  <span className="jugador-datos">
-                    <span className="fila">
-                      <span className="jugador-nombre">{j.nombre}</span>
-                    </span>
-                    <span className="jugador-pj">{pj}{estado}</span>
-                    <span className="jugador-meta">
-                      {oro(j.oro)}
-                      {!!preguntas.data?.length && ` · Registro ${r?.respuestas ?? 0}/${preguntas.data.length}`}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
+            {deCampana?.filter((j) => j.activo && !j.pnj).map(tarjeta)}
           </div>
 
+          {/* Las fichas de PNJ: fuera de la lista de jugadores, tras su botón. */}
+          {pnjs.length > 0 && (
+            <>
+              <button type="button" className={`pagina contador boton-pnjs ${verPnjs ? "abierto" : ""}`} aria-expanded={verPnjs} onClick={() => setVerPnjs((v) => !v)}>
+                <span className="contador-num">🎭</span>
+                <span>
+                  <span className="jugador-nombre">PNJs</span>
+                  <span className="jugador-meta">{pnjs.length} {pnjs.length === 1 ? "ficha" : "fichas"} · {verPnjs ? "toca para plegar" : "toca para verlas"}</span>
+                </span>
+              </button>
+              {verPnjs && <div className="lista">{pnjs.map(tarjeta)}</div>}
+            </>
+          )}
           {todos.data && <NuevoJugador existentes={todos.data} />}
 
           {!!deCampana?.some((j) => !j.activo) && (

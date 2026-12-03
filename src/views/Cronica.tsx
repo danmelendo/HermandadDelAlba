@@ -9,6 +9,8 @@ import { TarjetaPublicacion } from "../components/Publicacion";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { Avisos } from "../components/Avisos";
 import { abrirTirada } from "../components/TiradaAnimada";
+import { CampoTexto } from "../components/TextoDiscord";
+import { sinFormato } from "../lib/discordmd";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
@@ -69,7 +71,7 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
   const qc = useQueryClient();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
   const pnjs = useQuery({ queryKey: ["pnjs"], queryFn: listarPnjs, enabled: nubeConfigurada });
-  const otros = (jugadores.data ?? []).filter((j) => j.activo && j.id !== jugadorId);
+  const otros = (jugadores.data ?? []).filter((j) => j.activo && !j.pnj && j.id !== jugadorId);
   const aqui = (pnjs.data ?? []).filter((n) => n.canal_id === canal.id);
   const [tipo, setTipo] = useState<TipoPub>("charla");
   const [texto, setTexto] = useState("");
@@ -158,14 +160,7 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
           )}
         </div>
       )}
-      <textarea
-        className="campo"
-        rows={3}
-        maxLength={4000}
-        placeholder={elegidos.length ? `Con ${listaY(elegidos)}. ${def.pista}` : def.pista}
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-      />
+      <CampoTexto placeholder={elegidos.length ? `Con ${listaY(elegidos)}. ${def.pista}` : def.pista} valor={texto} cambiar={setTexto} />
       <div className="escribir-opciones">
         {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
         <label className="casilla-linea">
@@ -246,7 +241,7 @@ function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] 
         {lista.map((h) => (
           <Link key={h.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(h.id) }}>
             <span className="tenue-inline">#{nombreCanal(h.canal_id)}</span>
-            <span>{h.texto}</span>
+            <span>{sinFormato(h.texto)}</span>
             {h.me_toca ? (
               <span className="toca">🎲 Te toca</span>
             ) : hiloNuevo(jugadorId, h) ? (

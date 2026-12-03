@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { tirarPeticion, type Publicacion, type ResultadoTirada } from "../lib/api";
 import { formula, signo, sugerir } from "../lib/tiradas";
+import { sinFormato } from "../lib/discordmd";
 
 /* La tirada, a lo grande: la pantalla se oscurece, aparece el d20 y el jugador
    lo toca. El dado rueda (los números pasan cada vez más despacio), se para en
@@ -137,7 +138,7 @@ export function TiradaAnimada({ jugadorId, p, alCerrar }: { jugadorId: string; p
           {p.extra ? <span>Otros {signo(p.extra)}</span> : null}
           <span>{p.cd !== null ? `CD ${p.cd}` : "CD oculta"}</span>
         </p>
-        {p.texto && p.texto !== "Tira." && <p className="tirada-motivo">«{p.texto}»</p>}
+        {p.texto && p.texto !== "Tira." && <p className="tirada-motivo">«{sinFormato(p.texto)}»</p>}
 
         <button
           type="button"

@@ -986,3 +986,41 @@ details[open] .nota-resumen { display: none; }
   .tirada-capa, .tirada-capa * { animation: none !important; transition: none !important; }
   .tirada-suma { opacity: 1; transform: none; }
 }
+
+/* ------------------------------------------- texto con formato de Discord -- */
+.texto-md { white-space: pre-line; overflow-wrap: anywhere; }
+.texto-md > * + * { margin-top: 6px; }
+.texto-md .md-parrafo { margin: 0; }
+.texto-md .md-titulo { margin: 0; font-family: var(--titulo); color: var(--rubrica); line-height: 1.2; }
+.texto-md .md-t1 { font-size: 1.25rem; }
+.texto-md .md-t2 { font-size: 1.1rem; }
+.texto-md .md-t3 { font-size: 1rem; }
+.texto-md .md-pequeno { margin: 0; font-size: 0.8rem; color: var(--tinta-tenue); }
+.texto-md .md-cita { margin: 0; padding: 0 0 0 10px; border-left: 3px solid var(--borde); }
+.texto-md .md-lista { margin: 0; padding-left: 1.3em; white-space: normal; }
+.texto-md .md-codigo { font: 0.88em ui-monospace, "Cascadia Mono", Consolas, monospace; background: rgba(42, 31, 23, 0.1); padding: 0 4px; border-radius: 3px; }
+.texto-md .md-bloque-codigo { margin: 0; padding: 6px 8px; background: rgba(42, 31, 23, 0.1); border: 1px solid var(--borde-suave); border-radius: 4px; overflow-x: auto; white-space: pre; font: 0.85rem/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.texto-md a { color: var(--rubrica); text-decoration: underline; }
+.md-spoiler { background: var(--tinta); color: transparent; border-radius: 3px; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.md-spoiler * { color: transparent !important; }
+.md-spoiler.visto { background: rgba(42, 31, 23, 0.12); color: inherit; cursor: auto; }
+.md-spoiler.visto * { color: inherit !important; }
+.respuesta-dm .texto-md { font-style: normal; }
+
+.campo-md { margin-bottom: 8px; }
+.md-barra { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.md-boton {
+  min-width: 34px; height: 32px; padding: 0 8px;
+  border: 1px solid var(--borde); border-radius: 4px;
+  background: rgba(255, 252, 242, 0.55); color: var(--tinta);
+  font: 600 0.95rem var(--texto); cursor: pointer;
+}
+.md-boton:disabled { opacity: 0.45; cursor: default; }
+.md-boton.md-previa { margin-left: auto; font: 600 0.72rem var(--titulo); letter-spacing: 0.04em; }
+.md-boton.activo { background: var(--tinta); color: var(--pergamino); }
+.md-icono-spoiler { letter-spacing: -2px; font-size: 0.7rem; }
+.md-vista-previa { min-height: 4.5em; padding: 6px 8px; border: 1px dashed var(--borde); border-radius: 4px; background: rgba(255, 252, 242, 0.35); }
+
+/* ----------------------------------------------- fichas de PNJ (despacho) -- */
+button.boton-pnjs { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.boton-pnjs.abierto .contador-num { color: var(--rubrica); }

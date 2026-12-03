@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { hilo, responderHilo } from "../lib/api";
+import { hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, type Publicacion } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
+import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { BotonTirar, useCanales } from "./Cronica";
 import { marcarCronicaVista } from "./Jugador";
 import { marcarHiloVisto } from "../lib/vistos";
@@ -16,17 +17,36 @@ import { marcarHiloVisto } from "../lib/vistos";
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
    Quien participa puede responder aquí y tirar lo que le toca. */
 
-// En un hilo se responde: con quién va lo fija quien lo abre.
+// En un hilo se responde. Con quién va lo fija quien lo abre, pero cualquiera
+// que responda puede sumar a más gente (varios a la vez).
 const TIPOS_RESPUESTA = TIPOS_PUB.filter((t) => !t.soloMaster);
+const alternar = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
-function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: number; alResponder: () => void }) {
+function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: Publicacion; alResponder: () => void }) {
   const [tipo, setTipo] = useState<TipoPub>("charla");
   const [texto, setTexto] = useState("");
+  const [con, setCon] = useState<string[]>([]);
+  const [conPnj, setConPnj] = useState<number[]>([]);
+  const [sumando, setSumando] = useState(false);
   const def = defTipo(tipo)!;
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
+  const pnjs = useQuery({ queryKey: ["pnjs"], queryFn: listarPnjs, enabled: nubeConfigurada });
+  // Quien ya está no se ofrece.
+  const dentro = new Set((raiz.participantes ?? []).map((x) => x.id));
+  const pnjsDentro = new Set((raiz.con_quien ?? []).filter((x) => x.pnj).map((x) => x.nombre));
+  const fuera = (jugadores.data ?? []).filter((j) => j.activo && !j.pnj && j.id !== jugadorId && !dentro.has(j.id));
+  const pnjsFuera = (pnjs.data ?? []).filter((n) => n.canal_id === raiz.canal_id && !pnjsDentro.has(n.nombre));
+  const elegidos = [
+    ...fuera.filter((j) => con.includes(j.id)).map(nombrePj),
+    ...pnjsFuera.filter((n) => conPnj.includes(n.id)).map((n) => n.nombre),
+  ];
   const enviar = useMutation({
-    mutationFn: () => responderHilo(jugadorId, raiz, tipo, texto.trim()),
+    mutationFn: () => responderHilo(jugadorId, raiz.id, tipo, texto.trim(), con, conPnj),
     onSuccess: () => {
       setTexto("");
+      setCon([]);
+      setConPnj([]);
+      setSumando(false);
       alResponder();
     },
   });
@@ -38,9 +58,35 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
           {TIPOS_RESPUESTA.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
         </select>
       </label>
-      <textarea className="campo" rows={3} maxLength={4000} placeholder={def.pista} value={texto} onChange={(e) => setTexto(e.target.value)} />
+      {(fuera.length > 0 || pnjsFuera.length > 0) && (
+        <div className="con-quien-elegir">
+          {!sumando ? (
+            <button type="button" className="boton chico secundario" onClick={() => setSumando(true)}>➕ Sumar a la conversación</button>
+          ) : (
+            <>
+              <span className="etiqueta">Sumar a <span className="tenue-inline">(toca uno o varios)</span></span>
+              <div className="chips">
+                {fuera.map((j) => (
+                  <button key={j.id} type="button" aria-pressed={con.includes(j.id)} className={`chip ${con.includes(j.id) ? "activo" : ""}`} onClick={() => setCon((xs) => alternar(xs, j.id))}>
+                    {nombrePj(j)}
+                  </button>
+                ))}
+                {pnjsFuera.map((n) => (
+                  <button key={`pnj-${n.id}`} type="button" aria-pressed={conPnj.includes(n.id)} className={`chip pnj ${conPnj.includes(n.id) ? "activo" : ""}`} title={n.descripcion ?? undefined} onClick={() => setConPnj((xs) => alternar(xs, n.id))}>
+                    🎭 {n.nombre}
+                  </button>
+                ))}
+              </div>
+              {raiz.privado && con.length > 0 && <p className="nota">El hilo es privado: quien sumes podrá leerlo entero.</p>}
+            </>
+          )}
+        </div>
+      )}
+      <CampoTexto placeholder={elegidos.length ? `Para ${listaY(elegidos)}. ${def.pista}` : def.pista} valor={texto} cambiar={setTexto} />
       {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
-      <button className="boton" disabled={!texto.trim() || enviar.isPending}>{enviar.isPending ? "Enviando…" : "Responder"}</button>
+      <button className="boton" disabled={!texto.trim() || enviar.isPending}>
+        {enviar.isPending ? "Enviando…" : elegidos.length ? `Responder y sumar a ${listaY(elegidos)}` : "Responder"}
+      </button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </form>
   );
@@ -118,7 +164,7 @@ export function HiloJugador() {
           <h2>🎲 Te toca tirar</h2>
           {porTirar.map((p) => (
             <div key={p.id} className="te-toca-una">
-              {p.texto && p.texto !== "Tira." && <p className="pub-texto">{p.texto}</p>}
+              {p.texto && p.texto !== "Tira." && <TextoDiscord className="pub-texto" texto={p.texto} />}
               <BotonTirar jugadorId={jugadorId} p={p} alTirar={refrescar} />
             </div>
           ))}
@@ -126,7 +172,7 @@ export function HiloJugador() {
         </div>
       )}
       {abierto ? (
-        <Responder jugadorId={jugadorId} raiz={raiz} alResponder={refrescar} />
+        <Responder jugadorId={jugadorId} raiz={r} alResponder={refrescar} />
       ) : (
         <p className="tenue-claro">Este hilo está cerrado. Para seguir, abre uno nuevo en el canal.</p>
       )}
