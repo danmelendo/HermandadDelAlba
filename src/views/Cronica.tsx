@@ -369,8 +369,8 @@ export function Cronica() {
       <MisHilos jugadorId={jugadorId} canales={activos} />
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} />
       <CabeceraCanal canal={canal} />
-      <ListaHilos key={canal.id} jugadorId={jugadorId} canal={canal} />
-      <Escribir key={canal.id} jugadorId={jugadorId} canal={canal} />
+      <ListaHilos key={`l-${canal.id}`} jugadorId={jugadorId} canal={canal} />
+      <Escribir key={`e-${canal.id}`} jugadorId={jugadorId} canal={canal} />
       <Archivados key={`a-${canal.id}`} jugadorId={jugadorId} canal={canal} />
     </>
   );
