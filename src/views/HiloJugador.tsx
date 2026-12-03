@@ -5,6 +5,7 @@ import { hilo, responderHilo } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
+import { usePedirMusica } from "../lib/musica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { BotonTirar, useCanales } from "./Cronica";
@@ -62,6 +63,7 @@ export function HiloJugador() {
   const { activos } = useCanales();
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
   usePedirFondo(escena(canal?.escena)?.id);
+  usePedirMusica(canal?.musica);
 
   const refrescar = () => {
     ["hilo", "cronica", "mis-hilos", "mis-tiradas", "avisos"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));

@@ -20,6 +20,7 @@ import {
 import { RESULTADOS, type Resultado } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
+import { usePedirMusica } from "../lib/musica";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { opcionesTirada, sugerir } from "../lib/tiradas";
@@ -322,6 +323,7 @@ export function MasterHilo() {
   const { activos } = useCanales();
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
   usePedirFondo(escena(canal?.escena)?.id);
+  usePedirMusica(canal?.musica);
   const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado">(null);
   const vista = useMutation({ mutationFn: () => resolverPublicacion(raizId, "vista", null, "", [], null), onSuccess: () => refrescarMaster(qc) });
   const borrar = useMutation({ mutationFn: (id: number) => borrarPublicacion(id), onSuccess: () => refrescarMaster(qc) });

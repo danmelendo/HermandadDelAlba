@@ -836,3 +836,10 @@ button.retrato { cursor: pointer; }
 .paras { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .grupo-cola { display: flex; flex-direction: column; gap: 8px; }
 .grupo-cola .titulo-claro { display: flex; align-items: center; gap: 8px; }
+
+/* --------------------------------------------------------------- música -- */
+.musica { position: fixed; left: calc(var(--sl) + 12px); bottom: calc(var(--sb) + 14px); z-index: 9; display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; background: rgba(20, 13, 8, 0.75); border: 1px solid rgba(212, 162, 76, 0.5); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+.musica-boton { width: 40px; height: 40px; border: 0; border-radius: 50%; background: linear-gradient(#3a2618, #24170f); font-size: 1.15rem; cursor: pointer; }
+.musica.sonando .musica-boton { box-shadow: 0 0 0 2px var(--alba); }
+.musica-volumen { width: 90px; accent-color: var(--alba); }
+.musica-yt { width: 160px; height: 90px; border: 0; border-radius: 6px; }

@@ -178,7 +178,7 @@ export async function respuestasDe(jugadorId: string): Promise<RespuestaMaster[]
 
 /* ------------------------------------------- mesa asíncrona: crónica ---- */
 
-export type Canal = { id: number; campana_id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; tablon: boolean; escena: string | null };
+export type Canal = { id: number; campana_id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; tablon: boolean; escena: string | null; musica: string | null };
 export type Efecto = { jugador: string; nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] };
 export type Publicacion = {
   id: number;

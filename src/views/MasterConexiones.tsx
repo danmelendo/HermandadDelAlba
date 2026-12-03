@@ -37,10 +37,11 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
   const [tablon, setTablon] = useState(c?.tablon ?? false);
   const [activo, setActivo] = useState(c?.activo ?? true);
   const [esc, setEsc] = useState(c?.escena ?? "");
+  const [musica, setMusica] = useState(c?.musica ?? "");
   const [channel, setChannel] = useState(discord?.channel_id ?? "");
   const guardar = useMutation({
     mutationFn: async () => {
-      await guardarCanal({ id: c?.id, campana_id: CAMPANA, nombre: nombre.trim(), descripcion: descripcion.trim() || null, orden: Number(orden) || 0, tablon, activo, escena: esc || null });
+      await guardarCanal({ id: c?.id, campana_id: CAMPANA, nombre: nombre.trim(), descripcion: descripcion.trim() || null, orden: Number(orden) || 0, tablon, activo, escena: esc || null, musica: musica.trim() || null });
       if (c && channel.trim() !== (discord?.channel_id ?? "")) await atarDiscord(c.id, channel);
     },
     onSuccess: () => {
@@ -69,6 +70,7 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
         )}
       </div>
       <input className="campo" maxLength={300} placeholder="Descripción (opcional)" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+      <input className="campo" type="url" maxLength={500} placeholder="Música de ambiente: enlace https a un mp3/ogg o a YouTube (opcional)" value={musica} onChange={(e) => setMusica(e.target.value)} />
       <div className="fila">
         <label className="casilla-linea"><input type="checkbox" checked={tablon} onChange={(e) => setTablon(e.target.checked)} /> Anuncia las misiones</label>
         {c && <label className="casilla-linea"><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Abierto</label>}

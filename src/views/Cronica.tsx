@@ -9,6 +9,7 @@ import { TarjetaPublicacion } from "../components/Publicacion";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
+import { usePedirMusica } from "../lib/musica";
 import { marcarCronicaVista } from "./Jugador";
 
 /* La crónica: en cada canal, las publicaciones que abren un hilo (con su
@@ -35,6 +36,7 @@ export function useCanales() {
 /** Cabecera del canal: pone su fondo detrás de toda la app y enseña el nombre y la descripción. */
 export function CabeceraCanal({ canal }: { canal: Canal }) {
   usePedirFondo(escena(canal.escena)?.id);
+  usePedirMusica(canal.musica);
   return (
     <div className="cabecera-canal">
       <span className="cabecera-canal-nombre"># {canal.nombre}</span>
