@@ -8,6 +8,7 @@ import { CAMPANA } from "../lib/campana";
 import { guardarJugador } from "../lib/jugador";
 import { nubeConfigurada } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
+import { VisorImagenes } from "../components/Imagenes";
 import { AvisoInstalar } from "../components/AvisoInstalar";
 
 /* Cuándo miró el jugador la crónica por última vez: para el punto rojo de
@@ -133,7 +134,9 @@ export function JugadorLayout() {
             ))}
           </nav>
           <AvisoInstalar />
-          <Outlet />
+          <VisorImagenes.Provider value={jugadorId}>
+            <Outlet />
+          </VisorImagenes.Provider>
         </>
       )}
     </main>

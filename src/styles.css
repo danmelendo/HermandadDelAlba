@@ -1048,3 +1048,27 @@ button.pestana { background: none; border-width: 0 0 2px; cursor: pointer; }
 .nota-leer { align-self: flex-start; color: #7a2f25; font: bold 10px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .nota-leer .abierto, details[open] .nota-leer .cerrado { display: none; }
 details[open] .nota-leer .abierto { display: inline; }
+
+/* ------------------------------------------------------------ imágenes -- */
+.elegir-imagenes { display: grid; gap: 6px; }
+.boton-imagen { justify-self: start; padding: 6px 10px; border: 1px dashed var(--borde); border-radius: 3px; background: rgba(110, 72, 30, 0.06); color: var(--tinta); font: 600 0.78rem var(--titulo); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.boton-imagen:disabled { opacity: 0.6; }
+.miniaturas { display: flex; flex-wrap: wrap; gap: 6px; }
+.miniatura { position: relative; width: 72px; height: 72px; border-radius: 3px; overflow: hidden; box-shadow: 0 1px 4px rgba(40, 22, 8, 0.35); }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.miniatura-quitar { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(20, 12, 6, 0.75); color: #fff; font-size: 0.75rem; line-height: 22px; padding: 0; cursor: pointer; }
+.nota-imagen { margin: 0; font-size: 0.88rem; font-style: italic; color: var(--tinta-tenue); }
+
+.imagenes-pub { clear: both; display: grid; gap: 8px; margin-top: 8px; }
+.imagen-pub { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.imagen-marco { display: block; width: 100%; max-height: 70vh; padding: 0; border: 1px solid var(--borde); border-radius: 3px; overflow: hidden; background: rgba(110, 72, 30, 0.08); cursor: zoom-in; }
+.imagen-marco img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.imagen-cargando { display: grid; place-items: center; height: 100%; min-height: 80px; color: var(--tinta-tenue); font-style: italic; }
+.imagen-pendiente .imagen-marco img { opacity: 0.75; }
+.imagen-rechazada .imagen-marco img { opacity: 0.4; filter: grayscale(1); }
+.imagen-botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.imagen-ampliada { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(10, 6, 3, 0.92); cursor: zoom-out; }
+.imagen-ampliada img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.imagen-cerrar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.por-aprobar { display: grid; gap: 6px; }
+.por-aprobar-quien { margin: 0; }

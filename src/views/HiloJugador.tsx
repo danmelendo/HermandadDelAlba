@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, type Publicacion } from "../lib/api";
+import { adjuntarImagen, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, type ImagenNueva, type Publicacion } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
@@ -9,6 +9,7 @@ import { usePedirMusica } from "../lib/musica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
+import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { BotonTirar, useCanales } from "./Cronica";
 import { marcarCronicaVista } from "./Jugador";
 import { marcarHiloVisto } from "../lib/vistos";
@@ -28,6 +29,7 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
   const [con, setCon] = useState<string[]>([]);
   const [conPnj, setConPnj] = useState<number[]>([]);
   const [sumando, setSumando] = useState(false);
+  const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const def = defTipo(tipo)!;
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
   const pnjs = useQuery({ queryKey: ["pnjs"], queryFn: listarPnjs, enabled: nubeConfigurada });
@@ -41,17 +43,23 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
     ...pnjsFuera.filter((n) => conPnj.includes(n.id)).map((n) => n.nombre),
   ];
   const enviar = useMutation({
-    mutationFn: () => responderHilo(jugadorId, raiz.id, tipo, texto.trim(), con, conPnj),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const id = await responderHilo(jugadorId, raiz.id, tipo, texto.trim() || SOLO_IMAGEN, con, conPnj);
+      // Lo escrito ya está publicado: aunque falle una imagen, no se repite.
       setTexto("");
+      for (const im of imagenes) await adjuntarImagen(jugadorId, id, im);
+    },
+    onSuccess: () => {
       setCon([]);
       setConPnj([]);
       setSumando(false);
-      alResponder();
+      setImagenes([]);
     },
+    onSettled: alResponder,
   });
+  const falta = !texto.trim() && !imagenes.length;
   return (
-    <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (texto.trim()) enviar.mutate(); }}>
+    <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (!falta) enviar.mutate(); }}>
       <label>
         <span className="etiqueta">Responder en el hilo</span>
         <select className="campo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoPub)}>
@@ -83,8 +91,9 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
         </div>
       )}
       <CampoTexto placeholder={elegidos.length ? `Para ${listaY(elegidos)}. ${def.pista}` : def.pista} valor={texto} cambiar={setTexto} />
+      <ElegirImagenes valor={imagenes} cambiar={setImagenes} aviso={AVISO_IMAGENES} />
       {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
-      <button className="boton" disabled={!texto.trim() || enviar.isPending}>
+      <button className="boton" disabled={falta || enviar.isPending}>
         {enviar.isPending ? "Enviando…" : elegidos.length ? `Responder y sumar a ${listaY(elegidos)}` : "Responder"}
       </button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}

@@ -6,6 +6,7 @@ import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
 import { sinFormato } from "../lib/discordmd";
 import { TextoDiscord } from "./TextoDiscord";
 import { Cara } from "./Retrato";
+import { ImagenesPub, SOLO_IMAGEN } from "./Imagenes";
 
 /** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
 function Dados({ p }: { p: Publicacion }) {
@@ -44,7 +45,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
   const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
   const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
-      en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && <>: «{sinFormato(p.responde_a_texto)}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
+      en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && p.responde_a_texto !== SOLO_IMAGEN && <>: «{sinFormato(p.responde_a_texto)}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
     </p>
   );
 
@@ -74,6 +75,11 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
     );
   }
 
+  // Solo imágenes y ninguna a la vista (las rechazó el máster): no queda nada que enseñar.
+  const vacia = p.texto === SOLO_IMAGEN && !p.imagenes?.length && !p.imagenes_en_espera
+    && p.tirada === null && !p.resultado && !p.respuesta_dm && !p.efectos?.length;
+  if (vacia) return null;
+
   return (
     <article className={`pagina pub pub-${p.tipo} ${delMaster ? "pub-master" : ""}`} style={{ borderLeftColor: p.color ?? undefined }}>
       {/* Lo que dice un personaje lleva su retrato al lado (si tiene). */}
@@ -93,7 +99,8 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       <Dados p={p} />
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
-      {p.texto !== "…" && <TextoDiscord className="pub-texto" texto={p.texto} />}
+      {p.texto !== SOLO_IMAGEN && <TextoDiscord className="pub-texto" texto={p.texto} />}
+      <ImagenesPub p={p} />
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">
           <span className="etiqueta">El máster{p.resultado && ` · ${nombreResultado(p.resultado)}`}</span>

@@ -4,6 +4,8 @@ import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
   borrarPublicacion,
   contestarPublicacion,
+  adjuntarImagenMaster,
+  type ImagenNueva,
   continuarHilo,
   fichaCompleta,
   hiloMaster,
@@ -29,6 +31,7 @@ import { opcionesTirada, sugerir } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto } from "../components/TextoDiscord";
+import { ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { useCanales } from "./Cronica";
 
 /* Un hilo desde el despacho: todo en orden y, debajo, lo que el máster puede
@@ -185,20 +188,24 @@ function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void
   const qc = useQueryClient();
   const [autor, setAutor] = useState("El máster");
   const [texto, setTexto] = useState("");
+  const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const enviar = useMutation({
-    mutationFn: () => contestarPublicacion(raiz.id, texto.trim(), autor.trim() || "El máster"),
-    onSuccess: () => {
-      refrescarMaster(qc);
-      alCerrar();
+    mutationFn: async () => {
+      const id = await contestarPublicacion(raiz.id, texto.trim() || SOLO_IMAGEN, autor.trim() || "El máster");
+      for (const im of imagenes) await adjuntarImagenMaster(id, im);
     },
+    onSuccess: alCerrar,
+    onSettled: () => refrescarMaster(qc),
   });
+  const falta = !texto.trim() && !imagenes.length;
   return (
     <div className="form-master">
       <input className="campo" maxLength={80} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="El máster, o un PNJ" aria-label="Quién contesta" />
       <CampoTexto placeholder="Lo que pasa (el hilo sigue abierto)" valor={texto} cambiar={setTexto} />
+      <ElegirImagenes valor={imagenes} cambiar={setImagenes} />
       <div className="fila">
         <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
-        <button type="button" className="boton chico" disabled={!texto.trim() || enviar.isPending} onClick={() => enviar.mutate()}>Contestar</button>
+        <button type="button" className="boton chico" disabled={falta || enviar.isPending} onClick={() => enviar.mutate()}>Contestar</button>
       </div>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </div>

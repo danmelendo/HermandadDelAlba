@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, type Jugador } from "../lib/api";
+import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, type Jugador } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
@@ -61,7 +61,9 @@ export function Master() {
   });
   // Lo que espera una tirada no le toca al máster.
   const teToca = (pendientes.data ?? []).filter((p) => p.estado === "pendiente");
-  const nPend = teToca.length;
+  const imagenes = useQuery({ queryKey: ["imagenes-por-aprobar"], queryFn: imagenesPorAprobar, enabled: esMaster, refetchInterval: 60_000 });
+  const nImagenes = imagenes.data?.length ?? 0;
+  const nPend = teToca.length + nImagenes;
   const publicas = teToca.filter((p) => !p.privado).length;
   // Privadas, por quién las abrió (el nombre del personaje, que es el autor).
   const privadas = Object.entries(teToca.filter((p) => p.privado).reduce<Record<string, number>>((acc, p) => {
@@ -129,7 +131,11 @@ export function Master() {
               <span className="jugador-meta">
                 {nPend === 0
                   ? "Nada por resolver"
-                  : [publicas ? `Públicas: ${publicas}` : "", privadas.length ? `Privadas: ${privadas.map(([q, n]) => `${q} ${n}`).join(", ")}` : ""].filter(Boolean).join(" · ")}
+                  : [
+                      publicas ? `Públicas: ${publicas}` : "",
+                      privadas.length ? `Privadas: ${privadas.map(([q, n]) => `${q} ${n}`).join(", ")}` : "",
+                      nImagenes ? `📷 ${nImagenes} ${nImagenes === 1 ? "imagen" : "imágenes"} por aprobar` : "",
+                    ].filter(Boolean).join(" · ")}
               </span>
             </span>
           </Link>

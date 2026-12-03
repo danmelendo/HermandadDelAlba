@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, type Canal, type Publicacion } from "../lib/api";
+import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, adjuntarImagen, type Canal, type ImagenNueva, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
@@ -10,6 +10,7 @@ import { ResumenHilo } from "../components/ResumenHilo";
 import { Avisos } from "../components/Avisos";
 import { abrirTirada } from "../components/TiradaAnimada";
 import { CampoTexto } from "../components/TextoDiscord";
+import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { sinFormato } from "../lib/discordmd";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
@@ -78,6 +79,7 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
   const [con, setCon] = useState<string[]>([]);
   const [conPnj, setConPnj] = useState<number[]>([]);
   const [privado, setPrivado] = useState(false);
+  const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const def = defTipo(tipo)!;
   const conAlguien = tipo !== "pensamiento"; // lo que se piensa no va dirigido a nadie
   const elegidos = conAlguien
@@ -88,23 +90,27 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
     : [];
 
   const enviar = useMutation({
-    mutationFn: () =>
-      publicar(jugadorId, {
+    mutationFn: async () => {
+      const id = await publicar(jugadorId, {
         canal: canal.id,
         tipo,
-        texto: texto.trim(),
+        texto: texto.trim() || SOLO_IMAGEN,
         con: conAlguien ? con : [],
         pnjs: conAlguien ? conPnj : [],
         privado,
-      }),
-    onSuccess: () => {
+      });
+      // Lo escrito ya está publicado: aunque falle una imagen, no se repite.
       setTexto("");
+      for (const im of imagenes) await adjuntarImagen(jugadorId, id, im);
+    },
+    onSuccess: () => {
       setCon([]);
       setConPnj([]);
-      qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
+      setImagenes([]);
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] }),
   });
-  const falta = !texto.trim();
+  const falta = !texto.trim() && !imagenes.length;
   const alternar = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
   return (
@@ -161,6 +167,7 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
         </div>
       )}
       <CampoTexto placeholder={elegidos.length ? `Con ${listaY(elegidos)}. ${def.pista}` : def.pista} valor={texto} cambiar={setTexto} />
+      <ElegirImagenes valor={imagenes} cambiar={setImagenes} aviso={AVISO_IMAGENES} />
       <div className="escribir-opciones">
         {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
         <label className="casilla-linea">
@@ -241,7 +248,7 @@ function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] 
         {lista.map((h) => (
           <Link key={h.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(h.id) }}>
             <span className="tenue-inline">#{nombreCanal(h.canal_id)}</span>
-            <span>{sinFormato(h.texto)}</span>
+            <span>{(h.texto === SOLO_IMAGEN ? "📷 Imagen" : sinFormato(h.texto))}</span>
             {h.me_toca ? (
               <span className="toca">🎲 Te toca</span>
             ) : hiloNuevo(jugadorId, h) ? (

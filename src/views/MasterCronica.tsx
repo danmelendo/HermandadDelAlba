@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { cronicaMaster, listarJugadores, nombrePj, publicacionesPendientes, publicarComoMaster, type Jugador, type Publicacion } from "../lib/api";
+import { adjuntarImagenMaster, cronicaMaster, imagenesPorAprobar, listarJugadores, nombrePj, publicacionesPendientes, publicarComoMaster, type ImagenNueva, type Jugador, type Publicacion } from "../lib/api";
 import { TIPOS_PUB } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
 import { SIN_FICHA } from "../lib/tiradas";
 import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto } from "../components/TextoDiscord";
+import { ElegirImagenes, SOLO_IMAGEN, UnaImagen } from "../components/Imagenes";
+import { TextoPlegable } from "../components/TextoPlegable";
+import { sinFormato } from "../lib/discordmd";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
 import { decorar } from "./MasterHilo";
@@ -23,16 +26,20 @@ function EscribirMaster({ canal }: { canal: number }) {
   const [texto, setTexto] = useState("");
   const [privado, setPrivado] = useState(false);
   const [tirada, setTirada] = useState<Eleccion>(sinTirada);
+  const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const enviar = useMutation({
-    mutationFn: () => publicarComoMaster(canal, autor.trim() || "El máster", tipo, texto.trim(), privado, tirada.que || null, extraNum(tirada)),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const id = await publicarComoMaster(canal, autor.trim() || "El máster", tipo, texto.trim() || SOLO_IMAGEN, privado, tirada.que || null, extraNum(tirada));
       setTexto("");
       setTirada(sinTirada);
-      qc.invalidateQueries({ queryKey: ["cronica-master", canal] });
+      for (const im of imagenes) await adjuntarImagenMaster(id, im);
     },
+    onSuccess: () => setImagenes([]),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["cronica-master", canal] }),
   });
+  const falta = !texto.trim() && !imagenes.length;
   return (
-    <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (texto.trim()) enviar.mutate(); }}>
+    <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (!falta) enviar.mutate(); }}>
       <span className="etiqueta">Abrir un hilo nuevo</span>
       <div className="escribir-fila">
         <label>
@@ -48,12 +55,38 @@ function EscribirMaster({ canal }: { canal: number }) {
       </div>
       <ElegirTirada opciones={SIN_FICHA} valor={tirada} cambiar={setTirada} />
       <CampoTexto placeholder="Lo que pasa…" valor={texto} cambiar={setTexto} />
+      <ElegirImagenes valor={imagenes} cambiar={setImagenes} />
       <label className="casilla-linea">
         <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)
       </label>
-      <button className="boton" disabled={!texto.trim() || enviar.isPending}>{enviar.isPending ? "Publicando…" : "Publicar"}</button>
+      <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Publicando…" : "Publicar"}</button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </form>
+  );
+}
+
+/** Las imágenes de los jugadores que esperan al máster: se aprueban (o no) aquí mismo. */
+function PorAprobar({ nombreCanal }: { nombreCanal: (id: number) => string }) {
+  const ims = useQuery({ queryKey: ["imagenes-por-aprobar"], queryFn: imagenesPorAprobar, refetchInterval: 30_000, staleTime: 0 });
+  const lista = ims.data ?? [];
+  if (!lista.length) return null;
+  return (
+    <section className="grupo-cola">
+      <h2 className="titulo-claro">📷 Imágenes por aprobar <span className="globo">{lista.length}</span></h2>
+      {lista.map((im) => {
+        const p = im.publicaciones;
+        return (
+          <div key={im.id} className="pagina por-aprobar">
+            <p className="por-aprobar-quien">
+              <b>{p?.autor ?? "?"}</b> en #{nombreCanal(im.canal_id)} ·{" "}
+              <Link to="/master/cronica/$hiloId" params={{ hiloId: String(p?.responde_a ?? im.publicacion_id) }}>ver el hilo</Link>
+            </p>
+            {p && p.texto !== SOLO_IMAGEN && <TextoPlegable className="tenue" texto={sinFormato(p.texto)} lineas={2} />}
+            <UnaImagen im={im} />
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -140,6 +173,8 @@ export function MasterCronica() {
           {esperan.length ? ` · ${esperan.length} ${esperan.length === 1 ? "espera" : "esperan"} tiradas` : ""}.
         </p>
       </header>
+
+      <PorAprobar nombreCanal={nombreCanal} />
 
       {/* Lo que te espera, desglosado: lo público por un lado y lo privado de cada PJ (o pareja). */}
       {grupos.map(([titulo, lista]) => (

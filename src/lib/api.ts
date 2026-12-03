@@ -255,6 +255,8 @@ export type Publicacion = {
   con?: string[];               // en bruto (máster): ids de los personajes con los que va
   con_pnj?: string[];           // en bruto (máster): nombres de los PNJ
   con_quien?: ConQuien[];       // ya resuelto: personajes y PNJ con los que va
+  imagenes?: ImagenPub[];       // las que ve quien mira (el jugador: aprobadas y las suyas; el máster: todas)
+  imagenes_en_espera?: number;  // (jugador) las de otros que aún esperan al máster
   // Resumen del hilo (solo en las raíces que da el canal).
   respuestas?: number;
   ultima_at?: string | null;
@@ -348,8 +350,59 @@ export async function misHilos(jugadorId: string): Promise<MiHilo[]> {
 
 /** Responder dentro de un hilo. Una intención se lo devuelve al máster. */
 /** Responde en un hilo; con `con`/`pnjs`, suma a la vez a esos personajes y PNJ. */
-export async function responderHilo(jugadorId: string, raiz: number, tipo: string, texto: string, con: string[] = [], pnjs: number[] = []): Promise<void> {
-  ok(await supabase.rpc("responder_hilo", { p_jugador: jugadorId, p_raiz: raiz, p_tipo: tipo, p_texto: texto, p_con: con, p_pnjs: pnjs }));
+/* ------------------------------------------------------------ imágenes -- */
+
+/** Una imagen de la crónica, sin los datos (van aparte, con imagenJugador / imagenMaster). */
+export type ImagenPub = { id: number; estado: "pendiente" | "aprobada" | "rechazada"; ancho: number | null; alto: number | null; jugador_id?: string | null };
+/** Una imagen ya reducida en el navegador, lista para subir. */
+export type ImagenNueva = { datos: string; ancho: number; alto: number };
+
+/** El jugador adjunta una imagen a su publicación recién hecha: queda esperando al máster. */
+export async function adjuntarImagen(jugadorId: string, publicacion: number, im: ImagenNueva): Promise<void> {
+  ok(await supabase.rpc("adjuntar_imagen", { p_jugador: jugadorId, p_publicacion: publicacion, p_imagen: im.datos, p_ancho: im.ancho, p_alto: im.alto }));
+}
+
+/** Los datos de una imagen, si el jugador puede verla. */
+export async function imagenJugador(jugadorId: string, id: number): Promise<string | null> {
+  return ok(await supabase.rpc("get_imagen", { p_jugador: jugadorId, p_id: id })) ?? null;
+}
+
+export async function imagenMaster(id: number): Promise<string | null> {
+  const r = ok(await supabase.from("imagenes_pub").select("imagen").eq("id", id).maybeSingle()) as { imagen: string } | null;
+  return r?.imagen ?? null;
+}
+
+/** Las del máster salen ya aprobadas. */
+export async function adjuntarImagenMaster(publicacion: number, im: ImagenNueva): Promise<void> {
+  ok(await supabase.from("imagenes_pub").insert({ publicacion_id: publicacion, imagen: im.datos, ancho: im.ancho, alto: im.alto, estado: "aprobada" }));
+}
+
+export async function revisarImagen(id: number, estado: "aprobada" | "rechazada"): Promise<void> {
+  ok(await supabase.from("imagenes_pub").update({ estado }).eq("id", id));
+}
+
+export async function borrarImagen(id: number): Promise<void> {
+  ok(await supabase.from("imagenes_pub").delete().eq("id", id));
+}
+
+/** Las imágenes que esperan al máster, con de qué publicación son. */
+export type ImagenPorAprobar = ImagenPub & { publicacion_id: number; canal_id: number; created_at: string; publicaciones: { autor: string; texto: string; responde_a: number | null } | null };
+export async function imagenesPorAprobar(): Promise<ImagenPorAprobar[]> {
+  return ok(await supabase.from("imagenes_pub")
+    .select("id, estado, ancho, alto, jugador_id, publicacion_id, canal_id, created_at, publicaciones(autor, texto, responde_a)")
+    .eq("estado", "pendiente").order("id")) as unknown as ImagenPorAprobar[]; // la publicación es una (muchos a uno), no una lista
+}
+
+/** (Máster) Les pone a las publicaciones sus imágenes (todas, también las pendientes). */
+async function conImagenes<T extends Publicacion>(ps: T[]): Promise<T[]> {
+  if (!ps.length) return ps;
+  const ims = ok(await supabase.from("imagenes_pub").select("id, estado, ancho, alto, jugador_id, publicacion_id")
+    .in("publicacion_id", ps.map((p) => p.id)).order("id")) as (ImagenPub & { publicacion_id: number })[];
+  return ps.map((p) => ({ ...p, imagenes: ims.filter((i) => i.publicacion_id === p.id) }));
+}
+
+export async function responderHilo(jugadorId: string, raiz: number, tipo: string, texto: string, con: string[] = [], pnjs: number[] = []): Promise<number> {
+  return ok(await supabase.rpc("responder_hilo", { p_jugador: jugadorId, p_raiz: raiz, p_tipo: tipo, p_texto: texto, p_con: con, p_pnjs: pnjs }));
 }
 
 /** Tira lo que le ha pedido el máster. Tira el servidor, con su ficha. */
@@ -394,14 +447,14 @@ export async function cronicaMaster(canal: number, archivados = false): Promise<
   const cerrados = "(resuelta,rechazada,vista)";
   let q = supabase.from("publicaciones").select("*").eq("canal_id", canal).is("responde_a", null);
   q = archivados ? q.filter("estado", "in", cerrados) : q.not("estado", "in", cerrados);
-  const raices = (ok(await q.order("id", { ascending: false }).limit(60)) as Publicacion[]).reverse();
+  const raices = await conImagenes((ok(await q.order("id", { ascending: false }).limit(60)) as Publicacion[]).reverse());
   return resumir(raices, await hilosDe(raices.map((r) => r.id)));
 }
 
 /** Un hilo entero, para el máster. */
 export async function hiloMaster(raiz: number): Promise<Hilo> {
-  const r = ok(await supabase.from("publicaciones").select("*").eq("id", raiz).single()) as Publicacion;
-  const respuestas = await hilosDe([raiz]);
+  const [r] = await conImagenes([ok(await supabase.from("publicaciones").select("*").eq("id", raiz).single()) as Publicacion]);
+  const respuestas = await conImagenes(await hilosDe([raiz]));
   return { raiz: resumir([r], respuestas)[0], respuestas };
 }
 
@@ -418,7 +471,7 @@ export async function continuarHilo(raiz: number, resultado: string | null, resp
 /** Los hilos abiertos en los canales dados: lo que espera al máster ('pendiente') y lo que espera una tirada ('espera'), con su resumen. */
 export async function publicacionesPendientes(canales: number[]): Promise<Publicacion[]> {
   if (!canales.length) return [];
-  const raices = ok(await supabase.from("publicaciones").select("*").in("estado", ["pendiente", "espera"]).in("canal_id", canales).is("responde_a", null).order("id")) as Publicacion[];
+  const raices = await conImagenes(ok(await supabase.from("publicaciones").select("*").in("estado", ["pendiente", "espera"]).in("canal_id", canales).is("responde_a", null).order("id")) as Publicacion[]);
   return resumir(raices, await hilosDe(raices.map((r) => r.id)));
 }
 
@@ -434,13 +487,14 @@ export async function pedirTirada(id: number, para: string, que: string, modo: "
 }
 
 /** Contestar sin cerrar (una narración que cuelga de la publicación). */
-export async function contestarPublicacion(id: number, texto: string, autor = "El máster"): Promise<void> {
-  ok(await supabase.rpc("contestar_publicacion", { p_publicacion: id, p_texto: texto, p_autor: autor }));
+export async function contestarPublicacion(id: number, texto: string, autor = "El máster"): Promise<number> {
+  return ok(await supabase.rpc("contestar_publicacion", { p_publicacion: id, p_texto: texto, p_autor: autor }));
 }
 
 /** Con `que` ('d20' o 'dados:NdM'), la base de datos tira al insertar (un PNJ no tiene ficha). */
-export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false, que: string | null = null, extra = 0): Promise<void> {
-  ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master", que, extra }));
+export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false, que: string | null = null, extra = 0): Promise<number> {
+  const r = ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master", que, extra }).select("id").single()) as { id: number };
+  return r.id;
 }
 
 export async function borrarPublicacion(id: number): Promise<void> {

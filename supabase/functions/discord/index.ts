@@ -134,7 +134,13 @@ function avatar(jugadorId: string | null): Promise<string | null> {
 }
 async function subirAvatar(jugadorId: string): Promise<string | null> {
   const { data } = await db.from("retratos").select("imagen").eq("jugador_id", jugadorId).maybeSingle();
-  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(data?.imagen ?? "");
+  return subirPublica(data?.imagen ?? "");
+}
+
+/** Sube una imagen (data URL) al bucket público y da su URL; null si no es una imagen.
+    El nombre es el hash: la misma imagen no se sube dos veces. */
+async function subirPublica(dataUrl: string): Promise<string | null> {
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
   if (!m) return null;
   const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 16))
@@ -198,6 +204,11 @@ async function publicaciones(canales: CanalD[]) {
       await db.from("publicaciones").update({ a_discord: false, discord_id: m.id }).eq("id", p.id);
       continue;
     }
+    // Solo imágenes («…» sin más): el texto no sale; las imágenes salen solas al aprobarse (paso «imagenes»).
+    if (p.texto === "…" && !p.resultado && p.tirada === null && !(p.efectos ?? []).length) {
+      await db.from("publicaciones").update({ a_discord: false }).eq("id", p.id);
+      continue;
+    }
     let texto: string;
     // En una respuesta, `con` es a quién se suma al hilo.
     const con = conQuien(p, nombres);
@@ -233,6 +244,39 @@ async function publicaciones(canales: CanalD[]) {
       primero ??= m.id;
     }
     await db.from("publicaciones").update({ a_discord: false, discord_id: primero }).eq("id", p.id);
+  }
+}
+
+/* Imágenes de la crónica ya aprobadas (las del máster lo están siempre): salen a
+   nombre de quien las puso, con su retrato, y con de qué mensaje o hilo son. */
+async function imagenes(canales: CanalD[]) {
+  const { data } = await db.from("imagenes_pub").select("id, publicacion_id, canal_id, imagen").eq("a_discord", true).order("id").limit(10);
+  for (const im of data ?? []) {
+    const c = canales.find((x) => x.canal_id === im.canal_id);
+    const { data: p } = await db.from("publicaciones").select("autor, origen, jugador_id, discord_id, responde_a, texto").eq("id", im.publicacion_id).maybeSingle();
+    const url = c?.webhook_url && p ? await subirPublica(im.imagen) : null;
+    if (!c?.webhook_url || !p || !url) {
+      await db.from("imagenes_pub").update({ a_discord: false }).eq("id", im.id);
+      continue;
+    }
+    let nota = "";
+    const suya = enlace(c, p.discord_id);
+    if (suya) nota = `-# 📷 de este mensaje: ${suya}`;
+    else if (p.responde_a) {
+      const { data: raiz } = await db.from("publicaciones").select("autor, texto, discord_id").eq("id", p.responde_a).maybeSingle();
+      if (raiz) {
+        const link = enlace(c, raiz.discord_id);
+        nota = `-# ↪ en el hilo de ${raiz.autor}: «${String(raiz.texto).slice(0, 60)}${String(raiz.texto).length > 60 ? "…" : ""}»${link ? ` ${link}` : ""}`;
+      }
+    }
+    const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
+    const m = await porWebhook(c.webhook_url, {
+      username: usuario(p.autor),
+      ...(cara ? { avatar_url: cara } : {}),
+      ...(nota ? { content: nota } : {}),
+      embeds: [{ image: { url } }],
+    });
+    await db.from("imagenes_pub").update({ a_discord: false, discord_id: m.id }).eq("id", im.id);
   }
 }
 
@@ -431,7 +475,7 @@ Deno.serve(async (req) => {
     const { data } = await db.from("canales_discord").select("canal_id, channel_id, guild_id, webhook_url, ultimo_mensaje, canales(campana_id, nombre, tablon, activo)");
     const canales = (data ?? []) as unknown as CanalD[];
     const pasos: [string, (c: CanalD[]) => Promise<void>][] = [
-      ["webhooks", webhooks], ["publicaciones", publicaciones], ["resoluciones", resoluciones],
+      ["webhooks", webhooks], ["publicaciones", publicaciones], ["imagenes", imagenes], ["resoluciones", resoluciones],
       ["misiones", misiones], ["borrados", borrados], ["leer", leer],
     ];
     for (const [nombre, paso] of pasos) {
