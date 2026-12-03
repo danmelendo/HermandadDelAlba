@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { cronicaMaster, listarJugadores, publicacionesPendientes, publicarComoMaster, type Jugador, type Publicacion } from "../lib/api";
+import { cronicaMaster, listarJugadores, nombrePj, publicacionesPendientes, publicarComoMaster, type Jugador, type Publicacion } from "../lib/api";
 import { TIPOS_PUB } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
 import { SIN_FICHA } from "../lib/tiradas";
@@ -56,9 +56,28 @@ function EscribirMaster({ canal }: { canal: number }) {
   );
 }
 
+/** Los hilos ya cerrados de un canal: aparte y plegados; se cargan al abrirlos. */
+function Archivados({ canal, js }: { canal: number; js: Jugador[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const hilos = useQuery({ queryKey: ["cronica-master", canal, "archivados"], queryFn: () => cronicaMaster(canal, true), enabled: abierto });
+  return (
+    <details className="pagina plegable archivados" onToggle={(e) => setAbierto((e.target as HTMLDetailsElement).open)}>
+      <summary>
+        <h2>Hilos archivados</h2>
+        <span className="tenue">resueltos o cerrados</span>
+      </summary>
+      {hilos.isLoading && <p className="tenue">Cargando…</p>}
+      {hilos.data?.length === 0 && <p className="tenue">Aún no se ha cerrado ningún hilo aquí.</p>}
+      <div className="lista">
+        {hilos.data?.slice().reverse().map((p) => <EnLista key={p.id} p={p} js={js} />)}
+      </div>
+    </details>
+  );
+}
+
 /** Un hilo en una lista: la publicación que lo abre y su resumen, con el enlace. */
 function EnLista({ p, js, canal }: { p: Publicacion; js: Jugador[]; canal?: string }) {
-  const nombre = (id: string) => js.find((j) => j.id === id)?.nombre ?? id;
+  const nombre = (id: string) => { const j = js.find((x) => x.id === id); return j ? nombrePj(j) : id; };
   return (
     <div className="con-quien">
       {canal && <span className="quien"># {canal}</span>}
@@ -98,7 +117,7 @@ export function MasterCronica() {
   const abiertas = pendientes.data ?? [];
   const teToca = abiertas.filter((p) => p.estado === "pendiente");
   const esperan = abiertas.filter((p) => p.estado === "espera");
-  const nombre = (id: string) => js.find((j) => j.id === id)?.nombre ?? id;
+  const nombre = (id: string) => { const j = js.find((x) => x.id === id); return j ? nombrePj(j) : id; };
   const grupos: [string, Publicacion[]][] = [];
   const publicas = teToca.filter((p) => !p.privado);
   if (publicas.length) grupos.push(["🌐 En público", publicas]);
@@ -148,9 +167,10 @@ export function MasterCronica() {
         <>
           <CabeceraCanal canal={canal} />
           {hilos.isLoading && <p className="tenue-claro">Cargando…</p>}
-          {hilos.data?.length === 0 && <p className="tenue-claro">Nadie ha escrito aún aquí.</p>}
+          {hilos.data?.length === 0 && <p className="tenue-claro">No hay hilos abiertos aquí.</p>}
           {hilos.data?.map((p) => <EnLista key={p.id} p={p} js={js} />)}
           <EscribirMaster canal={canal.id} />
+          <Archivados key={canal.id} canal={canal.id} js={js} />
         </>
       )}
     </main>

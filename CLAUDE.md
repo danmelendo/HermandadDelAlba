@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -83,8 +83,12 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
     - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
     - **Sin probar dentro de Foundry:** la lógica de la base de datos y el conversor sí están probados.
 - **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.
-  - El canal (`get_cronica`) solo da raíces, con su resumen. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
-  - **Participantes** (`participantes()`): el autor, el destinatario, quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**: quien escucha a escondidas tira (`mis_tiradas`, panel «Te piden tirar») sin ver la conversación privada.
+  - El canal (`get_cronica`) solo da raíces, con su resumen: las abiertas o, con `p_archivados`, las cerradas (resuelta, rechazada, vista), que van aparte en «Hilos archivados», plegado y cargado al abrirlo. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
+  - **Participantes** (`participantes()`): el autor, los de `con` (y el `destinatario` de lo viejo), quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**.
+  - **Con quién** ([20261212000000_con_quien.sql](supabase/migrations/20261212000000_con_quien.sql)): al abrir un hilo, el jugador marca uno o varios personajes (`con`) y PNJ visibles del canal (`con_pnj`, sus nombres). Ya no hay tipo «Con otro personaje» (`entre_pj` queda solo para lo viejo). `destinatario` = el primero de `con`, por Discord. Las RPC dan `con_quien` resuelto.
+  - **PNJ por canal** (tabla `pnjs`, solo máster; el jugador lee `get_pnjs`, solo los visibles): se editan en Conexiones, bajo cada canal.
+  - **Nombres:** en la crónica salen los del personaje (`nombre_pj`, `get_personajes` → `Jugador.personaje`, `nombrePj()`), nunca los del jugador. El máster ve «Personaje · jugador» en sus listas.
+  - **Se tira dentro del hilo.** La petición sale en el hilo y su botón va en la caja «🎲 Te toca tirar», abajo junto a responder, y el hilo baja hasta ella al llegar. El hilo se refresca cada 8 s. El aviso push lleva al hilo. En la crónica solo hay un aviso que lleva al hilo; no hay historial de tiradas sueltas. La excepción es quien escucha a escondidas (no ve el hilo): tira en la crónica y ahí ve su resultado unas horas.
   - **Máster:**
     - **Continuar** (`continuar_hilo`): resultado y efectos sin cerrar.
     - **Resolver**: cierra, y pide confirmación.

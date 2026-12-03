@@ -845,3 +845,27 @@ button.retrato { cursor: pointer; }
 .musica-yt { width: 160px; height: 90px; border: 0; border-radius: 6px; }
 .avisos-push { padding: 8px 12px; }
 .avisos-push .fila span { font-size: 0.95rem; }
+
+/* ---- Con quién (personajes y PNJ del canal) ---- */
+.con-quien-elegir { display: flex; flex-direction: column; gap: 4px; }
+.con-quien-elegir .chips { margin-bottom: 0; }
+.chip.pnj { font-style: italic; }
+.pnjs-aqui { margin: 2px 0 0; padding-left: 18px; font-size: 0.9rem; color: var(--tinta-tenue); }
+.pnjs-aqui li { margin: 1px 0; }
+.canal-bloque { border-bottom: 1px dotted var(--borde); padding-bottom: 6px; }
+.canal-bloque .canal-fila { border-bottom: 0; }
+.pnjs-canal > summary { cursor: pointer; padding: 4px 0; }
+.pnjs-canal[open] { padding: 0 0 6px 10px; border-left: 2px solid var(--borde); }
+.pnj-fila { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-bottom: 1px dotted var(--borde); }
+.pnj-fila:last-child { border-bottom: 0; }
+
+/* ---- Tirar dentro del hilo ---- */
+.te-toca-tirar { border: 2px solid var(--oro-oscuro); scroll-margin: 80px; }
+.te-toca-tirar h2 { margin-bottom: 4px; }
+.te-toca-una + .te-toca-una { margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--borde); }
+.te-piden-aviso { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--tinta); text-decoration: none; border: 2px solid var(--oro-oscuro); }
+.te-piden-aviso > span:first-child { flex: 1; min-width: 12em; }
+
+/* ---- Hilos archivados ---- */
+.archivados .lista { display: flex; flex-direction: column; gap: 8px; }
+.archivados .pub { opacity: 0.92; }

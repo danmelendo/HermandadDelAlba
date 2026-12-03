@@ -13,7 +13,6 @@ export type DefTipo = {
   nombre: string;
   pista: string;
   master: "siempre" | "nunca";
-  conQuien?: boolean;           // pide destinatario (otro PJ)
   soloMaster?: boolean;
 };
 
@@ -21,14 +20,15 @@ export const TIPOS_PUB: DefTipo[] = [
   { id: "charla", nombre: "Charla", pista: "Lo que dice tu personaje, en voz alta.", master: "nunca" },
   { id: "pensamiento", nombre: "Pensamiento", pista: "Lo que piensa y no dice.", master: "nunca" },
   { id: "accion", nombre: "Acción", pista: "Lo que intenta hacer tu personaje.", master: "siempre" },
-  { id: "entre_pj", nombre: "Con otro personaje", pista: "Lo que quieres hacer con otro personaje del grupo.", master: "siempre", conQuien: true },
   { id: "comercio", nombre: "Comercio", pista: "Qué quieres comprar o vender, a quién y por cuánto.", master: "siempre" },
-  { id: "trueque", nombre: "Trueque", pista: "Qué ofreces y qué pides a cambio.", master: "siempre", conQuien: true },
+  { id: "trueque", nombre: "Trueque", pista: "Qué ofreces y qué pides a cambio.", master: "siempre" },
   { id: "entrenamiento", nombre: "Entrenamiento", pista: "Qué quieres practicar, con quién y cuánto tiempo.", master: "siempre" },
   { id: "artesania", nombre: "Artesanía", pista: "Qué quieres fabricar, con qué materiales y cuánto tiempo.", master: "siempre" },
   { id: "profesion", nombre: "Profesión", pista: "En qué quieres trabajar y dónde.", master: "siempre" },
   { id: "investigar", nombre: "Investigar", pista: "Qué quieres averiguar y a quién o dónde preguntas.", master: "siempre" },
-  // Solo el máster (y lo viejo, que aún puede salir en la crónica).
+  // Solo el máster (y lo viejo, que aún puede salir en la crónica). «Con otro
+  // personaje» ya no se elige: cualquier tipo va «con» quien se marque.
+  { id: "entre_pj", nombre: "Con otro personaje", pista: "", master: "siempre", soloMaster: true },
   { id: "narracion", nombre: "Narración", pista: "Lo que cuenta el máster.", master: "nunca", soloMaster: true },
   { id: "peticion", nombre: "Tirada pedida", pista: "", master: "nunca", soloMaster: true },
   { id: "prueba", nombre: "Prueba", pista: "", master: "nunca", soloMaster: true },

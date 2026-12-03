@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { hilo, responderHilo } from "../lib/api";
@@ -15,8 +15,8 @@ import { marcarCronicaVista } from "./Jugador";
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
    Quien participa puede responder aquí y tirar lo que le toca. */
 
-// En un hilo no se abre otro trato con alguien: eso es un hilo nuevo.
-const TIPOS_RESPUESTA = TIPOS_PUB.filter((t) => !t.soloMaster && !t.conQuien);
+// En un hilo se responde: con quién va lo fija quien lo abre.
+const TIPOS_RESPUESTA = TIPOS_PUB.filter((t) => !t.soloMaster);
 
 function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: number; alResponder: () => void }) {
   const [tipo, setTipo] = useState<TipoPub>("charla");
@@ -57,7 +57,7 @@ export function HiloJugador() {
       return h;
     },
     enabled: nubeConfigurada,
-    refetchInterval: 20_000,
+    refetchInterval: 8_000, // con el hilo abierto, lo que pida el máster aparece enseguida
     staleTime: 0,
   });
   const { activos } = useCanales();
@@ -65,9 +65,21 @@ export function HiloJugador() {
   usePedirFondo(escena(canal?.escena)?.id);
   usePedirMusica(canal?.musica);
 
-  const refrescar = () => {
-    ["hilo", "cronica", "mis-hilos", "mis-tiradas", "avisos"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));
-  };
+  // Devuelve la promesa: el botón sigue «Tirando…» hasta que el resultado ya está en el hilo.
+  const refrescar = () =>
+    Promise.all(["hilo", "cronica", "mis-hilos", "mis-tiradas", "avisos"].map((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] })));
+
+  // Lo que te toca tirar en este hilo va abajo, junto a responder, siempre a la vista.
+  // Al entrar (o cuando llega una petición nueva) se baja hasta ahí.
+  const porTirar = (datos.data?.respuestas ?? []).filter((p) => p.tipo === "peticion" && p.para === jugadorId && p.tirada === null);
+  const caja = useRef<HTMLDivElement>(null);
+  const vistas = useRef(new Set<number>());
+  useEffect(() => {
+    const nuevas = porTirar.filter((p) => !vistas.current.has(p.id));
+    if (!nuevas.length) return;
+    nuevas.forEach((p) => vistas.current.add(p.id));
+    caja.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [porTirar.map((p) => p.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const volver = (
     <Link to="/j/$jugadorId/cronica" params={{ jugadorId }} className="boton chico claro volver-canal">
@@ -93,13 +105,20 @@ export function HiloJugador() {
       {respuestas.length > 0 && (
         <div className="hilo-respuestas">
           {respuestas.map((p) => (
-            <TarjetaPublicacion
-              key={p.id}
-              p={p}
-              enHilo
-              pie={p.tipo === "peticion" && p.para === jugadorId && p.tirada === null && <BotonTirar jugadorId={jugadorId} p={p} alTirar={refrescar} />}
-            />
+            <TarjetaPublicacion key={p.id} p={p} enHilo />
           ))}
+        </div>
+      )}
+      {porTirar.length > 0 && (
+        <div ref={caja} className="pagina te-toca-tirar">
+          <h2>🎲 Te toca tirar</h2>
+          {porTirar.map((p) => (
+            <div key={p.id} className="te-toca-una">
+              {p.texto && p.texto !== "Tira." && <p className="pub-texto">{p.texto}</p>}
+              <BotonTirar jugadorId={jugadorId} p={p} alTirar={refrescar} />
+            </div>
+          ))}
+          <p className="nota">La tirada la hace la app con tu ficha. El resultado sale aquí mismo, en el hilo.</p>
         </div>
       )}
       {abierto ? (

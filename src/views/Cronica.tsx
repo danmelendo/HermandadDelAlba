@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { cronica, listarCanales, listarJugadores, misHilos, misTiradas, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
+import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
@@ -66,12 +66,22 @@ export function ChipsCanales({ activos, canal, elegir, contar }: { activos: Cana
 export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
+  const pnjs = useQuery({ queryKey: ["pnjs"], queryFn: listarPnjs, enabled: nubeConfigurada });
   const otros = (jugadores.data ?? []).filter((j) => j.activo && j.id !== jugadorId);
+  const aqui = (pnjs.data ?? []).filter((n) => n.canal_id === canal.id);
   const [tipo, setTipo] = useState<TipoPub>("charla");
   const [texto, setTexto] = useState("");
-  const [con, setCon] = useState("");
+  const [con, setCon] = useState<string[]>([]);
+  const [conPnj, setConPnj] = useState<number[]>([]);
   const [privado, setPrivado] = useState(false);
   const def = defTipo(tipo)!;
+  const conAlguien = tipo !== "pensamiento"; // lo que se piensa no va dirigido a nadie
+  const elegidos = conAlguien
+    ? [
+        ...otros.filter((j) => con.includes(j.id)).map(nombrePj),
+        ...aqui.filter((n) => conPnj.includes(n.id)).map((n) => n.nombre),
+      ]
+    : [];
 
   const enviar = useMutation({
     mutationFn: () =>
@@ -79,15 +89,19 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
         canal: canal.id,
         tipo,
         texto: texto.trim(),
-        destinatario: def.conQuien ? con || null : null,
+        con: conAlguien ? con : [],
+        pnjs: conAlguien ? conPnj : [],
         privado,
       }),
     onSuccess: () => {
       setTexto("");
+      setCon([]);
+      setConPnj([]);
       qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
     },
   });
-  const falta = !texto.trim() || (def.conQuien && !con);
+  const falta = !texto.trim();
+  const alternar = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
   return (
     <form
@@ -97,31 +111,64 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
         if (!falta) enviar.mutate();
       }}
     >
-      <div className="escribir-fila">
-        <label>
-          <span className="etiqueta">Qué es</span>
-          <select className="campo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoPub)}>
-            {TIPOS_PUB.filter((t) => !t.soloMaster).map((t) => (
-              <option key={t.id} value={t.id}>{t.nombre}</option>
+      <label>
+        <span className="etiqueta">Qué es</span>
+        <select className="campo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoPub)}>
+          {TIPOS_PUB.filter((t) => !t.soloMaster).map((t) => (
+            <option key={t.id} value={t.id}>{t.nombre}</option>
+          ))}
+        </select>
+      </label>
+      {conAlguien && (otros.length > 0 || aqui.length > 0) && (
+        <div className="con-quien-elegir">
+          <span className="etiqueta">Con quién <span className="tenue-inline">(toca uno o varios, si va con alguien)</span></span>
+          <div className="chips">
+            {otros.map((j) => (
+              <button
+                key={j.id}
+                type="button"
+                aria-pressed={con.includes(j.id)}
+                className={`chip ${con.includes(j.id) ? "activo" : ""}`}
+                onClick={() => setCon((xs) => alternar(xs, j.id))}
+              >
+                {nombrePj(j)}
+              </button>
             ))}
-          </select>
-        </label>
-        {def.conQuien && (
-          <label>
-            <span className="etiqueta">Con quién</span>
-            <select className="campo" value={con} onChange={(e) => setCon(e.target.value)}>
-              <option value="">Elige…</option>
-              {otros.map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
-            </select>
-          </label>
-        )}
-      </div>
-      <textarea className="campo" rows={3} maxLength={4000} placeholder={def.pista} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            {aqui.map((n) => (
+              <button
+                key={`pnj-${n.id}`}
+                type="button"
+                aria-pressed={conPnj.includes(n.id)}
+                className={`chip pnj ${conPnj.includes(n.id) ? "activo" : ""}`}
+                title={n.descripcion ?? undefined}
+                onClick={() => setConPnj((xs) => alternar(xs, n.id))}
+              >
+                🎭 {n.nombre}
+              </button>
+            ))}
+          </div>
+          {aqui.some((n) => n.descripcion) && (
+            <ul className="pnjs-aqui">
+              {aqui.filter((n) => n.descripcion).map((n) => (
+                <li key={n.id}><b>{n.nombre}</b>: {n.descripcion}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <textarea
+        className="campo"
+        rows={3}
+        maxLength={4000}
+        placeholder={elegidos.length ? `Con ${listaY(elegidos)}. ${def.pista}` : def.pista}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+      />
       <div className="escribir-opciones">
         {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
         <label className="casilla-linea">
           <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} />
-          {def.conQuien ? " Conversación privada (solo vosotros y el máster)" : " Solo para el máster"}
+          {conAlguien && con.length ? " Conversación privada (solo vosotros y el máster)" : " Solo para el máster"}
         </label>
       </div>
       <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Enviando…" : `Publicar en #${canal.nombre}`}</button>
@@ -131,7 +178,7 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
 }
 
 /** El botón de tirar lo que te ha pedido el máster. */
-export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => void }) {
+export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => unknown }) {
   const tirar = useMutation({ mutationFn: () => tirarPeticion(jugadorId, p.id), onSuccess: alTirar });
   return (
     <div className="tirar-peticion">
@@ -143,50 +190,44 @@ export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Pu
   );
 }
 
-/** Lo que el máster te pide tirar, vea o no el hilo (quien escucha a escondidas
-    tira sin ver la conversación). Las ya tiradas se quedan dos días, con su resultado. */
+/** Lo que el máster te pide tirar. Se tira DENTRO del hilo: aquí solo hay un
+    aviso que lleva a él. La excepción es quien escucha a escondidas: no ve la
+    conversación, así que tira aquí y aquí ve lo que le salió. */
 function TePidenTirar({ jugadorId }: { jugadorId: string }) {
   const qc = useQueryClient();
   const tiradas = useQuery({ queryKey: ["mis-tiradas", jugadorId], queryFn: () => misTiradas(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000, staleTime: 0 });
   const lista = tiradas.data ?? [];
-  if (!lista.length) return null;
-  const pendientes = lista.filter((t) => t.tirada === null);
-  const hechas = lista.filter((t) => t.tirada !== null);
-  const refrescar = () => ["mis-tiradas", "cronica", "hilo", "mis-hilos", "avisos"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));
+  const enHilos = lista.filter((t) => t.ve_hilo && t.tirada === null && t.responde_a !== null);
+  const aCiegas = lista.filter((t) => !t.ve_hilo && (t.tirada === null || Date.now() - Date.parse(t.tirada_at ?? "") < 6 * 3600_000));
+  if (!enHilos.length && !aCiegas.length) return null;
+  const refrescar = () => Promise.all(["mis-tiradas", "cronica", "hilo", "mis-hilos", "avisos"].map((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] })));
+  // Una entrada por hilo, aunque pida varias tiradas.
+  const hilos = [...new Map(enHilos.map((t) => [t.responde_a!, t])).values()];
   return (
     <>
-      {pendientes.map((t) => (
+      {hilos.map((t) => (
+        <Link key={t.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(t.responde_a) }} className="pagina te-piden-aviso">
+          <span>🎲 El máster te pide tirar <b>{enHilos.filter((x) => x.responde_a === t.responde_a).map((x) => x.habilidad).join(", ")}</b></span>
+          <span className="boton chico">Ir al hilo a tirar →</span>
+        </Link>
+      ))}
+      {aCiegas.map((t) => (
         <TarjetaPublicacion
           key={t.id}
           p={t}
           enHilo
           pie={
-            <>
-              <BotonTirar jugadorId={jugadorId} p={t} alTirar={refrescar} />
-              {t.ve_hilo && t.responde_a !== null && (
-                <Link to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(t.responde_a) }} className="boton chico secundario abrir-hilo">Ver el hilo →</Link>
-              )}
-            </>
+            t.tirada === null ? (
+              <>
+                <BotonTirar jugadorId={jugadorId} p={t} alTirar={refrescar} />
+                <p className="nota">No ves esa conversación: tira, y el máster decide de qué te enteras.</p>
+              </>
+            ) : (
+              <p className="nota">No ves esa conversación: el máster decide de qué te enteras.</p>
+            )
           }
         />
       ))}
-      {hechas.length > 0 && (
-        <details className="pagina plegable">
-          <summary>
-            <h2>Tus últimas tiradas</h2>
-            <span className="tenue">{hechas.length}</span>
-          </summary>
-          <ul className="entradas">
-            {hechas.map((t) => (
-              <li key={t.id}>
-                <span className="entrada-nombre">🎲 {t.habilidad}: {t.tirada}</span>
-                {t.cd !== null && <span className="tenue-inline"> · CD {t.cd}</span>}
-                {t.texto && t.texto !== "Tira." && <p className="entrada-texto">{t.texto}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </>
   );
 }
@@ -213,7 +254,37 @@ function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] 
   );
 }
 
-/** El canal: solo las publicaciones que abren un hilo, cada una con su resumen. */
+/** Los hilos ya cerrados del canal: aparte y plegados, para que no se mezclen con los abiertos. */
+function Archivados({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
+  const [abierto, setAbierto] = useState(false);
+  const hilos = useQuery({
+    queryKey: ["cronica", jugadorId, canal.id, "archivados"],
+    queryFn: () => cronica(jugadorId, canal.id, undefined, true),
+    enabled: nubeConfigurada && abierto,
+  });
+  const lista = (hilos.data ?? []).slice().reverse(); // lo último cerrado, arriba
+  return (
+    <details className="pagina plegable archivados" onToggle={(e) => setAbierto((e.target as HTMLDetailsElement).open)}>
+      <summary>
+        <h2>Hilos archivados</h2>
+        <span className="tenue">resueltos o cerrados</span>
+      </summary>
+      {hilos.isLoading && <p className="tenue">Cargando…</p>}
+      {hilos.data?.length === 0 && <p className="tenue">Aún no se ha cerrado ningún hilo en #{canal.nombre}.</p>}
+      <div className="lista">
+        {lista.map((p) => (
+          <TarjetaPublicacion
+            key={p.id}
+            p={p}
+            pie={<ResumenHilo p={p} yo={jugadorId} a={{ to: "/j/$jugadorId/cronica/$hiloId", params: { jugadorId, hiloId: String(p.id) } }} />}
+          />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** El canal: solo los hilos abiertos, cada uno con su resumen. */
 function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const recientes = useQuery({
@@ -257,7 +328,7 @@ function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           {anteriores.isPending ? "Cargando…" : "Ver anteriores"}
         </button>
       )}
-      {todas.length === 0 && <p className="tenue-claro">Nadie ha escrito aún en #{canal.nombre}.</p>}
+      {todas.length === 0 && <p className="tenue-claro">No hay hilos abiertos en #{canal.nombre}.</p>}
       {todas.map((p) => (
         <TarjetaPublicacion
           key={p.id}
@@ -299,7 +370,8 @@ export function Cronica() {
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} />
       <CabeceraCanal canal={canal} />
       <ListaHilos key={canal.id} jugadorId={jugadorId} canal={canal} />
-      <Escribir jugadorId={jugadorId} canal={canal} />
+      <Escribir key={canal.id} jugadorId={jugadorId} canal={canal} />
+      <Archivados key={`a-${canal.id}`} jugadorId={jugadorId} canal={canal} />
     </>
   );
 }

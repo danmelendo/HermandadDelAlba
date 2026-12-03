@@ -2,7 +2,18 @@ import { supabase } from "./supabase";
 import { CAMPANA } from "./campana";
 
 export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean };
-export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string };
+/** nombre: el del jugador (la persona); personaje: el de su ficha, que es el que sale en la crónica. */
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; personaje?: string };
+/** Nombre con el que sale en la crónica: el del personaje si lo tiene. */
+export const nombrePj = (j: Pick<Jugador, "nombre" | "personaje">) => j.personaje || j.nombre;
+/** Para el máster, en las listas: «Personaje · jugador» (si se llaman distinto). */
+export const pjYJugador = (j: Pick<Jugador, "nombre" | "personaje">) => (j.personaje && j.personaje !== j.nombre ? `${j.personaje} · ${j.nombre}` : j.nombre);
+/** «A», «A y B», «A, B y C». */
+export const listaY = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+/** PNJ de un canal (el tendero, el posadero…). El jugador solo recibe los visibles. */
+export type Pnj = { id: number; canal_id: number; nombre: string; descripcion: string | null; visible?: boolean; orden?: number };
+/** Con quién va una publicación: personajes (id) y PNJ (pnj, sin id). */
+export type ConQuien = { id: string | null; nombre: string; pnj?: boolean };
 
 export type ObjetoDado = { item: string; cantidad: number; notas?: string };
 /** dentro_de: el objeto que lo contiene (la mochila); null = suelto. */
@@ -28,7 +39,31 @@ export async function miCampana(): Promise<Campana | null> {
 
 /** Jugadores de la Hermandad (los de Roleros no salen). */
 export async function listarJugadores(): Promise<Jugador[]> {
-  return ok(await supabase.from("jugadores").select("*").eq("campana_id", CAMPANA).order("orden"));
+  const [js, pjs] = await Promise.all([
+    supabase.from("jugadores").select("*").eq("campana_id", CAMPANA).order("orden"),
+    supabase.rpc("get_personajes", { p_campana: CAMPANA }),
+  ]);
+  const nombres = new Map(((pjs.data ?? []) as { id: string; personaje: string }[]).map((x) => [x.id, x.personaje]));
+  return (ok(js) as Jugador[]).map((j) => ({ ...j, personaje: nombres.get(j.id) ?? j.nombre }));
+}
+
+/** Los PNJ visibles de los canales (para dirigirse a ellos). */
+export async function listarPnjs(): Promise<Pnj[]> {
+  return ok(await supabase.rpc("get_pnjs", { p_campana: CAMPANA })) ?? [];
+}
+
+/** Todos los PNJ de un canal, para el máster. */
+export async function pnjsMaster(canal: number): Promise<Pnj[]> {
+  return ok(await supabase.from("pnjs").select("*").eq("canal_id", canal).order("orden").order("id"));
+}
+
+export async function guardarPnj(p: { id?: number; canal_id: number; nombre: string; descripcion: string | null; visible: boolean; orden?: number }): Promise<void> {
+  if (p.id) ok(await supabase.from("pnjs").update({ nombre: p.nombre, descripcion: p.descripcion, visible: p.visible }).eq("id", p.id));
+  else ok(await supabase.from("pnjs").insert({ canal_id: p.canal_id, nombre: p.nombre, descripcion: p.descripcion, visible: p.visible, orden: p.orden ?? 0 }));
+}
+
+export async function borrarPnj(id: number): Promise<void> {
+  ok(await supabase.from("pnjs").delete().eq("id", id));
 }
 
 /** Las preguntas activas de UNA campaña (cada jugador responde las de la suya). */
@@ -216,6 +251,9 @@ export type Publicacion = {
   created_at: string;
   resuelta_at: string | null;
   implicados?: string[];
+  con?: string[];               // en bruto (máster): ids de los personajes con los que va
+  con_pnj?: string[];           // en bruto (máster): nombres de los PNJ
+  con_quien?: ConQuien[];       // ya resuelto: personajes y PNJ con los que va
   // Resumen del hilo (solo en las raíces que da el canal).
   respuestas?: number;
   ultima_at?: string | null;
@@ -231,7 +269,8 @@ export type NuevaPublicacion = {
   canal: number;
   tipo: string;
   texto: string;
-  destinatario?: string | null;
+  con?: string[];      // personajes (ids de jugador)
+  pnjs?: number[];     // PNJ visibles del canal
   privado?: boolean;
 };
 export type Mision = {
@@ -251,14 +290,15 @@ export async function listarCanales(campanaId: string): Promise<Canal[]> {
   return ok(await supabase.from("canales").select("*").eq("campana_id", campanaId).order("orden").order("id"));
 }
 
-export async function cronica(jugadorId: string, canal: number, antes?: number): Promise<Publicacion[]> {
-  return ok(await supabase.rpc("get_cronica", { p_jugador: jugadorId, p_canal: canal, p_antes: antes ?? null })) ?? [];
+/** Los hilos de un canal: abiertos o, con `archivados`, los ya cerrados. */
+export async function cronica(jugadorId: string, canal: number, antes?: number, archivados = false): Promise<Publicacion[]> {
+  return ok(await supabase.rpc("get_cronica", { p_jugador: jugadorId, p_canal: canal, p_antes: antes ?? null, p_archivados: archivados })) ?? [];
 }
 
 export async function publicar(jugadorId: string, p: NuevaPublicacion): Promise<number> {
   return ok(await supabase.rpc("publicar", {
     p_jugador: jugadorId, p_canal: p.canal, p_tipo: p.tipo, p_texto: p.texto,
-    p_destinatario: p.destinatario ?? null, p_privado: !!p.privado,
+    p_con: p.con ?? [], p_pnjs: p.pnjs ?? [], p_privado: !!p.privado,
   }));
 }
 
@@ -313,7 +353,7 @@ export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro:
 function resumir(raices: Publicacion[], respuestas: Publicacion[]): Publicacion[] {
   return raices.map((r) => {
     const h = respuestas.filter((x) => x.responde_a === r.id);
-    const ids = new Set([r.jugador_id, r.destinatario, ...(r.implicados ?? []), ...h.map((x) => x.jugador_id), ...h.map((x) => x.para)].filter((x): x is string => !!x));
+    const ids = new Set([r.jugador_id, r.destinatario, ...(r.con ?? []), ...(r.implicados ?? []), ...h.map((x) => x.jugador_id), ...h.map((x) => x.para)].filter((x): x is string => !!x));
     return {
       ...r,
       respuestas: h.length,
@@ -324,8 +364,11 @@ function resumir(raices: Publicacion[], respuestas: Publicacion[]): Publicacion[
 }
 
 /** Los hilos de un canal (todo, también lo privado), los 60 últimos, con su resumen. */
-export async function cronicaMaster(canal: number): Promise<Publicacion[]> {
-  const raices = (ok(await supabase.from("publicaciones").select("*").eq("canal_id", canal).is("responde_a", null).order("id", { ascending: false }).limit(60)) as Publicacion[]).reverse();
+export async function cronicaMaster(canal: number, archivados = false): Promise<Publicacion[]> {
+  const cerrados = "(resuelta,rechazada,vista)";
+  let q = supabase.from("publicaciones").select("*").eq("canal_id", canal).is("responde_a", null);
+  q = archivados ? q.filter("estado", "in", cerrados) : q.not("estado", "in", cerrados);
+  const raices = (ok(await q.order("id", { ascending: false }).limit(60)) as Publicacion[]).reverse();
   return resumir(raices, await hilosDe(raices.map((r) => r.id)));
 }
 

@@ -112,6 +112,14 @@ async function nombresPJ(ids: string[]): Promise<Map<string, string>> {
   return m;
 }
 
+/** Con quién va (personajes y PNJ), o null. */
+function conQuien(p: { destinatario: string | null; con?: string[] | null; con_pnj?: string[] | null }, nombres: Map<string, string>): string | null {
+  const ids = p.con?.length ? p.con : p.destinatario ? [p.destinatario] : [];
+  const todos = [...ids.map((id) => nombres.get(id) ?? id), ...(p.con_pnj ?? [])];
+  if (!todos.length) return null;
+  return todos.length === 1 ? todos[0] : `${todos.slice(0, -1).join(", ")} y ${todos.at(-1)}`;
+}
+
 const enlace = (c: CanalD | undefined, mensaje: string | null) =>
   c?.guild_id && mensaje ? `https://discord.com/channels/${c.guild_id}/${c.channel_id}/${mensaje}` : null;
 
@@ -131,7 +139,7 @@ async function webhooks(canales: CanalD[]) {
 async function publicaciones(canales: CanalD[]) {
   const { data } = await db.from("publicaciones").select("*").eq("a_discord", true).order("id").limit(25);
   const pubs = data ?? [];
-  const nombres = await nombresPJ(pubs.flatMap((p) => [p.destinatario, p.para]).filter(Boolean));
+  const nombres = await nombresPJ(pubs.flatMap((p) => [p.destinatario, p.para, ...(p.con ?? [])]).filter(Boolean));
   for (const p of pubs) {
     const c = canales.find((x) => x.canal_id === p.canal_id);
     if (!c?.webhook_url) {
@@ -159,10 +167,11 @@ async function publicaciones(canales: CanalD[]) {
     }
     let texto: string;
     if (p.tipo === "pensamiento") texto = `💭 *${p.texto}*`;
-    else if (p.tipo === "charla" || p.tipo === "narracion") texto = p.texto;
+    else if (p.tipo === "charla" || p.tipo === "narracion") texto = conQuien(p, nombres) ? `*(a ${conQuien(p, nombres)})* ${p.texto}` : p.texto;
     else {
       const partes = [NOMBRE_TIPO[p.tipo] ?? p.tipo];
-      if (p.destinatario) partes[0] += ` con ${nombres.get(p.destinatario) ?? p.destinatario}`;
+      const con = conQuien(p, nombres);
+      if (con) partes[0] += ` con ${con}`;
       texto = `**[${partes.join(" · ")}]** ${p.texto}`;
     }
     if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;

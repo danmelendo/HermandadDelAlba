@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Publicacion } from "../lib/api";
+import { listaY, type Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
@@ -32,6 +32,8 @@ function Dados({ p }: { p: Publicacion }) {
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto).
     `enHilo`: dentro de la pantalla del hilo (no hace falta decir a qué contesta). */
 export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
+  // Con quién va: personajes y PNJ (lo viejo solo tenía destinatario).
+  const con = p.con_quien?.length ? p.con_quien.map((x) => x.nombre) : p.destinatario_nombre ? [p.destinatario_nombre] : [];
   const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
   const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
@@ -71,10 +73,10 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
         <span className="pub-autor" style={{ color: p.color ?? undefined }}>{p.autor}</span>
         <span className="etiqueta pub-meta">
           {nombreTipoPub(p.tipo)}
-          {p.destinatario_nombre && <> · con {p.destinatario_nombre}</>}
+          {con.length > 0 && <> · con {listaY(con)}</>}
           {" · "}{haceCuanto(p.created_at)}
           {p.origen === "discord" && <> · Discord</>}
-          {p.privado && (p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
+          {p.privado && (con.length || p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
         </span>
         {p.estado !== "libre" && p.estado !== "vista" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>

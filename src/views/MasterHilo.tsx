@@ -13,6 +13,8 @@ import {
   pedirTirada,
   resolverPublicacion,
   type EfectoPedido,
+  nombrePj,
+  pjYJugador,
   type Jugador,
   type ObjetoDado,
   type Publicacion,
@@ -37,12 +39,18 @@ import { useCanales } from "./Cronica";
 export const refrescarMaster = (qc: ReturnType<typeof useQueryClient>) =>
   ["cronica-master", "pendientes-cronica", "resumen-master", "jugadores", "inventario", "hilo-master"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
+const nombreDe = (js: Jugador[], id: string) => { const j = js.find((x) => x.id === id); return j ? nombrePj(j) : id; };
+
 /** Las filas leídas de la tabla no traen color ni nombres (la RPC del jugador sí). */
 export const decorar = (p: Publicacion, js: Jugador[]): Publicacion => ({
   ...p,
   color: js.find((j) => j.id === p.jugador_id)?.color ?? null,
-  destinatario_nombre: p.destinatario ? js.find((j) => j.id === p.destinatario)?.nombre ?? p.destinatario : null,
-  para_nombre: p.para ? js.find((j) => j.id === p.para)?.nombre ?? p.para : null,
+  destinatario_nombre: p.destinatario ? nombreDe(js, p.destinatario) : null,
+  para_nombre: p.para ? nombreDe(js, p.para) : null,
+  con_quien: [
+    ...(p.con?.length ? p.con : p.destinatario ? [p.destinatario] : []).map((id) => ({ id, nombre: nombreDe(js, id) })),
+    ...(p.con_pnj ?? []).map((nombre) => ({ id: null, nombre, pnj: true })),
+  ],
   responde_a_autor: null,
   responde_a_texto: null,
 });
@@ -55,7 +63,7 @@ function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Ju
   const setObj = (i: number, c: Partial<ObjetoDado>) => cambiar({ ...parte, objetos: parte.objetos.map((o, j) => (j === i ? { ...o, ...c } : o)) });
   return (
     <fieldset className="efectos-parte">
-      <legend className="quien" style={{ color: quien.color ?? undefined }}>{quien.nombre}</legend>
+      <legend className="quien" style={{ color: quien.color ?? undefined }}>{nombrePj(quien)}</legend>
       <div className="efectos-form">
         <label className="oro-delta">
           <span className="etiqueta">Oro en po (+/−)</span>
@@ -85,7 +93,7 @@ function Traspasos({ de, parte, cambiar }: { de: Jugador; parte: Parte; cambiar:
   if (!visibles.length) return null;
   return (
     <details className="traspasos">
-      <summary className="etiqueta">Recibe del equipo de {de.nombre}</summary>
+      <summary className="etiqueta">Recibe del equipo de {nombrePj(de)}</summary>
       {visibles.map((it) => (
         <label key={it.id} className="traspaso">
           <span>{it.item}{it.cantidad > 1 && <span className="tenue-inline"> (tiene {it.cantidad})</span>}</span>
@@ -124,7 +132,7 @@ function PedirTirada({ raiz, jugadores, participantes, alCerrar }: { raiz: Publi
         try {
           await pedirTirada(raiz.id, para, eleccion.que, eleccion.modo, extraNum(eleccion), cd.trim() === "" ? null : Math.min(100, Number(cd)), cdVisible, texto.trim());
         } catch (e) {
-          mal.push(`${jugadores.find((j) => j.id === para)?.nombre ?? para}: ${e instanceof Error ? e.message : e}`);
+          mal.push(`${nombreDe(jugadores, para)}: ${e instanceof Error ? e.message : e}`);
         }
       }
       return mal;
@@ -143,7 +151,7 @@ function PedirTirada({ raiz, jugadores, participantes, alCerrar }: { raiz: Publi
         {activos.map((j) => (
           <label key={j.id} className="casilla-linea">
             <input type="checkbox" checked={paras.includes(j.id)} onChange={(e) => alternar(j.id, e.target.checked)} />
-            {j.nombre}
+            {pjYJugador(j)}
             {!participantes.includes(j.id) && <span className="tenue-inline">{raiz.privado ? " (no ve la conversación: solo su tirada)" : " (no participa)"}</span>}
           </label>
         ))}
@@ -294,7 +302,7 @@ function Implicados({ raiz, jugadores, participantes }: { raiz: Publicacion; jug
         const quitable = (raiz.implicados ?? []).includes(id);
         return (
           <span key={id} className="chip">
-            {j?.nombre ?? id}
+            {j ? nombrePj(j) : id}
             {quitable && <button type="button" className="quitar" title="Sacar del hilo" onClick={() => cambiar.mutate({ id, si: false })}>×</button>}
           </span>
         );
@@ -303,7 +311,7 @@ function Implicados({ raiz, jugadores, participantes }: { raiz: Publicacion; jug
         <>
           <select className="campo" style={{ width: "auto" }} value={nuevo} onChange={(e) => setNuevo(e.target.value)} aria-label="Meter a alguien en el hilo">
             <option value="">+ Meter a…</option>
-            {fuera.map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+            {fuera.map((j) => <option key={j.id} value={j.id}>{pjYJugador(j)}</option>)}
           </select>
           {nuevo && <button type="button" className="boton chico secundario" onClick={() => { cambiar.mutate({ id: nuevo, si: true }); setNuevo(""); }}>Meter</button>}
         </>
@@ -318,7 +326,7 @@ export function MasterHilo() {
   const { sesion, esMaster, comprobando } = useSesion();
   const qc = useQueryClient();
   const raizId = Number(hiloId);
-  const datos = useQuery({ queryKey: ["hilo-master", raizId], queryFn: () => hiloMaster(raizId), enabled: esMaster, refetchInterval: 20_000, staleTime: 0 });
+  const datos = useQuery({ queryKey: ["hilo-master", raizId], queryFn: () => hiloMaster(raizId), enabled: esMaster, refetchInterval: 8_000, staleTime: 0 });
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   const { activos } = useCanales();
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);

@@ -5,6 +5,10 @@ import {
   actoresFoundry,
   atarDiscord,
   autoresDiscord,
+  borrarPnj,
+  guardarPnj,
+  pnjsMaster,
+  pjYJugador,
   canalesDiscord,
   claveFoundryUsada,
   colaFoundry,
@@ -18,6 +22,7 @@ import {
   type Canal,
   type CanalDiscord,
   type Jugador,
+  type Pnj,
 } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { haceCuanto } from "../lib/formato";
@@ -28,6 +33,54 @@ import { useSesion } from "../lib/sesion";
    · los canales de la crónica y su canal de Discord,
    · quién es quién en Discord,
    · Foundry: la clave del módulo, qué actor es de quién y la cola de cambios. */
+
+/** Un PNJ del canal: nombre, quién es (lo ve el jugador) y si se ve. */
+function FilaPnj({ canal, n, alGuardar }: { canal: number; n?: Pnj; alGuardar: () => void }) {
+  const [nombre, setNombre] = useState(n?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(n?.descripcion ?? "");
+  const [visible, setVisible] = useState(n?.visible ?? true);
+  const guardar = useMutation({
+    mutationFn: () => guardarPnj({ id: n?.id, canal_id: canal, nombre: nombre.trim(), descripcion: descripcion.trim() || null, visible }),
+    onSuccess: () => {
+      if (!n) { setNombre(""); setDescripcion(""); setVisible(true); }
+      alGuardar();
+    },
+  });
+  const borrar = useMutation({ mutationFn: () => borrarPnj(n!.id), onSuccess: alGuardar });
+  return (
+    <form className="pnj-fila" onSubmit={(e) => { e.preventDefault(); if (nombre.trim()) guardar.mutate(); }}>
+      <input className="campo" maxLength={80} placeholder={n ? "Nombre" : "Nuevo PNJ: Brom, el tendero"} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+      <input className="campo" maxLength={300} placeholder="Quién es, en una línea (lo ven los jugadores)" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+      <div className="fila">
+        <label className="casilla-linea"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Visible para los jugadores</label>
+        <button className="boton chico" disabled={!nombre.trim() || guardar.isPending}>{n ? "Guardar" : "Añadir PNJ"}</button>
+        {n && (
+          <button type="button" className="boton chico secundario" disabled={borrar.isPending}
+            onClick={() => confirm(`¿Borrar a ${n.nombre}? Los hilos donde sale no cambian.`) && borrar.mutate()}>
+            Borrar
+          </button>
+        )}
+      </div>
+      {(guardar.error || borrar.error) && <p className="error">{(guardar.error ?? borrar.error)!.message}</p>}
+    </form>
+  );
+}
+
+/** Los PNJ de un canal: a quién pueden dirigirse los jugadores ahí (solo los visibles). */
+function PnjsCanal({ canal }: { canal: number }) {
+  const qc = useQueryClient();
+  const [abierto, setAbierto] = useState(false);
+  const pnjs = useQuery({ queryKey: ["pnjs-master", canal], queryFn: () => pnjsMaster(canal), enabled: abierto });
+  const refrescar = () => ["pnjs-master", "pnjs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  return (
+    <details className="pnjs-canal" onToggle={(e) => setAbierto((e.target as HTMLDetailsElement).open)}>
+      <summary className="etiqueta">🎭 PNJ de este canal{pnjs.data ? ` (${pnjs.data.filter((n) => n.visible).length} visibles de ${pnjs.data.length})` : ""}</summary>
+      <p className="nota">Los visibles salen a los jugadores en «Con quién» al escribir en este canal, para que digan a quién se dirigen.</p>
+      {pnjs.data?.map((n) => <FilaPnj key={n.id} canal={canal} n={n} alGuardar={refrescar} />)}
+      <FilaPnj canal={canal} alGuardar={refrescar} />
+    </details>
+  );
+}
 
 function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
   const qc = useQueryClient();
@@ -51,6 +104,7 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
   });
 
   return (
+    <div className="canal-bloque">
     <form className="canal-fila" onSubmit={(e) => { e.preventDefault(); if (nombre.trim()) guardar.mutate(); }}>
       <div className="rejilla-campos">
         <label><span className="etiqueta">Canal</span><input className="campo" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Taberna" /></label>
@@ -84,6 +138,8 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
       )}
       {guardar.error && <p className="error">{guardar.error.message}</p>}
     </form>
+    {c && <PnjsCanal canal={c.id} />}
+    </div>
   );
 }
 
@@ -91,7 +147,7 @@ function ElegirJugador({ valor, jugadores, onCambio, ocupado }: { valor: string 
   return (
     <select className="campo" value={valor ?? ""} disabled={ocupado} onChange={(e) => onCambio(e.target.value || null)}>
       <option value="">— Nadie —</option>
-      {jugadores.filter((j) => j.activo).map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+      {jugadores.filter((j) => j.activo).map((j) => <option key={j.id} value={j.id}>{pjYJugador(j)}</option>)}
     </select>
   );
 }
