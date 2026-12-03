@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": [], "jsx": "react-jsx" },
+  "include": ["src", "../src/lib/foundry", "../src/lib/ficha.ts"]
+}

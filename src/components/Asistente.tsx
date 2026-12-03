@@ -243,7 +243,8 @@ const CATEGORIAS = [
 ] as const;
 type Categoria = (typeof CATEGORIAS)[number]["clave"];
 
-export type EquipoElegido = { nombre: string; notas: string; precio: number; cantidad: number; visible: boolean; cobrar: boolean };
+/** ingles: el nombre inglés del objeto base, para que el módulo de Foundry lo encuentre en sus compendios. */
+export type EquipoElegido = { nombre: string; notas: string; precio: number; cantidad: number; visible: boolean; cobrar: boolean; ingles?: string };
 
 /** Armas, armaduras, escudos y objetos maravillosos del Manual básico para el petate. */
 export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir }: {
@@ -350,7 +351,7 @@ export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir }: {
           <div className="fila">
             <span />
             <button type="button" className="boton chico" disabled={ocupado || (cobrar && total > oro)} onClick={() => {
-              onAnadir({ nombre: desc.nombre, notas: desc.notas, precio: total, cantidad: porUnidades ? cantidad : 1, visible, cobrar });
+              onAnadir({ nombre: desc.nombre, notas: desc.notas, precio: total, cantidad: porUnidades ? cantidad : 1, visible, cobrar, ingles: (arma ?? armadura ?? maravilloso ?? pocion ?? mundano)?.ingles });
               setClave(""); setProps([]); setCalidad("normal"); setCantidad(1);
             }}>
               Añadir al equipo

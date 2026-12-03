@@ -35,6 +35,13 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      # El módulo de Foundry: se instala por URL desde la propia web
+      # (…/foundry/module.json, que apunta a …/foundry/hermandad-sync.zip).
+      - run: npm run build:foundry
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - run: cd dist/foundry && zip -r hermandad-sync.zip hermandad-sync
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

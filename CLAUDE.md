@@ -75,7 +75,13 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - **Foundry:**
   - El JSON exportado se convierte en el navegador (`convertirPf1`), sin suponer versión: lee `hp.value` u `offset` y `changes` en formato viejo o nuevo, y si llegan totales (`total`, `mod`), mandan ellos.
   - Lo que cambia en la web (oro total, PG actuales y objetos visibles) entra en `foundry_cola` por triggers. Lo que viene de Foundry entra con `roleros.desde_foundry = 'si'`, para no volver a la cola.
-  - **El módulo de Foundry aún no existe:** falta saber la versión de Foundry y de pf1 del máster.
+  - **Módulo de Foundry `hermandad-sync`** ([foundry/src/main.ts](foundry/src/main.ts), Foundry 12.343 y pf1 11.11, con Babele y pf1e-es, los compendios en castellano):
+    - **Build:** `npm run build:foundry` (lleva dentro el conversor de la app). El workflow lo publica con la web en `…/foundry/module.json` y `…/foundry/hermandad-sync.zip`.
+    - **Quién sincroniza:** solo el GM activo, con la clave del despacho (ajuste de cliente).
+    - **Al arrancar:** aplica la cola (oro → `system.currency`, sin tocar las monedas sin peso; PG → `system.attributes.hp.offset`; objetos) y sube los personajes de jugador con los totales de Foundry. Luego, cada cambio a los 3 s y la cola cada 30 s.
+    - **Objetos de la app:** se buscan en los compendios (`pf1.weapons-and-ammo`, `pf1.armors-and-shields`, `pf1.items` y luego el resto) por el nombre español de Babele o por `inventario.ingles`, y se crean con `game.items.fromCompendium`. «+N» pone el bonificador de mejora; si no se encuentra, se crea como `loot`.
+    - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
+    - **Sin probar dentro de Foundry:** la lógica de la base de datos y el conversor sí están probados.
 - **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.
   - El canal (`get_cronica`) solo da raíces, con su resumen. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
   - **Participantes** (`participantes()`): el autor, el destinatario, quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**: quien escucha a escondidas tira (`mis_tiradas`, panel «Te piden tirar») sin ver la conversación privada.

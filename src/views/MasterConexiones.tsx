@@ -144,9 +144,16 @@ function Foundry({ jugadores }: { jugadores: Jugador[] }) {
   return (
     <section className="pagina">
       <h2>Foundry</h2>
+      <ol className="pasos">
+        <li>En Foundry: Configuración → Módulos → <b>Instalar módulo</b>, y en «URL del manifiesto» pega <code>https://danmelendo.github.io/HermandadDelAlba/foundry/module.json</code>.</li>
+        <li>Actívalo en el mundo (Gestionar módulos → «La Hermandad del Alba · sincronización»).</li>
+        <li>Genera aquí la clave y pégala en Configurar ajustes → Ajustes de módulos, en el navegador del máster.</li>
+        <li>Al abrir el mundo, los personajes de los jugadores aparecen abajo: di de quién es cada uno.</li>
+      </ol>
       <p className="nota">
-        Los jugadores ya pueden traer su ficha subiendo el JSON exportado. La sincronización automática (en los dos sentidos) la hará el
-        módulo de Foundry cuando esté listo: mientras Foundry esté apagado, lo que cambie aquí espera en la cola.
+        Desde ese momento: lo que cambia en Foundry llega a la app, y el oro, los PG y los objetos que cambian en la app llegan a Foundry
+        (los objetos, desde los compendios, con sus estadísticas). Con Foundry apagado, los cambios esperan en la cola. Quien no use el
+        módulo puede seguir trayendo su ficha subiendo el JSON exportado.
       </p>
 
       <h3 className="subtitulo">Clave del módulo</h3>

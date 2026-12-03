@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "sql": "node --env-file=.env scripts/sql.mjs",
     "discord": "node --env-file=.env scripts/discord-activar.mjs",
-    "push": "node --env-file=.env scripts/push-activar.mjs"
+    "push": "node --env-file=.env scripts/push-activar.mjs",
+    "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya": "^5.3.0",

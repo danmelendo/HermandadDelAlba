@@ -13,6 +13,7 @@
   7. [20261208000000_hilos.sql](migrations/20261208000000_hilos.sql): hilos, participantes, Continuar e implicar.
   8. [20261209000000_musica.sql](migrations/20261209000000_musica.sql): música de ambiente por canal.
   9. [20261210000000_push.sql](migrations/20261210000000_push.sql): notificaciones push.
+  10. [20261211000000_foundry_objetos.sql](migrations/20261211000000_foundry_objetos.sql): `inventario.ingles`, para crear en Foundry los objetos desde sus compendios.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -25,6 +26,7 @@ npm run sql -- supabase/migrations/20261207000000_peticiones.sql
 npm run sql -- supabase/migrations/20261208000000_hilos.sql
 npm run sql -- supabase/migrations/20261209000000_musica.sql
 npm run sql -- supabase/migrations/20261210000000_push.sql
+npm run sql -- supabase/migrations/20261211000000_foundry_objetos.sql
 ```
 
 ## Máster de la campaña

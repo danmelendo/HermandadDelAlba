@@ -83,8 +83,9 @@ export async function inventarioDe(jugadorId: string): Promise<ItemInventario[]>
   return ok(await supabase.from("inventario").select("*").eq("jugador_id", jugadorId).order("item"));
 }
 
-export async function anadirItem(jugadorId: string, item: string, cantidad: number, notas: string | null = null, visible = true): Promise<void> {
-  ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible }));
+/** ingles: nombre inglés del objeto base (del Manual básico), para encontrarlo en los compendios de Foundry. */
+export async function anadirItem(jugadorId: string, item: string, cantidad: number, notas: string | null = null, visible = true, ingles: string | null = null): Promise<void> {
+  ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible, ingles }));
 }
 
 export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible" | "dentro_de">>): Promise<void> {
