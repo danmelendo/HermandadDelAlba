@@ -8,6 +8,7 @@ import { useSesion } from "../lib/sesion";
 import { supabase } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
 import { Emblema } from "../components/Emblema";
+import { Avisos } from "../components/Avisos";
 import { Colores, COLORES } from "../components/Colores";
 
 /* Supabase Auth exige correo. El máster entra con un nombre corto ("Dan")
@@ -94,6 +95,7 @@ export function Master() {
 
       {esMaster && (
         <>
+          <Avisos master />
           <Link to="/master/cronica" className={`pagina contador ${nPend ? "hay" : ""}`}>
             <span className="contador-num">{nPend}</span>
             <span>

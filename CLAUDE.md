@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,7 +31,7 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
-supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones (el esquema base está en Roleros)
+supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
@@ -76,6 +76,23 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - El JSON exportado se convierte en el navegador (`convertirPf1`), sin suponer versión: lee `hp.value` u `offset` y `changes` en formato viejo o nuevo, y si llegan totales (`total`, `mod`), mandan ellos.
   - Lo que cambia en la web (oro total, PG actuales y objetos visibles) entra en `foundry_cola` por triggers. Lo que viene de Foundry entra con `roleros.desde_foundry = 'si'`, para no volver a la cola.
   - **El módulo de Foundry aún no existe:** falta saber la versión de Foundry y de pf1 del máster.
+- **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.
+  - El canal (`get_cronica`) solo da raíces, con su resumen. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
+  - **Participantes** (`participantes()`): el autor, el destinatario, quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**: quien escucha a escondidas tira (`mis_tiradas`, panel «Te piden tirar») sin ver la conversación privada.
+  - **Máster:**
+    - **Continuar** (`continuar_hilo`): resultado y efectos sin cerrar.
+    - **Resolver**: cierra, y pide confirmación.
+    - **Sin más**: cierra sin sello.
+    - Los efectos son para cualquier participante (`aplicar_efectos`).
+  - Si el máster ya lleva un hilo, cualquier respuesta del jugador se lo devuelve (`pendiente`).
+  - El despacho no pone puntos por jugador. La cola de la crónica va agrupada: 🌐 En público, y un bloque 🔒 por PJ o pareja.
+- **Notificaciones push** ([20261210000000_push.sql](supabase/migrations/20261210000000_push.sql), [functions/push](supabase/functions/push/index.ts)):
+  - Los triggers llenan `avisos_push` y la Edge Function `push` los manda, con web-push y VAPID.
+  - **Las claves VAPID están en el `.env`:** la pública también en [lib/push.ts](src/lib/push.ts); la privada, solo en los secretos de la función.
+  - Su clave es `PUSH_CLAVE`, porque los secretos de las funciones son de todo el proyecto (la de Discord es `ROLEROS_CLAVE`).
+  - Se activan en cada móvil (componente `Avisos`, en la Crónica y en el despacho). En iPhone, solo con la app instalada.
+  - Activar o cambiar las claves: `npm run push`.
+- **Música de ambiente por canal** (`canales.musica`: mp3/ogg o YouTube): botón flotante (`Musica.tsx`, en el Layout). Nunca suena sola.
 - **Los objetos no van en la ficha: van en el equipo** (`inventario` + `jugadores.oro`). Un objeto con `visible = false` no lo ve el jugador ni va a Foundry.
   - **Monedas:** el oro se guarda en po con decimales (87,63), pero se enseña siempre en monedas: «87 po · 6 pp · 3 pc» (`oro()` y `monedas()` de `lib/formato.ts`). En el despacho se edita con tres casillas: oro, plata y cobre. Aquí `pp` son piezas de plata; el platino de Foundry se convierte a oro al importar.
   - **Contenedores:** `inventario.dentro_de` es el objeto que lo lleva (la mochila). Lo de Foundry lo trae (`dentro`) y lo enlazan `importar_foundry` y `foundry_subir`. En el despacho se elige con «Dentro de», sin dejar ciclos. El jugador lo lee con `get_mi_equipo`, que es `get_mi_petate` (de Roleros, no se toca) más `dentro_de`. En el Equipo, el contenedor se despliega con lo que lleva.
@@ -148,4 +165,5 @@ npm run dev       # navegador (host: true → se abre desde el móvil por la IP 
 npm run build     # tsc + vite. Ejecútalo tras cada bloque de cambios
 npm run sql -- supabase/migrations/20261202000000_cronica_tablon_foundry.sql
 npm run discord   # despliega la función de Discord y le pone los secretos
+npm run push      # despliega la función de avisos push (claves VAPID del .env)
 ```

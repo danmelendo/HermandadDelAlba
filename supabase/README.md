@@ -10,6 +10,9 @@
   4. [20261205000000_dados.sql](migrations/20261205000000_dados.sql): ataques, fórmulas de dados (2d6+3…) y tiradas sin ficha (el máster por un PNJ).
   5. [20261206000000_contenedores.sql](migrations/20261206000000_contenedores.sql): objetos dentro de otros (la mochila) y `get_mi_equipo`.
   6. [20261207000000_peticiones.sql](migrations/20261207000000_peticiones.sql): decide el máster. El jugador dice lo que quiere hacer; el máster pide tiradas, contesta o resuelve.
+  7. [20261208000000_hilos.sql](migrations/20261208000000_hilos.sql): hilos, participantes, Continuar e implicar.
+  8. [20261209000000_musica.sql](migrations/20261209000000_musica.sql): música de ambiente por canal.
+  9. [20261210000000_push.sql](migrations/20261210000000_push.sql): notificaciones push.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -19,6 +22,9 @@ npm run sql -- supabase/migrations/20261204000000_escenas.sql
 npm run sql -- supabase/migrations/20261205000000_dados.sql
 npm run sql -- supabase/migrations/20261206000000_contenedores.sql
 npm run sql -- supabase/migrations/20261207000000_peticiones.sql
+npm run sql -- supabase/migrations/20261208000000_hilos.sql
+npm run sql -- supabase/migrations/20261209000000_musica.sql
+npm run sql -- supabase/migrations/20261210000000_push.sql
 ```
 
 ## Máster de la campaña

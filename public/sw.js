@@ -1,7 +1,7 @@
 /* La Hermandad del Alba · service worker.
    Que la app abra sin cobertura. A Supabase NUNCA se le cachea nada:
    verías una ficha vieja después de que el máster revele algo. */
-const VERSION = "hermandad-v2";
+const VERSION = "hermandad-v3";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -45,4 +45,35 @@ self.addEventListener("fetch", (e) => {
       return guardada || (await traer) || Response.error();
     })());
   }
+});
+
+/* ---------------------------------------------------------- avisos push --
+   Los manda la Edge Function `push`: { titulo, cuerpo, url } (url = ruta #/…). */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { titulo: e.data ? e.data.text() : "La Hermandad del Alba" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "La Hermandad del Alba", {
+    body: d.cuerpo || "",
+    icon: "pwa/icono-192.png",
+    badge: "pwa/icono-192.png",
+    data: { url: d.url || "" },
+    tag: d.url || undefined, // del mismo hilo, uno encima de otro
+    renotify: true,
+  }));
+});
+
+// Al tocar el aviso: la app (si ya está abierta, esa ventana) en la ruta del aviso.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const destino = new URL("./" + (e.notification.data?.url || ""), self.registration.scope).href;
+  e.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const v of ventanas) {
+      if (v.url.startsWith(self.registration.scope)) {
+        await v.focus();
+        return v.navigate(destino);
+      }
+    }
+    return self.clients.openWindow(destino);
+  })());
 });

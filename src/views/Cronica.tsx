@@ -7,6 +7,7 @@ import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { ResumenHilo } from "../components/ResumenHilo";
+import { Avisos } from "../components/Avisos";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
@@ -292,6 +293,7 @@ export function Cronica() {
 
   return (
     <>
+      <Avisos jugadorId={jugadorId} />
       <TePidenTirar jugadorId={jugadorId} />
       <MisHilos jugadorId={jugadorId} canales={activos} />
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} />
