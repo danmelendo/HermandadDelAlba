@@ -834,3 +834,5 @@ button.retrato { cursor: pointer; }
 .mis-hilos .toca { margin-left: auto; font: 700 0.76rem var(--titulo); color: var(--oro-oscuro); white-space: nowrap; }
 .implicados { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .paras { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.grupo-cola { display: flex; flex-direction: column; gap: 8px; }
+.grupo-cola .titulo-claro { display: flex; align-items: center; gap: 8px; }

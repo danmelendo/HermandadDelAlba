@@ -58,7 +58,15 @@ export function Master() {
     enabled: esMaster && canales.isSuccess,
     refetchInterval: 60_000,
   });
-  const nPend = (pendientes.data ?? []).filter((p) => p.estado === "pendiente").length; // lo que espera una tirada no le toca al máster
+  // Lo que espera una tirada no le toca al máster.
+  const teToca = (pendientes.data ?? []).filter((p) => p.estado === "pendiente");
+  const nPend = teToca.length;
+  const publicas = teToca.filter((p) => !p.privado).length;
+  // Privadas, por quién las abrió (el nombre del personaje, que es el autor).
+  const privadas = Object.entries(teToca.filter((p) => p.privado).reduce<Record<string, number>>((acc, p) => {
+    acc[p.autor] = (acc[p.autor] ?? 0) + 1;
+    return acc;
+  }, {}));
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: esMaster });
 
   return (
@@ -91,7 +99,9 @@ export function Master() {
             <span>
               <span className="jugador-nombre">Crónica</span>
               <span className="jugador-meta">
-                {nPend === 0 ? "Nada por resolver" : nPend === 1 ? "1 cosa por resolver" : `${nPend} cosas por resolver`}
+                {nPend === 0
+                  ? "Nada por resolver"
+                  : [publicas ? `Públicas: ${publicas}` : "", privadas.length ? `Privadas: ${privadas.map(([q, n]) => `${q} ${n}`).join(", ")}` : ""].filter(Boolean).join(" · ")}
               </span>
             </span>
           </Link>
@@ -125,7 +135,6 @@ export function Master() {
                   <span className="jugador-datos">
                     <span className="fila">
                       <span className="jugador-nombre">{j.nombre}</span>
-                      {!!r?.pendientes && <span className="globo" title="Por resolver en la crónica">{r.pendientes}</span>}
                     </span>
                     <span className="jugador-pj">{pj}{estado}</span>
                     <span className="jugador-meta">

@@ -98,6 +98,17 @@ export function MasterCronica() {
   const abiertas = pendientes.data ?? [];
   const teToca = abiertas.filter((p) => p.estado === "pendiente");
   const esperan = abiertas.filter((p) => p.estado === "espera");
+  const nombre = (id: string) => js.find((j) => j.id === id)?.nombre ?? id;
+  const grupos: [string, Publicacion[]][] = [];
+  const publicas = teToca.filter((p) => !p.privado);
+  if (publicas.length) grupos.push(["🌐 En público", publicas]);
+  for (const p of teToca.filter((x) => x.privado)) {
+    const quien = (p.participantes ?? []).map((x) => nombre(x.id)).sort().join(" y ") || p.autor;
+    const titulo = `🔒 ${quien}`;
+    const g = grupos.find(([t]) => t === titulo);
+    if (g) g[1].push(p);
+    else grupos.push([titulo, [p]]);
+  }
 
   return (
     <main className="pantalla">
@@ -110,7 +121,13 @@ export function MasterCronica() {
         </p>
       </header>
 
-      {teToca.map((p) => <EnLista key={p.id} p={p} js={js} canal={nombreCanal(p.canal_id)} />)}
+      {/* Lo que te espera, desglosado: lo público por un lado y lo privado de cada PJ (o pareja). */}
+      {grupos.map(([titulo, lista]) => (
+        <section key={titulo} className="grupo-cola">
+          <h2 className="titulo-claro">{titulo} <span className="globo">{lista.length}</span></h2>
+          {lista.map((p) => <EnLista key={p.id} p={p} js={js} canal={nombreCanal(p.canal_id)} />)}
+        </section>
+      ))}
       {esperan.length > 0 && (
         <details className="pagina plegable">
           <summary>
