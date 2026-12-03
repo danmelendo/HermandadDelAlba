@@ -29,10 +29,11 @@ function Dados({ p }: { p: Publicacion }) {
   );
 }
 
-/** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto). */
-export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode }) {
+/** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto).
+    `enHilo`: dentro de la pantalla del hilo (no hace falta decir a qué contesta). */
+export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
   const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
-  const respuesta = p.responde_a !== null && p.responde_a_autor && (
+  const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
       en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && <>: «{p.responde_a_texto}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}
     </p>
@@ -79,7 +80,9 @@ export function TarjetaPublicacion({ p, pie }: { p: Publicacion; pie?: ReactNode
       </div>
       {respuesta}
       <Dados p={p} />
-      <p className="pub-texto">{p.texto}</p>
+      {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
+      {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
+      {p.texto !== "…" && <p className="pub-texto">{p.texto}</p>}
       {(p.respuesta_dm || p.resultado) && (
         <blockquote className="respuesta-dm">
           <span className="etiqueta">El máster{p.resultado && ` · ${nombreResultado(p.resultado)}`}</span>

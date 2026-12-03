@@ -214,7 +214,17 @@ export type Publicacion = {
   origen: "web" | "discord" | "master";
   created_at: string;
   resuelta_at: string | null;
+  implicados?: string[];
+  // Resumen del hilo (solo en las raíces que da el canal).
+  respuestas?: number;
+  ultima_at?: string | null;
+  participantes?: { id: string; nombre: string }[];
+  me_toca?: boolean;
 };
+/** Un hilo: la publicación que lo abre y lo que cuelga de ella, en orden. */
+export type Hilo = { raiz: Publicacion; respuestas: Publicacion[] };
+/** Hilo abierto en el que participa el jugador (para «te toca» y «tus hilos»). */
+export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string };
 /** El jugador solo dice lo que quiere hacer: qué se tira y si interviene el máster lo decide el máster. */
 export type NuevaPublicacion = {
   canal: number;
@@ -260,6 +270,24 @@ export async function misAvisos(jugadorId: string): Promise<{ tiradas: number; r
   return ok(await supabase.rpc("mis_avisos", { p_jugador: jugadorId })) ?? { tiradas: 0, resuelta_at: null };
 }
 
+export async function hilo(jugadorId: string, raiz: number): Promise<Hilo> {
+  return ok(await supabase.rpc("get_hilo", { p_jugador: jugadorId, p_raiz: raiz }));
+}
+
+/** Las tiradas que le ha pedido el máster (pendientes y de los dos últimos días), vea o no su hilo. */
+export async function misTiradas(jugadorId: string): Promise<(Publicacion & { ve_hilo: boolean; tirada_at: string | null })[]> {
+  return ok(await supabase.rpc("mis_tiradas", { p_jugador: jugadorId })) ?? [];
+}
+
+export async function misHilos(jugadorId: string): Promise<MiHilo[]> {
+  return ok(await supabase.rpc("mis_hilos", { p_jugador: jugadorId })) ?? [];
+}
+
+/** Responder dentro de un hilo. Una intención se lo devuelve al máster. */
+export async function responderHilo(jugadorId: string, raiz: number, tipo: string, texto: string): Promise<void> {
+  ok(await supabase.rpc("responder_hilo", { p_jugador: jugadorId, p_raiz: raiz, p_tipo: tipo, p_texto: texto }));
+}
+
 /** Tira lo que le ha pedido el máster. Tira el servidor, con su ficha. */
 export async function tirarPeticion(jugadorId: string, id: number): Promise<void> {
   ok(await supabase.rpc("tirar_peticion", { p_jugador: jugadorId, p_id: id }));
@@ -280,16 +308,48 @@ export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro:
 
 /* ---------------------------------------- mesa asíncrona: el máster ---- */
 
-/** Todo lo de un canal (también lo privado), las 80 últimas. */
-export async function cronicaMaster(canal: number): Promise<Publicacion[]> {
-  const filas = ok(await supabase.from("publicaciones").select("*").eq("canal_id", canal).order("id", { ascending: false }).limit(80)) as Publicacion[];
-  return filas.reverse();
+/** Lo que cuelga de cada raíz, resumido (cuántas, la última y quién participa). */
+function resumir(raices: Publicacion[], respuestas: Publicacion[]): Publicacion[] {
+  return raices.map((r) => {
+    const h = respuestas.filter((x) => x.responde_a === r.id);
+    const ids = new Set([r.jugador_id, r.destinatario, ...(r.implicados ?? []), ...h.map((x) => x.jugador_id), ...h.map((x) => x.para)].filter((x): x is string => !!x));
+    return {
+      ...r,
+      respuestas: h.length,
+      ultima_at: h.length ? h[h.length - 1].created_at : null,
+      participantes: [...ids].map((id) => ({ id, nombre: id })),
+    };
+  });
 }
 
-/** Lo abierto en los canales dados: lo que espera al máster ('pendiente') y lo que espera una tirada ('espera'). */
+/** Los hilos de un canal (todo, también lo privado), los 60 últimos, con su resumen. */
+export async function cronicaMaster(canal: number): Promise<Publicacion[]> {
+  const raices = (ok(await supabase.from("publicaciones").select("*").eq("canal_id", canal).is("responde_a", null).order("id", { ascending: false }).limit(60)) as Publicacion[]).reverse();
+  return resumir(raices, await hilosDe(raices.map((r) => r.id)));
+}
+
+/** Un hilo entero, para el máster. */
+export async function hiloMaster(raiz: number): Promise<Hilo> {
+  const r = ok(await supabase.from("publicaciones").select("*").eq("id", raiz).single()) as Publicacion;
+  const respuestas = await hilosDe([raiz]);
+  return { raiz: resumir([r], respuestas)[0], respuestas };
+}
+
+/** Meter o sacar a un jugador de un hilo (escena de grupo; ver uno privado). */
+export async function implicar(raiz: number, jugadorId: string, si: boolean): Promise<void> {
+  ok(await supabase.rpc("implicar", { p_raiz: raiz, p_jugador: jugadorId, p_si: si }));
+}
+
+/** Continuar: resultado, respuesta y efectos, sin cerrar el hilo. */
+export async function continuarHilo(raiz: number, resultado: string | null, respuesta: string, efectos: EfectoPedido[]): Promise<void> {
+  ok(await supabase.rpc("continuar_hilo", { p_raiz: raiz, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos }));
+}
+
+/** Los hilos abiertos en los canales dados: lo que espera al máster ('pendiente') y lo que espera una tirada ('espera'), con su resumen. */
 export async function publicacionesPendientes(canales: number[]): Promise<Publicacion[]> {
   if (!canales.length) return [];
-  return ok(await supabase.from("publicaciones").select("*").in("estado", ["pendiente", "espera"]).in("canal_id", canales).order("id"));
+  const raices = ok(await supabase.from("publicaciones").select("*").in("estado", ["pendiente", "espera"]).in("canal_id", canales).is("responde_a", null).order("id")) as Publicacion[];
+  return resumir(raices, await hilosDe(raices.map((r) => r.id)));
 }
 
 /** Lo que cuelga de unas publicaciones (peticiones de tirada y respuestas del máster). */

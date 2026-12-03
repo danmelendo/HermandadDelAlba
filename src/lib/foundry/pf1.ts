@@ -55,17 +55,59 @@ const HAB_PF1: Record<string, string> = {
 
 const TIPOS_OBJETO = new Set(["weapon", "equipment", "consumable", "loot", "container"]);
 
+/** Estados de PF1 (claves de Foundry) en castellano. */
+const ESTADOS: Record<string, string> = {
+  shaken: "estremecido", frightened: "asustado", panicked: "despavorido", cowering: "acobardado",
+  sickened: "indispuesto", nauseated: "mareado", fatigued: "fatigado", exhausted: "exhausto",
+  dazed: "atontado", stunned: "aturdido", staggered: "tambaleante", confused: "confundido", dazzled: "deslumbrado",
+  blind: "cegado", blinded: "cegado", deaf: "ensordecido", deafened: "ensordecido", entangled: "enredado",
+  grappled: "apresado", pinned: "inmovilizado", paralyzed: "paralizado", prone: "tumbado", helpless: "indefenso",
+  flatFooted: "desprevenido", "flat-footed": "desprevenido", invisible: "invisible", unconscious: "inconsciente",
+  sleep: "dormido", asleep: "dormido", dying: "moribundo", dead: "muerto", stable: "estable", disabled: "incapacitado",
+  fascinated: "fascinado", petrified: "petrificado", bleed: "sangrando", energyDrained: "con niveles negativos",
+  incorporeal: "incorpóreo", squeezing: "apretujado", anchored: "anclado",
+};
+
+/** Qué es lo que enlaza un @UUID sin etiqueta, por el compendio (no trae el nombre). */
+const QUE_COMPENDIO: [RegExp, string][] = [
+  [/spells/i, "conjuro"], [/feats/i, "dote"], [/weapons|ammo/i, "arma"], [/armors|shields/i, "armadura"],
+  [/classes/i, "clase"], [/races/i, "raza"], [/class-abilities|abilities/i, "aptitud"], [/conditions/i, "estado"],
+  [/bestiary|monsters|actors/i, "criatura"], [/items|magic|equipment|consumable/i, "objeto"],
+];
+
+/** Los enlaces y comandos de Foundry (@UUID, @Condition, @Skill, [[/r 1d6]]…) → texto legible. */
+export function limpiarEnlaces(s: string): string {
+  return s
+    // Con etiqueta: la etiqueta. @UUID[…]{Soltura con un arma}, [[/r 1d6]]{daño}
+    .replace(/@[A-Za-z]+\[[^\]]*\]\{([^}]*)\}/g, "$1")
+    .replace(/\[\[[^\]]*\]\]\{([^}]*)\}/g, "$1")
+    // Estados, habilidades y distancias.
+    .replace(/@Condition\[([^\];]+)[^\]]*\]/g, (_m, k: string) => ESTADOS[k.trim()] ?? k.trim())
+    .replace(/@Skill\[([^\];]+)[^\]]*\]/g, (_m, k: string) => {
+      const nuestro = HAB_PF1[k.trim()];
+      return HABILIDADES.find((h) => h.clave === nuestro)?.nombre ?? k.trim();
+    })
+    .replace(/@Distance\[([\d.]+)[^\]]*\]/g, "$1 pies")
+    // @UUID sin etiqueta: el JSON no trae el nombre; al menos, qué es.
+    .replace(/@UUID\[([^\]]*)\]/g, (_m, ruta: string) => `[${QUE_COMPENDIO.find(([re]) => re.test(ruta))?.[1] ?? "enlace"}]`)
+    // Cualquier otro comando @Algo[…], fuera; y uno cortado a la mitad al final del texto.
+    .replace(/@[A-Za-z]+\[[^\]]*\]/g, "")
+    .replace(/@[A-Za-z]+\[[^\]]*$/, "")
+    // Tiradas en línea: la fórmula. [[/r 1d6+2 # daño]] → 1d6+2; [[1d4]] → 1d4
+    .replace(/\[\[\/?(?:r|roll|gmr|br)?\s*([^\]#]*?)\s*(?:#[^\]]*)?\]\]/g, "$1");
+}
+
 /** HTML de Foundry → texto con saltos de línea. Sin DOM: vale en el navegador y en el módulo. */
 export function textoPlano(html: unknown, max = 8000): string {
-  const s = txt(html)
+  const s = limpiarEnlaces(txt(html)
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<\/\s*(p|div|h[1-6]|li|tr)\s*>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, "$1")
-    .replace(/\[\[[^\]]*\]\]/g, "")
+    .replace(/<[^>]+>/g, ""))
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&times;/g, "×").replace(/&frac12;/g, "½")
+    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
     .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }

@@ -5,12 +5,14 @@ import { JugadorLayout } from "./views/Jugador";
 import { Ficha } from "./views/Ficha";
 import { Petate } from "./views/Petate";
 import { Cronica } from "./views/Cronica";
+import { HiloJugador } from "./views/HiloJugador";
 import { Tablon } from "./views/Tablon";
 import { Cuestionario } from "./views/Cuestionario";
 import { Diario } from "./views/Diario";
 import { Master } from "./views/Master";
 import { MasterJugador } from "./views/MasterJugador";
 import { MasterCronica } from "./views/MasterCronica";
+import { MasterHilo } from "./views/MasterHilo";
 import { MasterTablon } from "./views/MasterTablon";
 import { MasterConexiones } from "./views/MasterConexiones";
 import { nubeConfigurada } from "./lib/supabase";
@@ -36,6 +38,8 @@ const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "/", component: Ficha }),
   createRoute({ getParentRoute: () => jugador, path: "equipo", component: Petate }),
   createRoute({ getParentRoute: () => jugador, path: "cronica", component: Cronica }),
+  // El hilo cuelga de cronica/: así la pestaña Crónica sigue marcada.
+  createRoute({ getParentRoute: () => jugador, path: "cronica/$hiloId", component: HiloJugador }),
   createRoute({ getParentRoute: () => jugador, path: "tablon", component: Tablon }),
   createRoute({ getParentRoute: () => jugador, path: "diario", component: Diario }),
   createRoute({ getParentRoute: () => jugador, path: "registro", component: Cuestionario }),
@@ -48,6 +52,7 @@ const rutas = [
   createRoute({ getParentRoute: () => raiz, path: "/master", component: Master }),
   // Estáticas: ganan a /master/$jugadorId.
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica", component: MasterCronica }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: MasterHilo }),
   createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon }),
   createRoute({ getParentRoute: () => raiz, path: "/master/conexiones", component: MasterConexiones }),
   createRoute({ getParentRoute: () => raiz, path: "/master/$jugadorId", component: MasterJugador }),

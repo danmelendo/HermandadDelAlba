@@ -166,6 +166,22 @@ async function publicaciones(canales: CanalD[]) {
       texto = `**[${partes.join(" · ")}]** ${p.texto}`;
     }
     if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
+    // «Continuar» del máster: resultado y efectos sin cerrar el hilo.
+    if (p.tipo === "narracion" && p.resultado) texto = `**${RESULTADO[p.resultado] ?? p.resultado}** · ${texto === "…" ? "" : texto}`;
+    for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
+      const cosas: string[] = [];
+      if (e.oro) cosas.push(`${e.oro > 0 ? "+" : "−"}${Math.abs(e.oro)} po`);
+      if (e.recibe.length) cosas.push(`recibe ${e.recibe.map((r) => `${r.item}${r.cantidad > 1 ? ` ×${r.cantidad}` : ""}${r.de ? ` (de ${r.de})` : ""}`).join(", ")}`);
+      if (cosas.length) texto += `\n-# ${e.nombre}: ${cosas.join(" · ")}`;
+    }
+    // Respuesta dentro de un hilo de la app: en Discord sale suelta, así que se dice de cuál es.
+    if (p.responde_a) {
+      const { data: raiz } = await db.from("publicaciones").select("autor, texto, discord_id").eq("id", p.responde_a).maybeSingle();
+      if (raiz) {
+        const link = enlace(c, raiz.discord_id);
+        texto += `\n-# ↪ en el hilo de ${raiz.autor}: «${String(raiz.texto).slice(0, 60)}${String(raiz.texto).length > 60 ? "…" : ""}»${link ? ` ${link}` : ""}`;
+      }
+    }
     if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
     let primero: string | null = null;
     for (const t of trozos(texto)) {

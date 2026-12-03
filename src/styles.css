@@ -813,3 +813,24 @@ button.retrato { cursor: pointer; }
 .hilo .pagina { box-shadow: 0 0 0 1px #6f5432; }
 .acciones-master { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--borde); }
 .form-master { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dotted var(--borde); }
+
+/* ---------------------------------------------------------------- hilos -- */
+.resumen-hilo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--borde); font-size: 0.92rem; }
+.resumen-hilo .participantes { font-weight: 600; }
+.resumen-hilo .participantes.grupo { color: #3f5a7a; }
+.resumen-hilo .participantes.solo { color: var(--tinta-tenue); }
+.resumen-cuenta { font-style: italic; color: var(--tinta-tenue); }
+.resumen-toca { font: 700 0.8rem var(--titulo); letter-spacing: 0.04em; color: var(--oro-oscuro); }
+.abrir-hilo { margin-left: auto; }
+.pagina:has(.resumen-hilo.me-incumbe) { box-shadow: 0 0 0 2px rgba(212, 162, 76, 0.55), 0 8px 18px rgba(0, 0, 0, 0.55); }
+.pagina:has(.resumen-hilo.me-toca) { box-shadow: 0 0 0 2px var(--alba), 0 8px 18px rgba(0, 0, 0, 0.55); }
+.pub-resultado { margin: 4px 0 0; font: 700 0.8rem var(--titulo); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rubrica); }
+.hilo-pantalla { display: flex; flex-direction: column; gap: 8px; }
+.hilo-respuestas { display: flex; flex-direction: column; gap: 8px; margin-left: 12px; padding-left: 10px; border-left: 2px solid rgba(212, 162, 76, 0.45); }
+.volver-canal { align-self: flex-start; }
+.mis-hilos { display: flex; flex-direction: column; gap: 4px; }
+.mis-hilos a { display: flex; gap: 8px; align-items: baseline; color: var(--tinta); text-decoration: none; padding: 4px 0; border-bottom: 1px dotted var(--borde); }
+.mis-hilos a:last-child { border-bottom: 0; }
+.mis-hilos .toca { margin-left: auto; font: 700 0.76rem var(--titulo); color: var(--oro-oscuro); white-space: nowrap; }
+.implicados { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.paras { display: flex; flex-wrap: wrap; gap: 4px 14px; }

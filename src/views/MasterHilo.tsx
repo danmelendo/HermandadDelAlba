@@ -1,0 +1,388 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useParams } from "@tanstack/react-router";
+import {
+  borrarPublicacion,
+  contestarPublicacion,
+  continuarHilo,
+  fichaCompleta,
+  hiloMaster,
+  implicar,
+  inventarioDe,
+  listarJugadores,
+  pedirTirada,
+  resolverPublicacion,
+  type EfectoPedido,
+  type Jugador,
+  type ObjetoDado,
+  type Publicacion,
+} from "../lib/api";
+import { RESULTADOS, type Resultado } from "../lib/cronica";
+import { escena } from "../lib/escenas";
+import { usePedirFondo } from "../lib/fondo";
+import { oro } from "../lib/formato";
+import { useSesion } from "../lib/sesion";
+import { opcionesTirada, sugerir } from "../lib/tiradas";
+import { ElegirTirada, extraNum, sinTirada, type Eleccion } from "../components/ElegirTirada";
+import { TarjetaPublicacion } from "../components/Publicacion";
+import { useCanales } from "./Cronica";
+
+/* Un hilo desde el despacho: todo en orden y, debajo, lo que el máster puede
+   hacer con él. Decide el máster: pide tiradas (a uno o a varios), contesta,
+   continúa (resultado y efectos sin cerrar), resuelve (cierra) o lo da por
+   visto. También mete a más jugadores en el hilo. */
+
+/** Todo lo que cambia al tocar un hilo. */
+export const refrescarMaster = (qc: ReturnType<typeof useQueryClient>) =>
+  ["cronica-master", "pendientes-cronica", "resumen-master", "jugadores", "inventario", "hilo-master"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+/** Las filas leídas de la tabla no traen color ni nombres (la RPC del jugador sí). */
+export const decorar = (p: Publicacion, js: Jugador[]): Publicacion => ({
+  ...p,
+  color: js.find((j) => j.id === p.jugador_id)?.color ?? null,
+  destinatario_nombre: p.destinatario ? js.find((j) => j.id === p.destinatario)?.nombre ?? p.destinatario : null,
+  para_nombre: p.para ? js.find((j) => j.id === p.para)?.nombre ?? p.para : null,
+  responde_a_autor: null,
+  responde_a_texto: null,
+});
+
+type Parte = { oro: string; objetos: ObjetoDado[]; traspasos: Record<number, number> };
+const parteVacia = (): Parte => ({ oro: "", objetos: [], traspasos: {} });
+
+/** Lo que gana (o pierde) un participante: oro, objetos de fuera y objetos de los demás. */
+function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Jugador[]; parte: Parte; cambiar: (p: Parte) => void }) {
+  const setObj = (i: number, c: Partial<ObjetoDado>) => cambiar({ ...parte, objetos: parte.objetos.map((o, j) => (j === i ? { ...o, ...c } : o)) });
+  return (
+    <fieldset className="efectos-parte">
+      <legend className="quien" style={{ color: quien.color ?? undefined }}>{quien.nombre}</legend>
+      <div className="efectos-form">
+        <label className="oro-delta">
+          <span className="etiqueta">Oro en po (+/−)</span>
+          <input className="campo cifra" inputMode="decimal" placeholder="−15" title="En po: 1,5 = 1 po y 5 pp; 0,03 = 3 pc" value={parte.oro} onChange={(e) => cambiar({ ...parte, oro: e.target.value })} />
+        </label>
+        <span className="nota">Tiene {oro(quien.oro)}</span>
+      </div>
+      {parte.objetos.map((o, i) => (
+        <div key={i} className="item-cabeza">
+          <input className="campo" placeholder="Objeto que recibe" value={o.item} onChange={(e) => setObj(i, { item: e.target.value })} />
+          <input className="campo cifra total" type="number" min={1} value={o.cantidad} onChange={(e) => setObj(i, { cantidad: Math.max(1, Number(e.target.value) || 1) })} />
+          <button type="button" className="quitar" title="Quitar" onClick={() => cambiar({ ...parte, objetos: parte.objetos.filter((_, j) => j !== i) })}>×</button>
+        </div>
+      ))}
+      <button type="button" className="boton chico secundario" onClick={() => cambiar({ ...parte, objetos: [...parte.objetos, { item: "", cantidad: 1 }] })}>
+        + Objeto nuevo
+      </button>
+      {otros.map((o) => <Traspasos key={o.id} de={o} parte={parte} cambiar={cambiar} />)}
+    </fieldset>
+  );
+}
+
+/** Lo que recibe del equipo de otro participante (trueque, préstamo…). */
+function Traspasos({ de, parte, cambiar }: { de: Jugador; parte: Parte; cambiar: (p: Parte) => void }) {
+  const inv = useQuery({ queryKey: ["inventario", de.id], queryFn: () => inventarioDe(de.id) });
+  const visibles = (inv.data ?? []).filter((it) => it.visible);
+  if (!visibles.length) return null;
+  return (
+    <details className="traspasos">
+      <summary className="etiqueta">Recibe del equipo de {de.nombre}</summary>
+      {visibles.map((it) => (
+        <label key={it.id} className="traspaso">
+          <span>{it.item}{it.cantidad > 1 && <span className="tenue-inline"> (tiene {it.cantidad})</span>}</span>
+          <input
+            className="campo cifra total"
+            type="number"
+            min={0}
+            max={it.cantidad}
+            value={parte.traspasos[it.id] ?? 0}
+            onChange={(e) => cambiar({ ...parte, traspasos: { ...parte.traspasos, [it.id]: Math.max(0, Math.min(it.cantidad, Number(e.target.value) || 0)) } })}
+          />
+        </label>
+      ))}
+    </details>
+  );
+}
+
+/** Pedir una tirada a uno o a varios (prueba de grupo). Cada uno tira con su ficha. */
+function PedirTirada({ raiz, jugadores, participantes, alCerrar }: { raiz: Publicacion; jugadores: Jugador[]; participantes: string[]; alCerrar: () => void }) {
+  const qc = useQueryClient();
+  const activos = jugadores.filter((j) => j.activo);
+  const [paras, setParas] = useState<string[]>(() => (raiz.jugador_id ? [raiz.jugador_id] : participantes.slice(0, 1)));
+  // Los bonificadores que se enseñan son los del primero elegido; cada uno tira con los suyos.
+  const primero = paras[0] ?? "";
+  const ficha = useQuery({ queryKey: ["ficha-completa", primero], queryFn: () => fichaCompleta(primero), enabled: !!primero });
+  const opciones = useMemo(() => opcionesTirada(ficha.data?.datos), [ficha.data]);
+  const [eleccion, setEleccion] = useState<Eleccion>(sinTirada);
+  const [cd, setCd] = useState("");
+  const [cdVisible, setCdVisible] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [fallos, setFallos] = useState<string[]>([]);
+  const pedir = useMutation({
+    mutationFn: async () => {
+      const mal: string[] = [];
+      for (const para of paras) {
+        try {
+          await pedirTirada(raiz.id, para, eleccion.que, eleccion.modo, extraNum(eleccion), cd.trim() === "" ? null : Math.min(100, Number(cd)), cdVisible, texto.trim());
+        } catch (e) {
+          mal.push(`${jugadores.find((j) => j.id === para)?.nombre ?? para}: ${e instanceof Error ? e.message : e}`);
+        }
+      }
+      return mal;
+    },
+    onSuccess: (mal) => {
+      refrescarMaster(qc);
+      setFallos(mal);
+      if (!mal.length) alCerrar();
+    },
+  });
+  const alternar = (id: string, si: boolean) => setParas((ps) => (si ? [...ps, id] : ps.filter((x) => x !== id)));
+  return (
+    <div className="form-master">
+      <span className="etiqueta">Quién tira {paras.length > 1 && "(prueba de grupo: cada uno con su ficha)"}</span>
+      <div className="paras">
+        {activos.map((j) => (
+          <label key={j.id} className="casilla-linea">
+            <input type="checkbox" checked={paras.includes(j.id)} onChange={(e) => alternar(j.id, e.target.checked)} />
+            {j.nombre}
+            {!participantes.includes(j.id) && <span className="tenue-inline">{raiz.privado ? " (no ve la conversación: solo su tirada)" : " (no participa)"}</span>}
+          </label>
+        ))}
+      </div>
+      <ElegirTirada opciones={opciones} valor={eleccion} cambiar={setEleccion} obligatoria nota="lo tira cada jugador cuando le llegue" />
+      <div className="escribir-fila">
+        <label>
+          <span className="etiqueta">CD</span>
+          <input className="campo cifra" inputMode="numeric" placeholder="—" value={cd} onChange={(e) => setCd(e.target.value.replace(/\D/g, ""))} />
+        </label>
+        <label className="casilla-linea">
+          <input type="checkbox" checked={cdVisible} onChange={(e) => setCdVisible(e.target.checked)} /> Enseñar la CD
+        </label>
+      </div>
+      <input className="campo" maxLength={300} placeholder="Para qué (p. ej. «Tira Sigilo para colaros sin que os vean»)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <div className="fila">
+        <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
+        <button type="button" className="boton chico" disabled={!eleccion.que || !paras.length || pedir.isPending} onClick={() => pedir.mutate()}>
+          {pedir.isPending ? "Pidiendo…" : paras.length > 1 ? `Pedir a ${paras.length}` : "Pedir la tirada"}
+        </button>
+      </div>
+      {fallos.map((f) => <p key={f} className="error">{f}</p>)}
+      {pedir.error && <p className="error">{pedir.error.message}</p>}
+    </div>
+  );
+}
+
+/** Contestar sin cerrar: el máster (o un PNJ) responde y el hilo sigue. */
+function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void }) {
+  const qc = useQueryClient();
+  const [autor, setAutor] = useState("El máster");
+  const [texto, setTexto] = useState("");
+  const enviar = useMutation({
+    mutationFn: () => contestarPublicacion(raiz.id, texto.trim(), autor.trim() || "El máster"),
+    onSuccess: () => {
+      refrescarMaster(qc);
+      alCerrar();
+    },
+  });
+  return (
+    <div className="form-master">
+      <input className="campo" maxLength={80} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="El máster, o un PNJ" aria-label="Quién contesta" />
+      <textarea className="campo" rows={3} maxLength={4000} placeholder="Lo que pasa (el hilo sigue abierto)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <div className="fila">
+        <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
+        <button type="button" className="boton chico" disabled={!texto.trim() || enviar.isPending} onClick={() => enviar.mutate()}>Contestar</button>
+      </div>
+      {enviar.error && <p className="error">{enviar.error.message}</p>}
+    </div>
+  );
+}
+
+/** Resultado, respuesta y efectos (oro, objetos, traspasos) para los participantes.
+    «Continuar» lo deja en el hilo y sigue abierto; «Resolver» lo cierra (pide confirmación). */
+function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar }: {
+  raiz: Publicacion; respuestas: Publicacion[]; jugadores: Jugador[]; participantes: string[]; alCerrar: () => void;
+}) {
+  const qc = useQueryClient();
+  const gente = participantes.map((id) => jugadores.find((j) => j.id === id)).filter((j): j is Jugador => !!j);
+  // La última tirada hecha en el hilo: con la CD, sugiere el resultado.
+  const ref = [...respuestas].reverse().find((h) => h.tipo === "peticion" && h.tirada !== null);
+  const [cd, setCd] = useState(ref?.cd != null ? String(ref.cd) : "");
+  const cdNum = cd.trim() === "" ? null : Math.max(0, Math.min(100, Number(cd)));
+  const [resultado, setResultado] = useState<Resultado | "">(() => (ref ? sugerir(ref.tirada, ref.cd, ref.que, ref.dado, ref.modo) ?? "" : ""));
+  const ponerCd = (v: string) => {
+    setCd(v);
+    const s = ref ? sugerir(ref.tirada, v.trim() === "" ? null : Number(v), ref.que, ref.dado, ref.modo) : null;
+    if (s) setResultado(s);
+  };
+  const [respuesta, setRespuesta] = useState("");
+  const [partes, setPartes] = useState<Record<string, Parte>>({});
+  const parte = (id: string) => partes[id] ?? parteVacia();
+  const efectos = (): EfectoPedido[] =>
+    gente.map((j) => {
+      const x = parte(j.id);
+      return {
+        jugador: j.id,
+        oro: Number(x.oro.replace(",", ".")) || 0,
+        objetos: x.objetos.filter((o) => o.item.trim()),
+        traspasos: Object.entries(x.traspasos).filter(([, n]) => n > 0).map(([id, n]) => ({ inventario_id: Number(id), cantidad: n })),
+      };
+    }).filter((e) => e.oro || e.objetos?.length || e.traspasos?.length);
+
+  const hecho = () => {
+    refrescarMaster(qc);
+    alCerrar();
+  };
+  const continuar = useMutation({ mutationFn: () => continuarHilo(raiz.id, resultado || null, respuesta, efectos()), onSuccess: hecho });
+  const resolver = useMutation({ mutationFn: () => resolverPublicacion(raiz.id, "resuelta", resultado || null, respuesta, efectos(), ref ? cdNum : null), onSuccess: hecho });
+  const ocupado = continuar.isPending || resolver.isPending;
+
+  return (
+    <div className="form-master">
+      {ref && <p className="nota">Última tirada: {ref.para_nombre} · {ref.habilidad} = <b>{ref.tirada}</b>{ref.modo === "d20" && ref.dado === 20 && " (20 natural)"}{ref.modo === "d20" && ref.dado === 1 && " (1 natural)"}</p>}
+      <div className="escribir-fila">
+        {ref && (
+          <label>
+            <span className="etiqueta">CD</span>
+            <input className="campo cifra" inputMode="numeric" placeholder="—" value={cd} onChange={(e) => ponerCd(e.target.value.replace(/\D/g, ""))} />
+          </label>
+        )}
+        <label>
+          <span className="etiqueta">Resultado</span>
+          <select className="campo" value={resultado} onChange={(e) => setResultado(e.target.value as Resultado | "")}>
+            <option value="">—</option>
+            {RESULTADOS.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+          </select>
+        </label>
+      </div>
+      <textarea className="campo" rows={3} placeholder="Qué pasa (lo verán en la crónica y en Discord)" value={respuesta} onChange={(e) => setRespuesta(e.target.value)} />
+      {gente.map((j) => (
+        <EfectosDe key={j.id} quien={j} otros={gente.filter((o) => o.id !== j.id)} parte={parte(j.id)} cambiar={(x) => setPartes((ps) => ({ ...ps, [j.id]: x }))} />
+      ))}
+      {!gente.length && <p className="nota">Nadie del hilo tiene jugador asignado: solo se puede contestar.</p>}
+      <div className="fila acciones-pie">
+        <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
+        <div className="fila">
+          <button type="button" className="boton chico secundario" disabled={ocupado} title="Aplica esto y el hilo sigue abierto" onClick={() => continuar.mutate()}>
+            Continuar
+          </button>
+          <button
+            type="button"
+            className="boton chico"
+            disabled={ocupado}
+            title="Aplica esto y cierra el hilo"
+            onClick={() => confirm("¿Resolver y cerrar el hilo? Después nadie podrá responder en él.") && resolver.mutate()}
+          >
+            Resolver
+          </button>
+        </div>
+      </div>
+      {(continuar.error ?? resolver.error) && <p className="error">{(continuar.error ?? resolver.error)!.message}</p>}
+    </div>
+  );
+}
+
+/** Meter o sacar jugadores del hilo (escena de grupo; que vean uno privado). */
+function Implicados({ raiz, jugadores, participantes }: { raiz: Publicacion; jugadores: Jugador[]; participantes: string[] }) {
+  const qc = useQueryClient();
+  const [nuevo, setNuevo] = useState("");
+  const cambiar = useMutation({ mutationFn: ({ id, si }: { id: string; si: boolean }) => implicar(raiz.id, id, si), onSuccess: () => refrescarMaster(qc) });
+  const fuera = jugadores.filter((j) => j.activo && !participantes.includes(j.id));
+  return (
+    <div className="implicados">
+      <span className="etiqueta">En el hilo:</span>
+      {participantes.map((id) => {
+        const j = jugadores.find((x) => x.id === id);
+        const quitable = (raiz.implicados ?? []).includes(id);
+        return (
+          <span key={id} className="chip">
+            {j?.nombre ?? id}
+            {quitable && <button type="button" className="quitar" title="Sacar del hilo" onClick={() => cambiar.mutate({ id, si: false })}>×</button>}
+          </span>
+        );
+      })}
+      {fuera.length > 0 && (
+        <>
+          <select className="campo" style={{ width: "auto" }} value={nuevo} onChange={(e) => setNuevo(e.target.value)} aria-label="Meter a alguien en el hilo">
+            <option value="">+ Meter a…</option>
+            {fuera.map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+          </select>
+          {nuevo && <button type="button" className="boton chico secundario" onClick={() => { cambiar.mutate({ id: nuevo, si: true }); setNuevo(""); }}>Meter</button>}
+        </>
+      )}
+      {cambiar.error && <p className="error">{cambiar.error.message}</p>}
+    </div>
+  );
+}
+
+export function MasterHilo() {
+  const { hiloId } = useParams({ from: "/master/cronica/$hiloId" });
+  const { sesion, esMaster, comprobando } = useSesion();
+  const qc = useQueryClient();
+  const raizId = Number(hiloId);
+  const datos = useQuery({ queryKey: ["hilo-master", raizId], queryFn: () => hiloMaster(raizId), enabled: esMaster, refetchInterval: 20_000, staleTime: 0 });
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
+  const { activos } = useCanales();
+  const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
+  usePedirFondo(escena(canal?.escena)?.id);
+  const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado">(null);
+  const vista = useMutation({ mutationFn: () => resolverPublicacion(raizId, "vista", null, "", [], null), onSuccess: () => refrescarMaster(qc) });
+  const borrar = useMutation({ mutationFn: (id: number) => borrarPublicacion(id), onSuccess: () => refrescarMaster(qc) });
+
+  if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
+  if (!sesion || !esMaster) return <Navigate to="/master" />;
+
+  const volver = <Link to="/master/cronica" className="enlace-tenue">← Crónica{canal ? ` · #${canal.nombre}` : ""}</Link>;
+  if (!datos.data) return <main className="pantalla">{volver}<p className="tenue-claro">{datos.error?.message ?? "Cargando…"}</p></main>;
+
+  const js = jugadores.data ?? [];
+  const { raiz, respuestas } = datos.data;
+  const participantes = (raiz.participantes ?? []).map((x) => x.id);
+  const abierto = raiz.estado === "libre" || raiz.estado === "pendiente" || raiz.estado === "espera";
+  const cerrar = () => setModo(null);
+  const borrarUna = (p: Publicacion) => (
+    <div className="pub-pie fila">
+      <button className="quitar derecha" title="Borrar (también de Discord si salió de aquí)" disabled={borrar.isPending}
+        onClick={() => confirm(p.id === raiz.id ? "¿Borrar el hilo entero?" : "¿Borrar esta respuesta?") && borrar.mutate(p.id)}>×</button>
+    </div>
+  );
+
+  return (
+    <main className="pantalla">
+      <header className="cabecera">
+        {volver}
+        <h1>Hilo</h1>
+        <p className="sub">
+          {participantes.length > 1 ? "👥 De grupo" : "👤 Individual"}
+          {raiz.privado && " · privado"}
+          {raiz.estado === "pendiente" && " · te toca"}
+          {raiz.estado === "espera" && " · esperando tiradas"}
+          {!abierto && " · cerrado"}
+        </p>
+      </header>
+
+      <Implicados raiz={raiz} jugadores={js} participantes={participantes} />
+      <TarjetaPublicacion p={decorar(raiz, js)} enHilo pie={borrarUna(raiz)} />
+      {respuestas.length > 0 && (
+        <div className="hilo-respuestas">
+          {respuestas.map((p) => <TarjetaPublicacion key={p.id} p={decorar(p, js)} enHilo pie={borrarUna(p)} />)}
+        </div>
+      )}
+
+      {abierto && (
+        <section className="pagina">
+          {modo === "tirada" && <PedirTirada raiz={raiz} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
+          {modo === "contestar" && <Contestar raiz={raiz} alCerrar={cerrar} />}
+          {modo === "resultado" && <Resultado_ raiz={raiz} respuestas={respuestas} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
+          {modo === null && (
+            <div className="acciones-master">
+              <button className="boton chico" onClick={() => setModo("tirada")}>🎲 Pedir tirada</button>
+              <button className="boton chico secundario" onClick={() => setModo("contestar")}>Contestar</button>
+              <button className="boton chico secundario" onClick={() => setModo("resultado")}>Resultado…</button>
+              <button className="boton chico secundario" disabled={vista.isPending} title="Cerrar sin sello ni mensaje"
+                onClick={() => confirm("¿Cerrar el hilo sin más?") && vista.mutate()}>Sin más</button>
+            </div>
+          )}
+          {(vista.error ?? borrar.error) && <p className="error">{(vista.error ?? borrar.error)!.message}</p>}
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
-import { cronica, listarCanales, listarJugadores, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
+import { Link, useParams } from "@tanstack/react-router";
+import { cronica, listarCanales, listarJugadores, misHilos, misTiradas, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
+import { ResumenHilo } from "../components/ResumenHilo";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { marcarCronicaVista } from "./Jugador";
 
-/* La crónica: lo que pasa en cada canal, escrito por los jugadores (aquí o en
-   Discord) y por el máster. Lo que pide máster queda "esperando" hasta que lo
-   resuelva desde el despacho. */
+/* La crónica: en cada canal, las publicaciones que abren un hilo (con su
+   resumen). Cada hilo se abre aparte (HiloJugador), con todo en orden. */
 
 const CLAVE_CANAL = "hermandad:canal";
 const canalGuardado = () => {
@@ -60,7 +60,7 @@ export function ChipsCanales({ activos, canal, elegir, contar }: { activos: Cana
   );
 }
 
-function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
+export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
   const otros = (jugadores.data ?? []).filter((j) => j.activo && j.id !== jugadorId);
@@ -117,7 +117,8 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
       <div className="escribir-opciones">
         {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
         <label className="casilla-linea">
-          <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Solo para el máster
+          <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} />
+          {def.conQuien ? " Conversación privada (solo vosotros y el máster)" : " Solo para el máster"}
         </label>
       </div>
       <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Enviando…" : `Publicar en #${canal.nombre}`}</button>
@@ -127,7 +128,7 @@ function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
 }
 
 /** El botón de tirar lo que te ha pedido el máster. */
-function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => void }) {
+export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => void }) {
   const tirar = useMutation({ mutationFn: () => tirarPeticion(jugadorId, p.id), onSuccess: alTirar });
   return (
     <div className="tirar-peticion">
@@ -139,7 +140,78 @@ function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicaci
   );
 }
 
-function Hilo({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
+/** Lo que el máster te pide tirar, vea o no el hilo (quien escucha a escondidas
+    tira sin ver la conversación). Las ya tiradas se quedan dos días, con su resultado. */
+function TePidenTirar({ jugadorId }: { jugadorId: string }) {
+  const qc = useQueryClient();
+  const tiradas = useQuery({ queryKey: ["mis-tiradas", jugadorId], queryFn: () => misTiradas(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000 });
+  const lista = tiradas.data ?? [];
+  if (!lista.length) return null;
+  const pendientes = lista.filter((t) => t.tirada === null);
+  const hechas = lista.filter((t) => t.tirada !== null);
+  const refrescar = () => ["mis-tiradas", "cronica", "hilo", "mis-hilos", "avisos"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));
+  return (
+    <>
+      {pendientes.map((t) => (
+        <TarjetaPublicacion
+          key={t.id}
+          p={t}
+          enHilo
+          pie={
+            <>
+              <BotonTirar jugadorId={jugadorId} p={t} alTirar={refrescar} />
+              {t.ve_hilo && t.responde_a !== null && (
+                <Link to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(t.responde_a) }} className="boton chico secundario abrir-hilo">Ver el hilo →</Link>
+              )}
+            </>
+          }
+        />
+      ))}
+      {hechas.length > 0 && (
+        <details className="pagina plegable">
+          <summary>
+            <h2>Tus últimas tiradas</h2>
+            <span className="tenue">{hechas.length}</span>
+          </summary>
+          <ul className="entradas">
+            {hechas.map((t) => (
+              <li key={t.id}>
+                <span className="entrada-nombre">🎲 {t.habilidad}: {t.tirada}</span>
+                {t.cd !== null && <span className="tenue-inline"> · CD {t.cd}</span>}
+                {t.texto && t.texto !== "Tira." && <p className="entrada-texto">{t.texto}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Los hilos abiertos en los que participas (de todos los canales): lo que te toca, a mano. */
+function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] }) {
+  const mios = useQuery({ queryKey: ["mis-hilos", jugadorId], queryFn: () => misHilos(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000 });
+  const lista = mios.data ?? [];
+  if (!lista.length) return null;
+  const nombreCanal = (id: number) => canales.find((c) => c.id === id)?.nombre ?? "?";
+  return (
+    <section className="pagina">
+      <h2>Tus hilos abiertos</h2>
+      <div className="mis-hilos">
+        {lista.map((h) => (
+          <Link key={h.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(h.id) }}>
+            <span className="tenue-inline">#{nombreCanal(h.canal_id)}</span>
+            <span>{h.texto}</span>
+            {h.me_toca ? <span className="toca">🎲 Te toca</span> : <span className="toca">{h.estado === "espera" ? "Esperando tiradas" : "Espera al máster"}</span>}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** El canal: solo las publicaciones que abren un hilo, cada una con su resumen. */
+function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
   const qc = useQueryClient();
   const recientes = useQuery({
     queryKey: ["cronica", jugadorId, canal.id],
@@ -187,26 +259,18 @@ function Hilo({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           key={p.id}
           p={p}
           pie={
-            p.tipo === "peticion" ? (
-              p.para === jugadorId && p.tirada === null && (
-                <BotonTirar
-                  jugadorId={jugadorId}
-                  p={p}
-                  alTirar={() => {
-                    qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
-                    qc.invalidateQueries({ queryKey: ["avisos", jugadorId] });
-                  }}
-                />
-              )
-            ) : p.jugador_id === jugadorId && (p.estado === "libre" || p.estado === "pendiente") && (
-              <button
-                className="boton chico secundario pub-retirar"
-                disabled={retirar.isPending}
-                onClick={() => confirm("¿Retirar esta publicación? También se borra de Discord.") && retirar.mutate(p.id)}
-              >
-                Retirar
-              </button>
-            )
+            <>
+              <ResumenHilo p={p} yo={jugadorId} a={{ to: "/j/$jugadorId/cronica/$hiloId", params: { jugadorId, hiloId: String(p.id) } }} />
+              {p.jugador_id === jugadorId && (p.estado === "libre" || p.estado === "pendiente") && !p.respuestas && (
+                <button
+                  className="boton chico secundario pub-retirar"
+                  disabled={retirar.isPending}
+                  onClick={() => confirm("¿Retirar esta publicación? También se borra de Discord.") && retirar.mutate(p.id)}
+                >
+                  Retirar
+                </button>
+              )}
+            </>
           }
         />
       ))}
@@ -225,9 +289,11 @@ export function Cronica() {
 
   return (
     <>
+      <TePidenTirar jugadorId={jugadorId} />
+      <MisHilos jugadorId={jugadorId} canales={activos} />
       <ChipsCanales activos={activos} canal={canal} elegir={elegir} />
       <CabeceraCanal canal={canal} />
-      <Hilo key={canal.id} jugadorId={jugadorId} canal={canal} />
+      <ListaHilos key={canal.id} jugadorId={jugadorId} canal={canal} />
       <Escribir jugadorId={jugadorId} canal={canal} />
     </>
   );
