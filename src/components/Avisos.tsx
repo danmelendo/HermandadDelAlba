@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
-import { activarPushJugador, activarPushMaster, desactivarPush, estadoPush, type EstadoPush } from "../lib/push";
+import { activarPushJugador, activarPushMaster, estadoPush, type EstadoPush } from "../lib/push";
 
-/** Interruptor de las notificaciones push en este móvil (de un jugador o del máster). */
+/** Para activar las notificaciones push en este móvil (de un jugador o del máster). Una vez activadas, desaparece. */
 export function Avisos({ jugadorId, master }: { jugadorId?: string; master?: boolean }) {
   const [estado, setEstado] = useState<EstadoPush | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { estadoPush().then(setEstado).catch(() => setEstado("no-soportado")); }, []);
-  if (!estado || estado === "no-soportado") return null;
+  // Ya activados en este móvil: no hace falta recordarlo (se quitan desde los ajustes del navegador).
+  if (!estado || estado === "no-soportado" || estado === "activo") return null;
 
-  const cambiar = async () => {
+  const activar = async () => {
     setOcupado(true);
     setError(null);
     try {
-      if (estado === "activo") await desactivarPush();
-      else if (master) await activarPushMaster();
+      if (master) await activarPushMaster();
       else if (jugadorId) await activarPushJugador(jugadorId);
       setEstado(await estadoPush());
     } catch (e) {
@@ -28,10 +28,10 @@ export function Avisos({ jugadorId, master }: { jugadorId?: string; master?: boo
     <div className="pagina avisos-push">
       {estado === "instalar-primero" && <p className="nota">🔔 Para recibir avisos en el iPhone, instala la app en la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde allí.</p>}
       {estado === "denegado" && <p className="nota">🔕 Este móvil tiene los avisos bloqueados para la app. Actívalos en los ajustes del navegador.</p>}
-      {(estado === "activo" || estado === "inactivo") && (
+      {estado === "inactivo" && (
         <div className="fila">
-          <span>{estado === "activo" ? "🔔 Avisos activados en este móvil" : master ? "🔕 ¿Avisos cuando algo te espere?" : "🔕 ¿Avisos cuando el máster te conteste o te pida tirar?"}</span>
-          <button className="boton chico secundario" disabled={ocupado} onClick={cambiar}>{estado === "activo" ? "Quitar" : "Activar"}</button>
+          <span>{master ? "🔕 ¿Avisos cuando algo te espere?" : "🔕 ¿Avisos cuando el máster te conteste o te pida tirar?"}</span>
+          <button className="boton chico secundario" disabled={ocupado} onClick={activar}>Activar</button>
         </div>
       )}
       {error && <p className="error">{error}</p>}
