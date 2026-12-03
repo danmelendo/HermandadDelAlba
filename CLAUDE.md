@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -88,6 +88,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - **Con quién** ([20261212000000_con_quien.sql](supabase/migrations/20261212000000_con_quien.sql)): al abrir un hilo, el jugador marca uno o varios personajes (`con`) y PNJ visibles del canal (`con_pnj`, sus nombres). Ya no hay tipo «Con otro personaje» (`entre_pj` queda solo para lo viejo). `destinatario` = el primero de `con`, por Discord. Las RPC dan `con_quien` resuelto.
   - **PNJ por canal** (tabla `pnjs`, solo máster; el jugador lee `get_pnjs`, solo los visibles): se editan en Conexiones, bajo cada canal.
   - **Nombres:** en la crónica salen los del personaje (`nombre_pj`, `get_personajes` → `Jugador.personaje`, `nombrePj()`), nunca los del jugador. El máster ve «Personaje · jugador» en sus listas.
+  - **Novedades** ([20261213000000_novedades.sql](supabase/migrations/20261213000000_novedades.sql)): `mis_hilos` da los hilos abiertos del jugador y sus charlas con otros de las dos últimas semanas, con `novedad_at` (lo último de otro). El móvil apunta hasta dónde ha leído cada hilo (`lib/vistos.ts`, al abrirlo). Si hay algo más nuevo, sale el punto en la pestaña Crónica y «● Nuevo» en «Tus hilos».
   - **Se tira dentro del hilo.** La petición sale en el hilo y su botón va en la caja «🎲 Te toca tirar», abajo junto a responder, y el hilo baja hasta ella al llegar. El hilo se refresca cada 8 s. El aviso push lleva al hilo. En la crónica solo hay un aviso que lleva al hilo; no hay historial de tiradas sueltas. La excepción es quien escucha a escondidas (no ve el hilo): tira en la crónica y ahí ve su resultado unas horas.
   - **Máster:**
     - **Continuar** (`continuar_hilo`): resultado y efectos sin cerrar.
