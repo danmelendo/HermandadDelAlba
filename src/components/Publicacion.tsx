@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
-import { listaY, type Publicacion } from "../lib/api";
+import { useContext, useState, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { editarPublicacion, editarPublicacionMaster, listaY, type Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
 import { sinFormato } from "../lib/discordmd";
-import { TextoDiscord } from "./TextoDiscord";
+import { CampoTexto, TextoDiscord } from "./TextoDiscord";
 import { Cara } from "./Retrato";
-import { ImagenesPub, SOLO_IMAGEN } from "./Imagenes";
+import { ImagenesPub, SOLO_IMAGEN, VisorImagenes } from "./Imagenes";
 
 /** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
 function Dados({ p }: { p: Publicacion }) {
@@ -45,9 +46,47 @@ function conQuienEnTexto(p: Publicacion, con: string[]): string {
   return `${prefijo}${DE_LINEA.test(p.texto) ? "\n" : " "}${p.texto}`;
 }
 
+/* Corregir el texto (erratas): el jugador, lo suyo escrito en la app; el máster, todo.
+   La base de datos lo vuelve a comprobar, y cambia también el mensaje de Discord. */
+function useEditar(p: Publicacion) {
+  const visor = useContext(VisorImagenes); // el jugador que mira; null en el despacho
+  const puede = visor ? p.jugador_id === visor && p.origen !== "discord" && p.tipo !== "peticion" : true;
+  const [abierto, setAbierto] = useState(false);
+  return { puede, abierto, abrir: () => setAbierto(true), cerrar: () => setAbierto(false), visor };
+}
+
+function BotonEditar({ e }: { e: ReturnType<typeof useEditar> }) {
+  if (!e.puede || e.abierto) return null;
+  return <button type="button" className="pub-editar" title="Corregir el texto" aria-label="Editar" onClick={e.abrir}>✎</button>;
+}
+
+function Editor({ p, e }: { p: Publicacion; e: ReturnType<typeof useEditar> }) {
+  const qc = useQueryClient();
+  const [texto, setTexto] = useState(p.texto === SOLO_IMAGEN ? "" : p.texto);
+  const conImagenes = (p.imagenes?.length ?? 0) > 0;
+  const nuevo = texto.trim() || (conImagenes ? SOLO_IMAGEN : "");
+  const guardar = useMutation({
+    mutationFn: () => (e.visor ? editarPublicacion(e.visor, p.id, nuevo) : editarPublicacionMaster(p.id, nuevo)),
+    onSuccess: () => { qc.invalidateQueries(); e.cerrar(); },
+  });
+  return (
+    <div className="pub-editor">
+      <CampoTexto valor={texto} cambiar={setTexto} rows={4} />
+      {guardar.error && <p className="error">{guardar.error.message}</p>}
+      <div className="fila">
+        <button type="button" className="boton chico secundario" onClick={e.cerrar} disabled={guardar.isPending}>Cancelar</button>
+        <button type="button" className="boton chico" onClick={() => guardar.mutate()} disabled={!nuevo || nuevo === p.texto || guardar.isPending}>
+          {guardar.isPending ? "Guardando…" : "Guardar"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto).
     `enHilo`: dentro de la pantalla del hilo (no hace falta decir a qué contesta). */
 export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
+  const edicion = useEditar(p);
   // Con quién va: personajes y PNJ (lo viejo solo tenía destinatario).
   const con = p.con_quien?.length ? p.con_quien.map((x) => x.nombre) : p.destinatario_nombre ? [p.destinatario_nombre] : [];
   // «Espera al máster» no se le dice al jugador en una conversación (con otros) en la que el
@@ -70,8 +109,10 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           <span className="etiqueta pub-meta">
             Tirada pedida · {haceCuanto(p.created_at)}
             {p.privado && <> · en privado</>}
+            {p.editada_at && <> · editado</>}
           </span>
           {p.tirada === null && <span className="sello espera">Por tirar</span>}
+          <BotonEditar e={edicion} />
         </div>
         {respuesta}
         <p className="peticion-que">
@@ -80,7 +121,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {p.extra ? <> con {signo(p.extra)}</> : null}
           {p.cd !== null && <> · CD {p.cd}</>}
         </p>
-        {p.texto && p.texto !== "Tira." && <TextoDiscord className="pub-texto" texto={p.texto} />}
+        {edicion.abierto ? <Editor p={p} e={edicion} /> : p.texto && p.texto !== "Tira." && <TextoDiscord className="pub-texto" texto={p.texto} />}
         <Dados p={p} />
         {pie}
       </article>
@@ -104,14 +145,17 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {haceCuanto(p.created_at)}
           {p.origen === "discord" && <> · Discord</>}
           {p.privado && (con.length || p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
+          {p.editada_at && <> · editado</>}
         </span>
         {conSello && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
+        <BotonEditar e={edicion} />
       </div>
       {respuesta}
       <Dados p={p} />
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
-      {(p.texto !== SOLO_IMAGEN || con.length > 0) && <TextoDiscord className="pub-texto" texto={conQuienEnTexto(p, con)} />}
+      {edicion.abierto ? <Editor p={p} e={edicion} />
+        : (p.texto !== SOLO_IMAGEN || con.length > 0) && <TextoDiscord className="pub-texto" texto={conQuienEnTexto(p, con)} />}
       <ImagenesPub p={p} />
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">

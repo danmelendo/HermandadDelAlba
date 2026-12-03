@@ -15,7 +15,8 @@ export type Pnj = { id: number; canal_id: number; nombre: string; descripcion: s
 /** Con quién va una publicación: personajes (id) y PNJ (pnj, sin id). */
 export type ConQuien = { id: string | null; nombre: string; pnj?: boolean };
 
-export type ObjetoDado = { item: string; cantidad: number; notas?: string };
+/** ingles: el nombre inglés del Manual básico (si sale del catálogo), para que Foundry lo encuentre en sus compendios. */
+export type ObjetoDado = { item: string; cantidad: number; notas?: string; ingles?: string };
 /** dentro_de: el objeto que lo contiene (la mochila); null = suelto. */
 export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null; dentro_de: number | null };
 export type Petate = { oro: number; items: ItemPetate[] };
@@ -218,6 +219,7 @@ export type Canal = { id: number; campana_id: string; nombre: string; descripcio
 export type Efecto = { jugador: string; nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] };
 export type Publicacion = {
   id: number;
+  editada_at?: string | null;      // se corrigió el texto (erratas)
   canal_id: number;
   jugador_id: string | null;
   autor: string;
@@ -502,6 +504,16 @@ export async function borrarPublicacion(id: number): Promise<void> {
 }
 
 export type EfectoPedido = { jugador: string; oro?: number; objetos?: ObjetoDado[]; traspasos?: { inventario_id: number; cantidad: number }[] };
+
+/** El jugador corrige el texto de lo suyo (escrito en la app). */
+export async function editarPublicacion(jugadorId: string, id: number, texto: string): Promise<void> {
+  ok(await supabase.rpc("editar_publicacion", { p_jugador: jugadorId, p_id: id, p_texto: texto }));
+}
+
+/** El máster corrige el texto de cualquier publicación de su campaña. */
+export async function editarPublicacionMaster(id: number, texto: string): Promise<void> {
+  ok(await supabase.rpc("editar_publicacion_master", { p_id: id, p_texto: texto }));
+}
 
 export async function resolverPublicacion(id: number, estado: "resuelta" | "rechazada" | "vista", resultado: string | null, respuesta: string, efectos: EfectoPedido[], cd: number | null): Promise<void> {
   ok(await supabase.rpc("resolver_publicacion", { p_id: id, p_estado: estado, p_resultado: resultado, p_respuesta: respuesta, p_efectos: efectos, p_cd: cd }));

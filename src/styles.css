@@ -698,6 +698,33 @@ button.retrato { cursor: pointer; }
 .pub-meta { flex: 1; margin: 0; }
 .pub-texto { margin: 4px 0 0; white-space: pre-line; }
 .pub-pensamiento .pub-texto { font-style: italic; color: var(--tinta-tenue); }
+/* Lo que piensa un personaje: un bocadillo de nube, con sus burbujas debajo. */
+.pagina.pub-pensamiento {
+  border-left: 0;
+  border-radius: 48px / 40px;
+  padding: 16px 24px 14px;
+  margin-bottom: 16px;
+}
+.pagina.pub-pensamiento::before { border-radius: 44px / 36px; border-style: dashed; }
+.pagina.pub-pensamiento::after {
+  content: "";
+  position: absolute;
+  left: 40px;
+  bottom: -13px;
+  width: 17px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pergamino);
+  box-shadow: 0 0 0 1px #6f5432, -17px 10px 0 -3px var(--pergamino), -17px 10px 0 -2px #6f5432;
+  pointer-events: none;
+}
+/* Corregir el texto (erratas). */
+.pub-editar { margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--tinta-tenue); font-size: 1rem; line-height: 1; cursor: pointer; }
+.pub-editar:hover { color: var(--rubrica); }
+.pub-editor { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.pub-editor .fila { display: flex; justify-content: flex-end; gap: 8px; }
+/* Objeto de la recompensa sacado del catálogo (irá a Foundry con sus estadísticas). */
+.del-manual { flex-shrink: 0; font-size: 1rem; cursor: help; }
 .pub-narracion .pub-texto { font-size: 1.04rem; }
 .pub-retirar, .pub-pie { margin-top: 8px; }
 .pub-pie { justify-content: flex-end; }

@@ -25,6 +25,10 @@
   19. [20261221000000_imagenes.sql](migrations/20261221000000_imagenes.sql): imágenes en la crónica (`imagenes_pub`), con aprobación del máster para las de los jugadores. Redefine `publicacion_json` y `publicacion_avisos`.
   20. [20261222000000_foundry_conservar.sql](migrations/20261222000000_foundry_conservar.sql): lo que sube Foundry no vacía los rasgos raciales ni corta descripciones enteras (redefine `foundry_subir`).
   21. [20261223000000_musica_url.sql](migrations/20261223000000_musica_url.sql): arregla el check de la música del canal (Postgres no admite `{5,500}`: fallaba con cualquier enlace).
+  22. [20261224000000_objetos_a_foundry.sql](migrations/20261224000000_objetos_a_foundry.sql): las recompensas guardan el nombre inglés del catálogo (`aplicar_efectos`) y `foundry_pendientes` vuelve a encolar los objetos que nunca llegaron a Foundry.
+  23. [20261225000000_editar_publicaciones.sql](migrations/20261225000000_editar_publicaciones.sql): editar el texto de lo publicado (el jugador lo suyo, el máster todo), también en Discord. Redefine `publicacion_json`.
+  24. [20261226000000_hilos_discord.sql](migrations/20261226000000_hilos_discord.sql): hilos de verdad en Discord (`discord_hilo`, `discord_hilo_leido`, `discord_en_hilo`).
+  25. [20261227000000_habilidades_propias.sql](migrations/20261227000000_habilidades_propias.sql): `fusionar_ficha_foundry` conserva las habilidades propias de Foundry mientras llegue una ficha del conversor viejo.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -49,6 +53,10 @@ npm run sql -- supabase/migrations/20261220000000_fichas_pnj.sql
 npm run sql -- supabase/migrations/20261221000000_imagenes.sql
 npm run sql -- supabase/migrations/20261222000000_foundry_conservar.sql
 npm run sql -- supabase/migrations/20261223000000_musica_url.sql
+npm run sql -- supabase/migrations/20261224000000_objetos_a_foundry.sql
+npm run sql -- supabase/migrations/20261225000000_editar_publicaciones.sql
+npm run sql -- supabase/migrations/20261226000000_hilos_discord.sql
+npm run sql -- supabase/migrations/20261227000000_habilidades_propias.sql
 ```
 
 ## Máster de la campaña

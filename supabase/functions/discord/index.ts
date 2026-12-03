@@ -4,11 +4,15 @@
 // La llaman pg_cron (cada minuto) y los triggers de la base de datos, siempre
 // por avisar_discord(), con la cabecera x-roleros-clave. En cada pasada:
 //   1. crea el webhook de los canales que aún no lo tienen,
-//   2. manda las publicaciones nuevas de la web (con el nombre del personaje),
-//   3. manda las respuestas del máster,
-//   4. pone, cambia o quita los anuncios de las misiones del tablón,
-//   5. borra de Discord lo que se retiró en la web,
-//   6. lee lo nuevo de cada canal y lo mete en la crónica.
+//   2. manda las publicaciones nuevas de la web (con el nombre del personaje);
+//      lo que cuelga de un hilo de la web va a un hilo de Discord abierto sobre
+//      el mensaje de la raíz,
+//   3. cambia en Discord lo que se corrigió en la web (erratas),
+//   4. manda las imágenes aprobadas y las respuestas del máster,
+//   5. pone, cambia o quita los anuncios de las misiones del tablón,
+//   6. borra de Discord lo que se retiró en la web,
+//   7. lee lo nuevo de cada canal, y de sus hilos, y lo mete en la crónica
+//      (lo escrito en un hilo entra como respuesta a ese hilo de la web).
 //
 // Secretos de la función: DISCORD_TOKEN (bot) y ROLEROS_CLAVE. SUPABASE_URL y
 // SUPABASE_SERVICE_ROLE_KEY los pone Supabase. Opcional: APP_URL.
@@ -88,11 +92,72 @@ function trozos(texto: string, max = 1900): string[] {
   return out;
 }
 
-async function porWebhook(webhook: string, cuerpo: Record<string, unknown>): Promise<{ id: string }> {
-  return json(await llamar(`${webhook}?wait=true`, {
+async function porWebhook(webhook: string, cuerpo: Record<string, unknown>, hilo: string | null = null): Promise<{ id: string }> {
+  return json(await llamar(`${webhook}?wait=true${hilo ? `&thread_id=${hilo}` : ""}`, {
     method: "POST",
     body: JSON.stringify({ allowed_mentions: { parse: [] }, ...cuerpo }),
   }, false));
+}
+
+/* ---------------------------------------------------------------- hilos ---- */
+/* Lo que cuelga de un hilo de la app sale en un hilo de Discord abierto sobre el
+   mensaje de la raíz (un hilo abierto sobre un mensaje tiene su mismo id). */
+
+const ARCHIVADO = 50083;   // «Thread is archived»
+const YA_HAY_HILO = 160004; // «A thread has already been created for this message»
+const hilosAbiertos = new Map<number, Promise<string | null>>();
+
+/** El hilo de Discord de una raíz de la app (lo abre si hace falta); null si la raíz no está en Discord. */
+function hiloDe(c: CanalD, raizId: number): Promise<string | null> {
+  if (!hilosAbiertos.has(raizId)) {
+    hilosAbiertos.set(raizId, abrirHilo(c, raizId).catch((e) => {
+      console.error("hilo", raizId, e);
+      return null; // sin hilo: sale suelto en el canal, como antes
+    }));
+  }
+  return hilosAbiertos.get(raizId)!;
+}
+
+async function abrirHilo(c: CanalD, raizId: number): Promise<string | null> {
+  const { data: r } = await db.from("publicaciones").select("autor, texto, discord_id, discord_hilo, origen").eq("id", raizId).maybeSingle();
+  if (!r?.discord_id) return null;
+  if (r.discord_hilo) return r.discord_hilo;
+  const resumen = String(r.texto ?? "").replace(/[*_~`>#|[\]]/g, "").replace(/\s+/g, " ").trim();
+  const nombre = (resumen && resumen !== "…" ? `${r.autor}: ${resumen}` : r.autor).slice(0, 90) || "Hilo";
+  const res = await llamar(`${API}/channels/${c.channel_id}/messages/${r.discord_id}/threads`, {
+    method: "POST",
+    body: JSON.stringify({ name: nombre, auto_archive_duration: 10080 }),
+  });
+  let id: string;
+  if (res.ok) id = (await res.json()).id;
+  else {
+    const err = await res.json().catch(() => ({}));
+    if (err.code !== YA_HAY_HILO) throw new Error(`Discord ${res.status} al abrir el hilo: ${JSON.stringify(err).slice(0, 200)}`);
+    id = r.discord_id;
+  }
+  await db.from("publicaciones").update({ discord_hilo: id }).eq("id", raizId);
+  return id;
+}
+
+/** Manda por el webhook, dentro del hilo si lo hay (y lo desarchiva si hace falta). */
+async function mandar(c: CanalD, cuerpo: Record<string, unknown>, hilo: string | null): Promise<{ id: string }> {
+  if (!hilo) return porWebhook(c.webhook_url!, cuerpo);
+  let m: { id: string };
+  try {
+    m = await porWebhook(c.webhook_url!, cuerpo, hilo);
+  } catch (e) {
+    if (!(e instanceof Error) || !e.message.includes(String(ARCHIVADO))) throw e;
+    await json(await llamar(`${API}/channels/${hilo}`, { method: "PATCH", body: JSON.stringify({ archived: false }) }));
+    m = await porWebhook(c.webhook_url!, cuerpo, hilo);
+  }
+  await db.from("discord_en_hilo").upsert({ message_id: m.id, hilo });
+  return m;
+}
+
+/** «?thread_id=…» si ese mensaje de la web salió dentro de un hilo. */
+async function enQueHilo(mensaje: string): Promise<string> {
+  const { data } = await db.from("discord_en_hilo").select("hilo").eq("message_id", mensaje).maybeSingle();
+  return data?.hilo ? `?thread_id=${data.hilo}` : "";
 }
 
 /* ---------------------------------------------------------- utilidades ---- */
@@ -175,6 +240,72 @@ async function webhooks(canales: CanalD[]) {
   }
 }
 
+/** El mensaje de Discord de una publicación de la web (no las peticiones de tirada). */
+// deno-lint-ignore no-explicit-any
+async function textoDe(p: any, c: CanalD, nombres: Map<string, string>, enHilo = false): Promise<string> {
+  let texto: string;
+  // En una respuesta, `con` es a quién se suma al hilo.
+  const con = conQuien(p, nombres);
+  if (p.tipo === "pensamiento") {
+    // En cursiva entera solo si es una línea sin formato propio (si no, se rompería).
+    texto = /[\n*_]/.test(p.texto) ? conPrefijo("💭", p.texto) : `💭 *${p.texto}*`;
+  } else if (p.tipo === "charla" || p.tipo === "narracion") texto = con ? conPrefijo(`**${p.responde_a ? "Suma a" : "Con"} ${con}:**`, p.texto) : p.texto;
+  else texto = conPrefijo(`**[${NOMBRE_TIPO[p.tipo] ?? p.tipo}${con ? ` · ${p.responde_a ? "suma a" : "con"} ${con}` : ""}]**`, p.texto);
+  if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
+  // «Continuar» del máster: resultado y efectos sin cerrar el hilo.
+  if (p.tipo === "narracion" && p.resultado) texto = texto === "…" ? `**${RESULTADO[p.resultado] ?? p.resultado}**` : conPrefijo(`**${RESULTADO[p.resultado] ?? p.resultado}** ·`, texto);
+  for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
+    const cosas: string[] = [];
+    if (e.oro) cosas.push(`${e.oro > 0 ? "+" : "−"}${Math.abs(e.oro)} po`);
+    if (e.recibe.length) cosas.push(`recibe ${e.recibe.map((r) => `${r.item}${r.cantidad > 1 ? ` ×${r.cantidad}` : ""}${r.de ? ` (de ${r.de})` : ""}`).join(", ")}`);
+    if (cosas.length) texto += `\n-# ${e.nombre}: ${cosas.join(" · ")}`;
+  }
+  // Respuesta de un hilo de la app que en Discord sale suelta (sin hilo): se dice de cuál es.
+  if (p.responde_a && !enHilo) {
+    const { data: raiz } = await db.from("publicaciones").select("autor, texto, discord_id").eq("id", p.responde_a).maybeSingle();
+    if (raiz) {
+      const link = enlace(c, raiz.discord_id);
+      texto += `\n-# ↪ en el hilo de ${raiz.autor}: «${String(raiz.texto).slice(0, 60)}${String(raiz.texto).length > 60 ? "…" : ""}»${link ? ` ${link}` : ""}`;
+    }
+  }
+  if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
+  return texto;
+}
+
+/* Lo que se corrigió en la web (erratas): se cambia el mensaje que ya salió.
+   Si el texto ya no cabe en un mensaje, se cambia el primero y se dice. */
+async function ediciones(canales: CanalD[]) {
+  const { data } = await db.from("publicaciones").select("*").eq("editar_discord", true).eq("a_discord", false).order("id").limit(25);
+  const pubs = data ?? [];
+  const nombres = await nombresPJ(pubs.flatMap((p) => [p.destinatario, p.para, ...(p.con ?? [])]).filter(Boolean));
+  for (const p of pubs) {
+    const c = canales.find((x) => x.canal_id === p.canal_id);
+    if (c?.webhook_url && p.discord_id && p.origen !== "discord") {
+      const donde = await enQueHilo(p.discord_id);
+      let texto: string;
+      if (p.tipo === "peticion") {
+        // La petición: solo cambia la línea de texto del máster (la segunda).
+        const r = await llamar(`${c.webhook_url}/messages/${p.discord_id}${donde}`, { method: "GET" }, false);
+        if (!r.ok) texto = "";
+        else {
+          const lineas = String((await r.json()).content ?? "").split("\n");
+          const pie = lineas.filter((l) => l.startsWith("-# "));
+          texto = [lineas[0], ...(p.texto && p.texto !== "Tira." ? [p.texto] : []), ...pie].join("\n");
+        }
+      } else texto = await textoDe(p, c, nombres, donde !== "");
+      if (texto) {
+        const partes = trozos(texto);
+        const contenido = partes.length > 1 ? `${partes[0]}\n-# (sigue en la web)` : partes[0];
+        const r = await llamar(`${c.webhook_url}/messages/${p.discord_id}${donde}`, {
+          method: "PATCH", body: JSON.stringify({ content: contenido, allowed_mentions: { parse: [] } }),
+        }, false);
+        if (!r.ok && r.status !== 404) throw new Error(`Discord ${r.status} al editar`);
+      }
+    }
+    await db.from("publicaciones").update({ editar_discord: false }).eq("id", p.id);
+  }
+}
+
 async function publicaciones(canales: CanalD[]) {
   const { data } = await db.from("publicaciones").select("*").eq("a_discord", true).order("id").limit(25);
   const pubs = data ?? [];
@@ -195,12 +326,13 @@ async function publicaciones(canales: CanalD[]) {
       if (p.cd_visible && p.cd !== null) partes.push(` · CD ${p.cd}`);
       const lineas = [partes.join("") + "."];
       if (p.texto && p.texto !== "Tira.") lineas.push(p.texto);
-      lineas.push("-# Escribe «tiro» en este canal, o pulsa Tirar en la web.");
-      const m = await porWebhook(c.webhook_url, {
+      const hilo = p.responde_a ? await hiloDe(c, p.responde_a) : null;
+      lineas.push(`-# Escribe «tiro» ${hilo ? "aquí" : "en este canal"}, o pulsa Tirar en la web.`);
+      const m = await mandar(c, {
         username: "El máster",
         content: lineas.join("\n"),
         allowed_mentions: { users: d?.discord_id ? [d.discord_id] : [] },
-      });
+      }, hilo);
       await db.from("publicaciones").update({ a_discord: false, discord_id: m.id }).eq("id", p.id);
       continue;
     }
@@ -209,37 +341,13 @@ async function publicaciones(canales: CanalD[]) {
       await db.from("publicaciones").update({ a_discord: false }).eq("id", p.id);
       continue;
     }
-    let texto: string;
-    // En una respuesta, `con` es a quién se suma al hilo.
-    const con = conQuien(p, nombres);
-    if (p.tipo === "pensamiento") {
-      // En cursiva entera solo si es una línea sin formato propio (si no, se rompería).
-      texto = /[\n*_]/.test(p.texto) ? conPrefijo("💭", p.texto) : `💭 *${p.texto}*`;
-    } else if (p.tipo === "charla" || p.tipo === "narracion") texto = con ? conPrefijo(`**${p.responde_a ? "Suma a" : "Con"} ${con}:**`, p.texto) : p.texto;
-    else texto = conPrefijo(`**[${NOMBRE_TIPO[p.tipo] ?? p.tipo}${con ? ` · ${p.responde_a ? "suma a" : "con"} ${con}` : ""}]**`, p.texto);
-    if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
-    // «Continuar» del máster: resultado y efectos sin cerrar el hilo.
-    if (p.tipo === "narracion" && p.resultado) texto = texto === "…" ? `**${RESULTADO[p.resultado] ?? p.resultado}**` : conPrefijo(`**${RESULTADO[p.resultado] ?? p.resultado}** ·`, texto);
-    for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
-      const cosas: string[] = [];
-      if (e.oro) cosas.push(`${e.oro > 0 ? "+" : "−"}${Math.abs(e.oro)} po`);
-      if (e.recibe.length) cosas.push(`recibe ${e.recibe.map((r) => `${r.item}${r.cantidad > 1 ? ` ×${r.cantidad}` : ""}${r.de ? ` (de ${r.de})` : ""}`).join(", ")}`);
-      if (cosas.length) texto += `\n-# ${e.nombre}: ${cosas.join(" · ")}`;
-    }
-    // Respuesta dentro de un hilo de la app: en Discord sale suelta, así que se dice de cuál es.
-    if (p.responde_a) {
-      const { data: raiz } = await db.from("publicaciones").select("autor, texto, discord_id").eq("id", p.responde_a).maybeSingle();
-      if (raiz) {
-        const link = enlace(c, raiz.discord_id);
-        texto += `\n-# ↪ en el hilo de ${raiz.autor}: «${String(raiz.texto).slice(0, 60)}${String(raiz.texto).length > 60 ? "…" : ""}»${link ? ` ${link}` : ""}`;
-      }
-    }
-    if (p.estado === "pendiente") texto += "\n-# ⏳ espera al máster";
+    const hilo = p.responde_a ? await hiloDe(c, p.responde_a) : null;
+    const texto = await textoDe(p, c, nombres, !!hilo);
     let primero: string | null = null;
     // Lo de un jugador sale con el retrato de su personaje; lo del máster o un PNJ, sin él.
     const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
     for (const t of trozos(texto)) {
-      const m = await porWebhook(c.webhook_url, { username: usuario(p.autor), content: t, ...(cara ? { avatar_url: cara } : {}) });
+      const m = await mandar(c, { username: usuario(p.autor), content: t, ...(cara ? { avatar_url: cara } : {}) }, hilo);
       primero ??= m.id;
     }
     await db.from("publicaciones").update({ a_discord: false, discord_id: primero }).eq("id", p.id);
@@ -259,9 +367,10 @@ async function imagenes(canales: CanalD[]) {
       continue;
     }
     let nota = "";
+    const hilo = p.responde_a ? await hiloDe(c, p.responde_a) : null;
     const suya = enlace(c, p.discord_id);
-    if (suya) nota = `-# 📷 de este mensaje: ${suya}`;
-    else if (p.responde_a) {
+    if (suya && !hilo) nota = `-# 📷 de este mensaje: ${suya}`;
+    else if (p.responde_a && !hilo) {
       const { data: raiz } = await db.from("publicaciones").select("autor, texto, discord_id").eq("id", p.responde_a).maybeSingle();
       if (raiz) {
         const link = enlace(c, raiz.discord_id);
@@ -269,12 +378,12 @@ async function imagenes(canales: CanalD[]) {
       }
     }
     const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
-    const m = await porWebhook(c.webhook_url, {
+    const m = await mandar(c, {
       username: usuario(p.autor),
       ...(cara ? { avatar_url: cara } : {}),
       ...(nota ? { content: nota } : {}),
       embeds: [{ image: { url } }],
-    });
+    }, hilo);
     await db.from("imagenes_pub").update({ a_discord: false, discord_id: m.id }).eq("id", im.id);
   }
 }
@@ -292,12 +401,15 @@ async function resoluciones(canales: CanalD[]) {
       // Sale a nombre del personaje que ha tirado, con su retrato.
       const quien = (await nombresPJ([p.para])).get(p.para) ?? "Alguien";
       const cara = await avatar(p.para);
-      await porWebhook(c.webhook_url, { username: usuario(quien), content: lineaDados(p), ...(cara ? { avatar_url: cara } : {}) });
+      const hilo = p.responde_a ? await hiloDe(c, p.responde_a) : null;
+      await mandar(c, { username: usuario(quien), content: lineaDados(p), ...(cara ? { avatar_url: cara } : {}) }, hilo);
       await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
       continue;
     }
     const titulo = p.estado === "rechazada" ? "Rechazada" : RESULTADO[p.resultado] ?? "Resuelta";
-    const link = enlace(c, p.discord_id);
+    // En el hilo, si ya lo hay; si no, suelta en el canal, con el enlace al mensaje.
+    const hilo = p.discord_hilo ? await hiloDe(c, p.id) : null;
+    const link = hilo ? null : enlace(c, p.discord_id);
     const lineas = [`**${titulo}** · ${p.autor}${p.cd !== null && p.tirada !== null ? ` · ${p.tirada} contra CD ${p.cd}` : ""}${link ? ` · ${link}` : ""}`];
     if (p.respuesta_dm) lineas.push(...String(p.respuesta_dm).split("\n").map((l: string) => `> ${l}`));
     for (const e of (p.efectos ?? []) as { nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] }[]) {
@@ -306,7 +418,7 @@ async function resoluciones(canales: CanalD[]) {
       if (e.recibe.length) cosas.push(`recibe ${e.recibe.map((r) => `${r.item}${r.cantidad > 1 ? ` ×${r.cantidad}` : ""}${r.de ? ` (de ${r.de})` : ""}`).join(", ")}`);
       if (cosas.length) lineas.push(`-# ${e.nombre}: ${cosas.join(" · ")}`);
     }
-    for (const t of trozos(lineas.join("\n"))) await porWebhook(c.webhook_url, { username: "El máster", content: t });
+    for (const t of trozos(lineas.join("\n"))) await mandar(c, { username: "El máster", content: t }, hilo);
     await db.from("publicaciones").update({ resolucion_a_discord: false }).eq("id", p.id);
   }
 }
@@ -371,8 +483,9 @@ async function borrados(canales: CanalD[]) {
   for (const b of data ?? []) {
     const c = canales.find((x) => x.canal_id === b.canal_id);
     if (c?.webhook_url) {
-      const r = await llamar(`${c.webhook_url}/messages/${b.message_id}`, { method: "DELETE" }, false);
+      const r = await llamar(`${c.webhook_url}/messages/${b.message_id}${await enQueHilo(b.message_id)}`, { method: "DELETE" }, false);
       if (!r.ok && r.status !== 404) throw new Error(`Discord ${r.status} al borrar`);
+      await db.from("discord_en_hilo").delete().eq("message_id", b.message_id);
     }
     await db.from("discord_borrar").delete().eq("id", b.id);
   }
@@ -385,6 +498,120 @@ type Mensaje = {
   attachments?: { url: string; filename: string }[];
 };
 
+type Raiz = { id: number; estado: string; privado: boolean; discord_id: string | null; discord_hilo: string | null; discord_hilo_leido: string | null };
+const CERRADO = ["resuelta", "rechazada", "vista"];
+// Lo que se puede contestar en un hilo (como responder_hilo en la web).
+const DE_RESPUESTA = ["pensamiento", "charla", "accion", "comercio", "entrenamiento", "artesania", "profesion", "investigar"];
+
+/** Un mensaje escrito en Discord, a la crónica. `raiz`: el hilo de la app en cuyo hilo de Discord se escribió. */
+async function procesar(msg: Mensaje, c: CanalD, raiz: Raiz | null) {
+  if (msg.webhook_id || msg.author.bot || (msg.type !== 0 && msg.type !== 19)) return;
+  const campana = c.canales.campana_id;
+  const visible = msg.author.global_name || msg.author.username;
+  await db.from("discord_autores").upsert(
+    { discord_id: msg.author.id, campana_id: campana, nombre: visible, visto_at: new Date().toISOString() },
+    { onConflict: "discord_id,campana_id" },
+  );
+  const adjuntos = (msg.attachments ?? []).map((a) => a.url).join("\n");
+  const crudo = [msg.content, adjuntos].filter(Boolean).join("\n").trim();
+  if (!crudo) return;
+
+  const { data: yo } = await db.from("discord_autores").select("jugador_id").eq("discord_id", msg.author.id).eq("campana_id", campana).maybeSingle();
+  const jugador = yo?.jugador_id ?? null;
+  const abierto = raiz && !CERRADO.includes(raiz.estado) ? raiz : null;
+
+  // «tiro»: tira la petición más antigua que el máster le tiene pendiente (en este hilo, si es en un hilo).
+  if (jugador && /^\s*(tiro|tirar|tiro el dado|🎲)\s*[.!]*\s*$/i.test(crudo)) {
+    let q = db.from("publicaciones").select("id")
+      .eq("canal_id", c.canal_id).eq("tipo", "peticion").eq("para", jugador).is("tirada", null);
+    if (abierto) q = q.eq("responde_a", abierto.id);
+    const { data: pet } = await q.order("id").limit(1).maybeSingle();
+    if (pet) {
+      // Tira la base de datos; el resultado sale en Discord en el paso de resoluciones.
+      const { error } = await db.rpc("tirar_peticion", { p_jugador: jugador, p_id: pet.id });
+      if (error) await mandar(c, { username: "Dados", content: `No se ha podido tirar: ${error.message}` }, abierto?.discord_hilo ?? null);
+      return;
+    }
+  }
+
+  const x = interpretar(crudo);
+  let destinatario: string | null = null;
+  for (const men of msg.mentions ?? []) {
+    const { data: d } = await db.from("discord_autores").select("jugador_id").eq("discord_id", men.id).eq("campana_id", campana).maybeSingle();
+    if (d?.jugador_id && d.jugador_id !== jugador) { destinatario = d.jugador_id; break; }
+  }
+  if (x.tipo === "trueque" && !destinatario) x.tipo = "comercio";
+  if (x.tipo === "entre_pj" && !destinatario) x.tipo = "accion";
+  // Decide el máster: lo que no es hablar o pensar le espera. Los jugadores no tiran por su
+  // cuenta (las tiradas las pide el máster); "prueba:" es una intención como cualquier otra.
+  if (x.tipo === "prueba") x.tipo = "accion";
+  const autor = jugador ? (await nombresPJ([jugador])).get(jugador) ?? visible : visible;
+  const comun = {
+    canal_id: c.canal_id,
+    jugador_id: jugador,
+    autor: autor.slice(0, 80),
+    texto: (x.texto || crudo).slice(0, 4000),
+    que: null,
+    origen: "discord",
+    discord_id: msg.id,
+    created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
+  };
+
+  if (abierto) {
+    // Dentro del hilo: una respuesta al hilo de la app.
+    const tipo = DE_RESPUESTA.includes(x.tipo) ? x.tipo : "accion";
+    const { data: nueva } = await db.from("publicaciones").upsert(
+      { ...comun, tipo, responde_a: abierto.id, privado: abierto.privado, estado: "libre" },
+      { onConflict: "discord_id", ignoreDuplicates: true },
+    ).select("id");
+    // Le toca al máster si es una intención o si el máster ya lleva el hilo (como en la web).
+    if (nueva?.length && jugador && abierto.estado === "libre") {
+      const { count } = await db.from("publicaciones").select("id", { count: "exact", head: true }).eq("responde_a", abierto.id).eq("origen", "master");
+      if (!["pensamiento", "charla"].includes(tipo) || (count ?? 0) > 0) {
+        await db.from("publicaciones").update({ estado: "pendiente" }).eq("id", abierto.id).eq("estado", "libre");
+        abierto.estado = "pendiente";
+      }
+    }
+    return;
+  }
+
+  // En el canal (o en el hilo de algo ya cerrado): una publicación nueva.
+  const pide = !!jugador && !["pensamiento", "charla"].includes(x.tipo);
+  await db.from("publicaciones").upsert(
+    { ...comun, tipo: x.tipo, destinatario, estado: pide ? "pendiente" : "libre" },
+    { onConflict: "discord_id", ignoreDuplicates: true },
+  );
+}
+
+/* Lo escrito dentro de los hilos de Discord abiertos sobre una raíz de la app
+   (los abre la app al contestar, o alguien en Discord sobre el mensaje). */
+async function hilos(canales: CanalD[]) {
+  const activos = canales.filter((x) => x.canales.activo && x.guild_id);
+  for (const guild of new Set(activos.map((x) => x.guild_id!))) {
+    const { threads } = await json<{ threads: { id: string; parent_id: string; last_message_id: string | null }[] }>(
+      await llamar(`${API}/guilds/${guild}/threads/active`),
+    );
+    for (const t of threads ?? []) {
+      const c = activos.find((x) => x.channel_id === t.parent_id);
+      if (!c) continue;
+      const { data: raices } = await db.from("publicaciones")
+        .select("id, estado, privado, discord_id, discord_hilo, discord_hilo_leido")
+        .eq("canal_id", c.canal_id).is("responde_a", null)
+        .or(`discord_hilo.eq.${t.id},discord_id.eq.${t.id}`).limit(1);
+      const raiz = (raices?.[0] ?? null) as Raiz | null;
+      if (!raiz) continue;
+      if (!raiz.discord_hilo) await db.from("publicaciones").update({ discord_hilo: t.id }).eq("id", raiz.id);
+      raiz.discord_hilo = t.id;
+      const desde = raiz.discord_hilo_leido ?? t.id;
+      if (!t.last_message_id || BigInt(t.last_message_id) <= BigInt(desde)) continue; // nada nuevo
+      const msgs = (await json<Mensaje[]>(await llamar(`${API}/channels/${t.id}/messages?limit=50&after=${desde}`)))
+        .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+      for (const msg of msgs) await procesar(msg, c, raiz);
+      if (msgs.length) await db.from("publicaciones").update({ discord_hilo_leido: msgs[msgs.length - 1].id }).eq("id", raiz.id);
+    }
+  }
+}
+
 async function leer(canales: CanalD[]) {
   for (const c of canales.filter((x) => x.canales.activo)) {
     if (!c.ultimo_mensaje) {
@@ -395,62 +622,7 @@ async function leer(canales: CanalD[]) {
     }
     const msgs = (await json<Mensaje[]>(await llamar(`${API}/channels/${c.channel_id}/messages?limit=50&after=${c.ultimo_mensaje}`)))
       .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
-    const campana = c.canales.campana_id;
-    for (const msg of msgs) {
-      if (msg.webhook_id || msg.author.bot || (msg.type !== 0 && msg.type !== 19)) continue;
-      const visible = msg.author.global_name || msg.author.username;
-      await db.from("discord_autores").upsert(
-        { discord_id: msg.author.id, campana_id: campana, nombre: visible, visto_at: new Date().toISOString() },
-        { onConflict: "discord_id,campana_id" },
-      );
-      const adjuntos = (msg.attachments ?? []).map((a) => a.url).join("\n");
-      const crudo = [msg.content, adjuntos].filter(Boolean).join("\n").trim();
-      if (!crudo) continue;
-
-      const { data: yo } = await db.from("discord_autores").select("jugador_id").eq("discord_id", msg.author.id).eq("campana_id", campana).maybeSingle();
-      const jugador = yo?.jugador_id ?? null;
-
-      // «tiro»: tira la petición más antigua que el máster le tiene pendiente en este canal.
-      if (jugador && /^\s*(tiro|tirar|tiro el dado|🎲)\s*[.!]*\s*$/i.test(crudo)) {
-        const { data: pet } = await db.from("publicaciones").select("id")
-          .eq("canal_id", c.canal_id).eq("tipo", "peticion").eq("para", jugador).is("tirada", null)
-          .order("id").limit(1).maybeSingle();
-        if (pet) {
-          // Tira la base de datos; el resultado sale en Discord en el paso de resoluciones.
-          const { error } = await db.rpc("tirar_peticion", { p_jugador: jugador, p_id: pet.id });
-          if (error) await porWebhook(c.webhook_url!, { username: "Dados", content: `No se ha podido tirar: ${error.message}` });
-          continue;
-        }
-      }
-
-      const x = interpretar(crudo);
-      let destinatario: string | null = null;
-      for (const men of msg.mentions ?? []) {
-        const { data: d } = await db.from("discord_autores").select("jugador_id").eq("discord_id", men.id).eq("campana_id", campana).maybeSingle();
-        if (d?.jugador_id && d.jugador_id !== jugador) { destinatario = d.jugador_id; break; }
-      }
-      if (x.tipo === "trueque" && !destinatario) x.tipo = "comercio";
-      if (x.tipo === "entre_pj" && !destinatario) x.tipo = "accion";
-      // Decide el máster: lo que no es hablar o pensar le espera. Los jugadores no tiran por su
-      // cuenta (las tiradas las pide el máster); "prueba:" es una intención como cualquier otra.
-      if (x.tipo === "prueba") x.tipo = "accion";
-      const pide = !!jugador && !["pensamiento", "charla"].includes(x.tipo);
-      const autor = jugador ? (await nombresPJ([jugador])).get(jugador) ?? visible : visible;
-
-      await db.from("publicaciones").upsert({
-        canal_id: c.canal_id,
-        jugador_id: jugador,
-        autor: autor.slice(0, 80),
-        tipo: x.tipo,
-        texto: (x.texto || crudo).slice(0, 4000),
-        destinatario,
-        que: null,
-        estado: pide ? "pendiente" : "libre",
-        origen: "discord",
-        discord_id: msg.id,
-        created_at: new Date(Number((BigInt(msg.id) >> 22n) + 1420070400000n)).toISOString(),
-      }, { onConflict: "discord_id", ignoreDuplicates: true });
-    }
+    for (const msg of msgs) await procesar(msg, c, null);
     const ultimo = msgs.length ? msgs[msgs.length - 1].id : c.ultimo_mensaje;
     await db.from("canales_discord").update({ ultimo_mensaje: ultimo, leido_at: new Date().toISOString() }).eq("canal_id", c.canal_id);
   }
@@ -474,8 +646,8 @@ Deno.serve(async (req) => {
     const { data } = await db.from("canales_discord").select("canal_id, channel_id, guild_id, webhook_url, ultimo_mensaje, canales(campana_id, nombre, tablon, activo)");
     const canales = (data ?? []) as unknown as CanalD[];
     const pasos: [string, (c: CanalD[]) => Promise<void>][] = [
-      ["webhooks", webhooks], ["publicaciones", publicaciones], ["imagenes", imagenes], ["resoluciones", resoluciones],
-      ["misiones", misiones], ["borrados", borrados], ["leer", leer],
+      ["webhooks", webhooks], ["publicaciones", publicaciones], ["ediciones", ediciones], ["imagenes", imagenes], ["resoluciones", resoluciones],
+      ["misiones", misiones], ["borrados", borrados], ["leer", leer], ["hilos", hilos],
     ];
     for (const [nombre, paso] of pasos) {
       try {

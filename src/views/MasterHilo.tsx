@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
@@ -33,6 +33,9 @@ import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto } from "../components/TextoDiscord";
 import { ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { useCanales } from "./Cronica";
+
+// El catálogo del Manual básico se descarga solo al abrirlo.
+const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
 
 /* Un hilo desde el despacho: todo en orden y, debajo, lo que el máster puede
    hacer con él. Decide el máster: pide tiradas (a uno o a varios), contesta,
@@ -77,7 +80,9 @@ function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Ju
       </div>
       {parte.objetos.map((o, i) => (
         <div key={i} className="item-cabeza">
-          <input className="campo" placeholder="Objeto que recibe" value={o.item} onChange={(e) => setObj(i, { item: e.target.value })} />
+          {/* Del catálogo: con su nombre inglés, Foundry lo crea con sus estadísticas. Al escribir encima, deja de serlo. */}
+          {o.ingles && <span className="del-manual" title={`Del Manual básico (${o.ingles}): en Foundry, con sus estadísticas`}>📖</span>}
+          <input className="campo" placeholder="Objeto que recibe" value={o.item} onChange={(e) => setObj(i, { item: e.target.value, ingles: undefined, notas: undefined })} />
           <input className="campo cifra total" type="number" min={1} value={o.cantidad} onChange={(e) => setObj(i, { cantidad: Math.max(1, Number(e.target.value) || 1) })} />
           <button type="button" className="quitar" title="Quitar" onClick={() => cambiar({ ...parte, objetos: parte.objetos.filter((_, j) => j !== i) })}>×</button>
         </div>
@@ -85,6 +90,18 @@ function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Ju
       <button type="button" className="boton chico secundario" onClick={() => cambiar({ ...parte, objetos: [...parte.objetos, { item: "", cantidad: 1 }] })}>
         + Objeto nuevo
       </button>
+      <details className="traspasos">
+        <summary className="etiqueta">📖 Del Manual básico (arma, armadura, objeto maravilloso, poción…)</summary>
+        <Suspense fallback={<p className="nota">Cargando…</p>}>
+          <SelectorEquipo
+            recompensa
+            pequeno={false}
+            oro={quien.oro}
+            ocupado={false}
+            onAnadir={(e) => cambiar({ ...parte, objetos: [...parte.objetos, { item: e.nombre, cantidad: e.cantidad, notas: e.notas || undefined, ingles: e.ingles }] })}
+          />
+        </Suspense>
+      </details>
       {otros.map((o) => <Traspasos key={o.id} de={o} parte={parte} cambiar={cambiar} />)}
     </fieldset>
   );

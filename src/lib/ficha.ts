@@ -147,7 +147,8 @@ export const CORTO: Record<Atributo, string> = { fue: "FUE", des: "DES", con: "C
 
 /** Lo que se guarda de cada habilidad. total lo calcula conTotales(); null = sin rangos y solo entrenada. */
 /** raza / rasgo: bonificadores que pone el asistente (racial, o de un rasgo de clase como el conocimiento de bardo). */
-export type DatosHabilidad = { rangos?: number; clase?: boolean; otros?: number; raza?: number; rasgo?: number; detalle?: string; base?: string; total?: number | null };
+/** nombre y at: solo en las habilidades propias que no son del catálogo (las creadas a mano en Foundry, «Ligar»). */
+export type DatosHabilidad = { rangos?: number; clase?: boolean; otros?: number; raza?: number; rasgo?: number; detalle?: string; base?: string; total?: number | null; nombre?: string; at?: Atributo };
 
 /** Penalizador de armadura (clave de primer nivel; no está en ESQUEMA, así que el jugador no lo ve). */
 export const PENALIZADOR = "penalizador_armadura";

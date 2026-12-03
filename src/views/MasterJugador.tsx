@@ -482,6 +482,9 @@ function TablaHabilidades({ titulo, datos, poner, ojo, quitarRevelado }: {
 
   // Entradas antiguas o ajenas al catálogo: se conservan, pero no se editan aquí.
   const ajenas = Object.keys(hab).filter((k) => !defHabilidad(k, hab[k] as DatosHabilidad));
+  // Las propias («Ligar»), creadas a mano en Foundry, traen su nombre.
+  const propias = ajenas.filter((k) => esObjeto(hab[k]) && typeof (hab[k] as DatosHabilidad).nombre === "string");
+  const viejas = ajenas.filter((k) => !propias.includes(k));
 
   return (
     <section className="pagina">
@@ -503,7 +506,15 @@ function TablaHabilidades({ titulo, datos, poner, ojo, quitarRevelado }: {
       </div>
       {HABILIDADES.flatMap((def) => [fila(def.clave, def, false), ...(def.abierta ? copiasDe(def.clave, hab).map((k) => fila(k, def, true)) : [])])}
       <p className="nota">E: solo entrenada (sin rangos no se puede usar). A: le resta el penalizador de armadura. Total = rangos + atributo + 3 si es de clase y tiene rangos + otros + bonificadores de raza y de rasgos.</p>
-      {ajenas.length > 0 && <p className="nota">Hay {ajenas.length} habilidades antiguas guardadas fuera de la tabla: {ajenas.join(", ")}.</p>}
+      {propias.length > 0 && (
+        <p className="nota">
+          Propias, de Foundry (se cambian allí): {propias.map((k) => {
+            const h = hab[k] as DatosHabilidad;
+            return `${h.nombre} ${typeof h.total === "number" ? conSigno(h.total) : "—"}`;
+          }).join(" · ")}.
+        </p>
+      )}
+      {viejas.length > 0 && <p className="nota">Hay {viejas.length} habilidades antiguas guardadas fuera de la tabla: {viejas.join(", ")}.</p>}
     </section>
   );
 }

@@ -246,9 +246,10 @@ type Categoria = (typeof CATEGORIAS)[number]["clave"];
 /** ingles: el nombre inglés del objeto base, para que el módulo de Foundry lo encuentre en sus compendios. */
 export type EquipoElegido = { nombre: string; notas: string; precio: number; cantidad: number; visible: boolean; cobrar: boolean; ingles?: string };
 
-/** Armas, armaduras, escudos y objetos maravillosos del Manual básico para el petate. */
-export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir }: {
-  pequeno: boolean; oro: number; ocupado: boolean; onAnadir: (e: EquipoElegido) => void;
+/** Armas, armaduras, escudos y objetos maravillosos del Manual básico para el petate.
+    `recompensa`: para el reparto de una escena (sin «lo ve el jugador» ni «cobrar»). */
+export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir, recompensa = false }: {
+  pequeno: boolean; oro: number; ocupado: boolean; onAnadir: (e: EquipoElegido) => void; recompensa?: boolean;
 }) {
   const [cat, setCat] = useState<Categoria>("marcial");
   const [clave, setClave] = useState("");
@@ -344,17 +345,17 @@ export function SelectorEquipo({ pequeno, oro, ocupado, onAnadir }: {
               <label className="casilla-linea">Cantidad <input className="campo cifra corto" type="number" min={1} max={999} value={cantidad} onChange={(e) => setCantidad(Math.max(1, Math.floor(Number(e.target.value)) || 1))} /></label>
             </div>
           )}
-          <div className="fila">
+          {!recompensa && <div className="fila">
             <label className="casilla-linea"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Lo ve el jugador</label>
             <label className="casilla-linea"><input type="checkbox" checked={cobrar} onChange={(e) => setCobrar(e.target.checked)} /> Cobrar {po(total)}{cobrar && total > oro ? " (no le llega)" : ""}</label>
-          </div>
+          </div>}
           <div className="fila">
             <span />
             <button type="button" className="boton chico" disabled={ocupado || (cobrar && total > oro)} onClick={() => {
-              onAnadir({ nombre: desc.nombre, notas: desc.notas, precio: total, cantidad: porUnidades ? cantidad : 1, visible, cobrar, ingles: (arma ?? armadura ?? maravilloso ?? pocion ?? mundano)?.ingles });
+              onAnadir({ nombre: desc.nombre, notas: desc.notas, precio: total, cantidad: porUnidades ? cantidad : 1, visible: recompensa || visible, cobrar: !recompensa && cobrar, ingles: (arma ?? armadura ?? maravilloso ?? pocion ?? mundano)?.ingles });
               setClave(""); setProps([]); setCalidad("normal"); setCantidad(1);
             }}>
-              Añadir al equipo
+              {recompensa ? "Añadir a lo que recibe" : "Añadir al equipo"}
             </button>
           </div>
         </>

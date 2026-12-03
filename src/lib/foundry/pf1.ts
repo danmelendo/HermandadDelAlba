@@ -11,7 +11,7 @@
    Lo que no está en la ficha (los objetos) va aparte, al petate.
    Todo es defensivo: un campo que falta se queda sin poner, nunca rompe.
    ============================================================================= */
-import { conTotales, defHabilidad, esObjeto, HABILIDADES, modificador, PENALIZADOR, type DatosHabilidad, type Item } from "../ficha";
+import { conTotales, defHabilidad, esObjeto, HABILIDADES, modificador, PENALIZADOR, type Atributo, type DatosHabilidad, type Item } from "../ficha";
 
 type Obj = Record<string, unknown>;
 const o = (v: unknown): Obj => (esObjeto(v) ? v : {});
@@ -266,6 +266,18 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
       poner(nuestro, s, pf1);
     }
   }
+  // Habilidades propias, creadas a mano en Foundry («Ligar»): con su nombre, su
+  // atributo y el total de Foundry (no son del catálogo: conTotales las deja como vienen).
+  Object.entries(skills).forEach(([k, v]) => {
+    const s = o(v);
+    const nombreHab = txt(s.name);
+    if (k in HAB_PF1 || !nombreHab) return;
+    const at = ATRIBUTOS.find(([en]) => en === txt(s.ability))?.[1] as Atributo | undefined;
+    const rangos = num(s.rank) ?? 0;
+    habilidades[claveNombre("propia", nombreHab, Object.keys(habilidades).length)] = {
+      nombre: nombreHab, rangos, clase: s.cs === true, total: num(s.mod), ...(at ? { at } : {}),
+    };
+  });
 
   /* ---- listas: dotes, rasgos, raciales, conjuros */
   const lista = (prefijo: string, filtro: (i: Obj) => boolean, extra?: (i: Obj) => Partial<Item>) => {
@@ -344,6 +356,9 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     dotes,
     conjuros,
     [PENALIZADOR]: penArmadura,
+    // Versión del conversor (clave oculta): con 2 o más ya trae las habilidades propias,
+    // y fusionar_ficha_foundry deja de conservar las viejas.
+    conversor: 2,
   };
   const bio = textoPlano(o(det.biography).value);
   if (bio) ficha.trasfondo = bio;

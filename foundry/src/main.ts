@@ -15,21 +15,20 @@
      jugador los ve en la app (solo lectura).
    · Tablón: los encargos del módulo «HDA - Tablón de misiones» se clavan en el
      tablón de la app (los disponibles y los en curso); se editan en Foundry.
-   · Objetos creados en la app: se buscan en los compendios (por el nombre
-     español de Babele o por el inglés del Manual básico) y se crean copiando
-     el del compendio, con sus estadísticas. Si no se encuentran, como objeto
-     genérico con su nombre.
+   · Objetos creados en la app: se buscan en los compendios (objetos.ts: por el
+     nombre español de Babele o por el inglés del Manual básico; las pociones,
+     desde su conjuro) y se crean copiando el del compendio, con sus
+     estadísticas y sus cambios. Si no se encuentran, como objeto genérico.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
 import { cofres, esAlmacen, ESPACIOS, piles } from "./cofres";
 import { AJUSTE_TABLON, misionesFoundry } from "./tablon";
+import { datosDeObjeto } from "./objetos";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-// Primero los compendios de pf1 con objetos; luego cualquier otro de objetos (módulos).
-const PACKS = ["pf1.weapons-and-ammo", "pf1.armors-and-shields", "pf1.items"];
 
 type Obj = Record<string, any>;
 type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "cambiar_objeto" | "borrar_objeto"; datos: Obj };
@@ -37,7 +36,6 @@ type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "camb
 const log = (...a: unknown[]) => console.log(`${MOD} |`, ...a);
 const clave = (): string => (game.settings.get(MOD, "clave") ?? "").trim();
 const soyQuienSincroniza = () => game.user?.isGM && (game.users.activeGM?.id ?? game.user.id) === game.user.id;
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 async function rpc(fn: string, args: Obj): Promise<any> {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -94,28 +92,6 @@ function programarCofres() {
 
 /* ------------------------------------------------------ aplicar la cola -- */
 
-/** Busca un objeto en los compendios: por el nombre (español, de Babele) o por el inglés. */
-async function buscarEnCompendios(nombre: string, ingles?: string | null): Promise<Obj | null> {
-  const base = nombre.replace(/\s*\+\d.*$/, "").replace(/\s+de gran calidad$/i, "").replace(/\s*\([^)]*\)\s*$/, "");
-  const buscados = new Set([norm(nombre), norm(base)]);
-  const en = ingles ? norm(ingles) : null;
-  const packs = [
-    ...PACKS.map((id) => game.packs.get(id)).filter(Boolean),
-    ...game.packs.filter((p: any) => p.documentName === "Item" && !PACKS.includes(p.collection)),
-  ];
-  for (const pack of packs) {
-    const index = await pack.getIndex({ fields: ["flags.babele.originalName"] });
-    const hit = index.find((e: any) => buscados.has(norm(e.name)))
-      ?? (en ? index.find((e: any) => norm(e.flags?.babele?.originalName ?? e.originalName ?? "") === en || norm(e.name) === en) : undefined);
-    if (hit) {
-      const doc = await pack.getDocument(hit._id);
-      log(`«${nombre}» → ${pack.collection} «${doc.name}»`);
-      return game.items.fromCompendium(doc);
-    }
-  }
-  return null;
-}
-
 /** El total de monedas de pf1 (pp, gp, sp, cp) en piezas de cobre. */
 const enCobre = (c: Obj | undefined) => ((c?.pp ?? 0) * 1000) + ((c?.gp ?? 0) * 100) + ((c?.sp ?? 0) * 10) + (c?.cp ?? 0);
 
@@ -146,17 +122,8 @@ async function aplicar(op: Op): Promise<string | null> {
 
   if (op.op === "crear_objeto") {
     const nombre = String(d.item);
-    const datos: Obj = (await buscarEnCompendios(nombre, d.ingles)) ?? { name: nombre, type: "loot", system: { subType: "misc" } };
-    datos.name = nombre;
-    datos.system = { ...(datos.system ?? {}), quantity: Math.max(1, Number(d.cantidad) || 1) };
-    const mejora = /\+(\d)/.exec(nombre);
-    if (mejora && (datos.type === "weapon" || datos.type === "equipment")) {
-      datos.system.masterwork = true;
-      if (datos.type === "weapon") datos.system.enh = Number(mejora[1]);
-      else datos.system.armor = { ...(datos.system.armor ?? {}), enh: Number(mejora[1]) };
-    } else if (/gran calidad/i.test(nombre)) {
-      datos.system.masterwork = true;
-    }
+    const { datos, de } = await datosDeObjeto(nombre, Math.max(1, Number(d.cantidad) || 1), d.ingles, d.notas);
+    log(de ? `«${nombre}» → ${de}` : `«${nombre}»: no está en los compendios; objeto genérico.`);
     const [creado] = await actor.createEmbeddedDocuments("Item", [datos]);
     return creado?.id ?? null;
   }

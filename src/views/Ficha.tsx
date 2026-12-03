@@ -4,7 +4,7 @@ import { useParams } from "@tanstack/react-router";
 import { fichaRevelada, type FichaDatos } from "../lib/api";
 import { Retrato } from "../components/Retrato";
 import { ImportarFoundry } from "../components/ImportarFoundry";
-import { copiasDe, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
+import { copiasDe, defHabilidad, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
 
 /* La ficha es del jugador: la trae de Foundry (o la rellena el máster) y la ve
@@ -141,10 +141,17 @@ function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
           /* Llegan solo las reveladas (con su total ya calculado). Si hay alguna,
              se pinta el catálogo entero y las demás quedan con "?". */
           const hab = esObjeto(f.habilidades) ? f.habilidades : {};
-          const filas = HABILIDADES.flatMap((def) => [
-            { k: def.clave, def },
-            ...(def.abierta ? copiasDe(def.clave, hab).map((k) => ({ k, def })) : []),
-          ]);
+          const filas = [
+            ...HABILIDADES.flatMap((def) => [
+              { k: def.clave, nombre: def.nombre },
+              ...(def.abierta ? copiasDe(def.clave, hab).map((k) => ({ k, nombre: def.nombre })) : []),
+            ]),
+            // Las propias, creadas a mano en Foundry («Ligar»), al final y por orden alfabético.
+            ...Object.entries(hab)
+              .filter(([k, v]) => esObjeto(v) && !defHabilidad(k, v as DatosHabilidad) && typeof (v as DatosHabilidad).nombre === "string")
+              .map(([k, v]) => ({ k, nombre: (v as DatosHabilidad).nombre! }))
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+          ];
           const alguna = filas.some(({ k }) => esObjeto(hab[k]));
           return (
             <Seccion key={s.clave} titulo={s.titulo} vacia={!alguna}>
@@ -152,12 +159,12 @@ function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
                 <p className="hueco">Nada apuntado.</p>
               ) : (
                 <ul className="habilidades">
-                  {filas.map(({ k, def }) => {
+                  {filas.map(({ k, nombre }) => {
                     const h = esObjeto(hab[k]) ? (hab[k] as DatosHabilidad) : null;
                     return (
                       <li key={k} className={h ? (h.clase ? "de-clase" : "") : "vacia"}>
                         <span className="hab-nombre">
-                          {def.nombre}
+                          {nombre}
                           {h?.detalle && <span className="tenue-inline"> ({h.detalle})</span>}
                           {h?.clase && <span className="hab-at" title="Habilidad de clase">clase</span>}
                         </span>
