@@ -8,6 +8,8 @@
    .json del Codex); el resto sí.
    ============================================================================= */
 
+import { limpiarEnlaces } from "../../src/lib/foundry/pf1";
+
 type Obj = Record<string, any>;
 export const CODEX = "sistema-informacion-biblioteca";
 const CATEGORIAS = ["book", "letter", "scroll", "map", "note"];
@@ -46,14 +48,28 @@ function normalizarHtml(html: string): string {
 
 const escaparRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Una página de imagen del diario: la imagen de fondo (sib-page-source-image) y, encima, lo que tenga escrito. */
+/** «@UUID[…]» sin etiqueta → con el nombre del documento, si Foundry lo encuentra (en la prueba fuera de Foundry, no). */
+function conNombres(html: string): string {
+  const buscar = (globalThis as any).fromUuidSync;
+  if (typeof buscar !== "function") return html;
+  return html.replace(/@UUID\[([^\]]+)\](?!\{)/g, (m, uuid: string) => {
+    try { const doc = buscar(uuid); return doc?.name ? `@UUID[${uuid}]{${doc.name}}` : m; } catch { return m; }
+  });
+}
+
+/** Una página: su HTML con las rutas normalizadas y los enlaces y tiradas de Foundry como texto. Las de imagen,
+    con la imagen de fondo (sib-page-source-image) y, encima, lo que tengan escrito. */
 function htmlDePagina(p: Obj): string {
-  const texto = normalizarHtml(String(p.text?.content ?? ""));
+  const texto = limpiarEnlaces(conNombres(normalizarHtml(String(p.text?.content ?? ""))));
   if (p.type !== "image" || !p.src) return texto;
   const src = normalizarRuta(p.src);
   const sinEsa = texto.replace(new RegExp(`<img[^>]*\\ssrc=["']${escaparRe(src)}["'][^>]*>`, "i"), "");
   return `<img class="sib-page-source-image" data-sib-source-page-image="true" src="${src}" alt="">${sinEsa}`;
 }
+
+/** Sin los bloques secretos de Foundry (<section class="secret">), que solo ve el máster. */
+const SECRETO = /<section\b[^>]*\bclass\s*=\s*["'][^"']*\bsecret\b[^"']*["'][^>]*>[\s\S]*?<\/section>/gi;
+const sinSecretos = (html: string) => html.replace(SECRETO, "");
 
 /** Los datos de un diario (toObject() o el .json del Codex) → el documento de la app. */
 export function docDesdeDatos(d: Obj, id: string, carpeta: string[], plantillaDefecto = ""): Obj {
@@ -66,14 +82,20 @@ export function docDesdeDatos(d: Obj, id: string, carpeta: string[], plantillaDe
     || plantillaDefecto || PLANTILLA_DEFECTO[categoria] || "";
   const paginas = [...(d.pages ?? [])]
     .sort((a: Obj, b: Obj) => (a.sort ?? 0) - (b.sort ?? 0))
-    .map((p: Obj, i: number) => ({
-      id: String(p._id ?? `p${i + 1}`),
-      nombre: String(p.name ?? ""),
-      tipo: String(p.type ?? "text"),
-      mostrar_titulo: p.flags?.[CODEX]?.showPageTitle !== false,
-      fondo: String(p.flags?.[CODEX]?.pageBackground ?? "parchment"),
-      html: p.type === "text" || p.type === "image" ? htmlDePagina(p) : "",
-    }));
+    .map((p: Obj, i: number) => {
+      const entero = p.type === "text" || p.type === "image" ? htmlDePagina(p) : "";
+      const publico = sinSecretos(entero);
+      return {
+        id: String(p._id ?? `p${i + 1}`),
+        nombre: String(p.name ?? ""),
+        tipo: String(p.type ?? "text"),
+        mostrar_titulo: p.flags?.[CODEX]?.showPageTitle !== false,
+        fondo: String(p.flags?.[CODEX]?.pageBackground ?? "parchment"),
+        html: publico,
+        // Con los secretos, solo si los había (get_codex no se lo da al jugador).
+        ...(publico !== entero ? { html_master: entero } : {}),
+      };
+    });
   return {
     id,
     titulo: String(d.name ?? "Sin título"),
@@ -97,7 +119,7 @@ export function docDesdeDatos(d: Obj, id: string, carpeta: string[], plantillaDe
 export function rutasDe(doc: Obj): string[] {
   const rutas = new Set<string>();
   for (const k of ["portada", "escena", "contraportada", "plantilla"]) if (doc[k]) rutas.add(doc[k]);
-  for (const p of doc.paginas ?? []) for (const m of String(p.html).matchAll(/\ssrc\s*=\s*(["'])(.*?)\1/gi)) rutas.add(m[2]);
+  for (const p of doc.paginas ?? []) for (const m of String(p.html_master ?? p.html).matchAll(/\ssrc\s*=\s*(["'])(.*?)\1/gi)) rutas.add(m[2]);
   return [...rutas].filter(esLocal);
 }
 

@@ -125,6 +125,28 @@ async function aplicar(op: Op): Promise<string | null> {
   }
 
   if (op.op === "crear_objeto") {
+    // Un documento del Codex dado en la app: el objeto como lo crea el Codex (con su journalId), así se lee
+    // desde el inventario también en Foundry.
+    const diario = d.codex ? game.journal.get(String(d.codex)) : null;
+    if (diario) {
+      const portada = diario.getFlag(CODEX, "libraryImages")?.cover;
+      const [creado] = await actor.createEmbeddedDocuments("Item", [{
+        name: String(d.item || diario.name),
+        type: "loot",
+        img: portada || `modules/${CODEX}/assets/codex-hda-default.svg`,
+        system: {
+          subType: "misc",
+          quantity: Math.max(1, Number(d.cantidad) || 1),
+          weight: { value: 0 },
+          price: 0,
+          carried: true,
+          description: { value: `Objeto vinculado a «${diario.name}» en Codex HDA. Úsalo desde el inventario para leerlo. Usos ilimitados; no se consume al leer.` },
+        },
+        flags: { [CODEX]: { journalId: diario.id, journalUuid: diario.uuid, documentType: diario.getFlag(CODEX, "documentType") ?? "note", uniqueCopy: false, itemAccessOnly: true } },
+      }]);
+      log(`«${diario.name}» (Codex) → ${actor.name}`);
+      return creado?.id ?? null;
+    }
     const nombre = String(d.item);
     const { datos, de } = await datosDeObjeto(nombre, Math.max(1, Number(d.cantidad) || 1), d.ingles, d.notas);
     log(de ? `«${nombre}» → ${de}` : `«${nombre}»: no está en los compendios; objeto genérico.`);

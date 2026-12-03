@@ -33,6 +33,7 @@ import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto } from "../components/TextoDiscord";
 import { ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { useCanales } from "./Cronica";
+import { ElegirCodex } from "../components/codex/ElegirCodex";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -82,7 +83,8 @@ function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Ju
         <div key={i} className="item-cabeza">
           {/* Del catálogo: con su nombre inglés, Foundry lo crea con sus estadísticas. Al escribir encima, deja de serlo. */}
           {o.ingles && <span className="del-manual" title={`Del Manual básico (${o.ingles}): en Foundry, con sus estadísticas`}>📖</span>}
-          <input className="campo" placeholder="Objeto que recibe" value={o.item} onChange={(e) => setObj(i, { item: e.target.value, ingles: undefined, notas: undefined })} />
+          {o.codex && <span className="del-manual" title="Documento del Codex: podrá leerlo en la app y en Foundry">📜</span>}
+          <input className="campo" placeholder="Objeto que recibe" value={o.item} onChange={(e) => setObj(i, { item: e.target.value, ingles: undefined, notas: o.codex ? o.notas : undefined })} />
           <input className="campo cifra total" type="number" min={1} value={o.cantidad} onChange={(e) => setObj(i, { cantidad: Math.max(1, Number(e.target.value) || 1) })} />
           <button type="button" className="quitar" title="Quitar" onClick={() => cambiar({ ...parte, objetos: parte.objetos.filter((_, j) => j !== i) })}>×</button>
         </div>
@@ -102,6 +104,7 @@ function EfectosDe({ quien, otros, parte, cambiar }: { quien: Jugador; otros: Ju
           />
         </Suspense>
       </details>
+      <ElegirCodex texto="Añadir" onElegir={(d) => cambiar({ ...parte, objetos: [...parte.objetos, { item: d.titulo, cantidad: 1, codex: d.id }] })} />
       {otros.map((o) => <Traspasos key={o.id} de={o} parte={parte} cambiar={cambiar} />)}
     </fieldset>
   );

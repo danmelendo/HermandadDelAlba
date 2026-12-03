@@ -16,7 +16,8 @@ export type Pnj = { id: number; canal_id: number; nombre: string; descripcion: s
 export type ConQuien = { id: string | null; nombre: string; pnj?: boolean };
 
 /** ingles: el nombre inglés del Manual básico (si sale del catálogo), para que Foundry lo encuentre en sus compendios. */
-export type ObjetoDado = { item: string; cantidad: number; notas?: string; ingles?: string };
+/** codex: un documento del Codex HDA (el objeto que lo es; en Foundry se crea vinculado a su diario). */
+export type ObjetoDado = { item: string; cantidad: number; notas?: string; ingles?: string; codex?: string };
 /** dentro_de: el objeto que lo contiene (la mochila); null = suelto. */
 export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null; dentro_de: number | null };
 export type Petate = { oro: number; items: ItemPetate[] };
@@ -120,8 +121,8 @@ export async function inventarioDe(jugadorId: string): Promise<ItemInventario[]>
 }
 
 /** ingles: nombre inglés del objeto base (del Manual básico), para encontrarlo en los compendios de Foundry. */
-export async function anadirItem(jugadorId: string, item: string, cantidad: number, notas: string | null = null, visible = true, ingles: string | null = null): Promise<void> {
-  ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible, ingles }));
+export async function anadirItem(jugadorId: string, item: string, cantidad: number, notas: string | null = null, visible = true, ingles: string | null = null, codex: string | null = null): Promise<void> {
+  ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible, ingles, codex_id: codex }));
 }
 
 export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible" | "dentro_de">>): Promise<void> {

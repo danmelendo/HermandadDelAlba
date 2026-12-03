@@ -33,7 +33,8 @@ function areaVars(a: Area): React.CSSProperties {
 
 /** Una página escrita dentro de su área de contenido. */
 function Pagina({ doc, p, n, area, modo, lado }: { doc: DocCodex; p: PaginaCodex | undefined; n: number; area: Area; modo: "libro" | "unica"; lado?: "left" | "right" }) {
-  const html = useMemo(() => (p ? limpiarHtml(p.html, doc) : ""), [p, doc]);
+  // Al máster le llega la página con los secretos (html_master); al jugador, nunca.
+  const html = useMemo(() => (p ? limpiarHtml(p.html_master ?? p.html, doc) : ""), [p, doc]);
   const estilo = { ...areaVars(area), ...(lado ? { left: lado === "left" ? 0 : "50%" } : {}) };
   if (!p) return <article className={`sib-reader-page sib-reader-page--blank codex-pagina-${modo}`} style={estilo} aria-hidden="true" />;
   return (

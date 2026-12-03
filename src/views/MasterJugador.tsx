@@ -28,6 +28,7 @@ import {
 import { aPo, monedas, oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { Ojo } from "../components/Ojo";
+import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
 
@@ -714,6 +715,7 @@ function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroAc
           })}
         />
       </Suspense>
+      <ElegirCodex onElegir={(d) => cambio.mutate(() => anadirItem(jugadorId, d.titulo, 1, null, true, null, d.id))} />
       <p className="nota">Ojo cerrado: el objeto existe pero el jugador no lo ve. Tiene {oro(oroActual)}.</p>
       {cambio.error && <p className="error">{cambio.error.message}</p>}
     </section>

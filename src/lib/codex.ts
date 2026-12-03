@@ -22,7 +22,8 @@ export const CATEGORIAS: { clave: Categoria; nombre: string; uno: string; apertu
 export const categoria = (c: string) => CATEGORIAS.find((x) => x.clave === c) ?? CATEGORIAS[4];
 
 export type Area = { x: number; y: number; width: number; height: number };
-export type PaginaCodex = { id: string; nombre: string; tipo: string; mostrar_titulo: boolean; fondo?: string; html: string };
+/** html_master: la página con los secretos de Foundry (solo llega al máster). */
+export type PaginaCodex = { id: string; nombre: string; tipo: string; mostrar_titulo: boolean; fondo?: string; html: string; html_master?: string };
 export type Recurso = { url: string; ancho: number | null; alto: number | null };
 export type DocCodex = {
   id: string; titulo: string; categoria: Categoria; carpeta: string[]; resumen: string | null; propietario: string | null;
