@@ -921,3 +921,68 @@ details[open] .nota-resumen { display: none; }
 .nota-boton { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #d3b873; color: #fff; background: #25465a; font: bold 11px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .nota-boton.voy { color: #25465a; background: #f5e9cb; border-color: #a88a5e; }
 .nota-boton:disabled { opacity: .55; cursor: default; }
+
+/* ---- La tirada a pantalla completa: el d20 que se toca, rueda y se para ---- */
+.tirada-capa { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto;
+  background: radial-gradient(circle at 50% 42%, rgba(52, 34, 82, 0.97), rgba(10, 6, 16, 0.99) 70%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #f1e4c6; animation: tirada-entra 260ms ease-out; }
+@keyframes tirada-entra { from { opacity: 0; } }
+.tirada-escena { width: min(420px, 100%); text-align: center; }
+.tirada-antetitulo { margin: 0; font: 700 0.74rem var(--titulo); letter-spacing: 0.22em; text-transform: uppercase; color: #c9b27a; }
+.tirada-titulo { margin: 2px 0 6px; padding: 0; border: 0; background: none; font: 700 1.9rem/1.1 var(--titulo); color: #ecc96f; text-shadow: 0 0 18px rgba(236, 201, 111, 0.35); }
+.tirada-titulo::before, .tirada-titulo::after { content: none; }
+.tirada-condiciones { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.tirada-condiciones span { padding: 2px 9px; border: 1px solid rgba(217, 189, 120, 0.5); border-radius: 999px; font: 600 0.78rem var(--titulo); letter-spacing: 0.06em; color: #e6d3a5; }
+.tirada-motivo { margin: 10px 0 0; font-style: italic; color: #d7c7a3; }
+
+.tirada-dados { position: relative; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; width: 230px; height: 230px; margin: 18px auto 8px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tirada-dados:disabled { cursor: default; }
+.tirada-dados:focus-visible { outline: 2px dashed #ecc96f; outline-offset: 8px; border-radius: 50%; }
+.tirada-dados.varios { width: 100%; height: auto; min-height: 150px; }
+.d20 { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 14px rgba(150, 110, 230, 0.55)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.d20-casco { stroke: #d9bd78; stroke-width: 3; stroke-linejoin: round; }
+.d20-aristas polyline { fill: none; stroke: #d9bd78; stroke-width: 2; stroke-linejoin: round; opacity: 0.75; }
+.d20-centro { stroke: #f0d28a; stroke-width: 2.5; stroke-linejoin: round; transition: fill 200ms; }
+.d20-numero { font: 700 46px var(--titulo); fill: #fff3d0; paint-order: stroke; stroke: rgba(20, 10, 30, 0.6); stroke-width: 3px; }
+.d20.flota { animation: d20-flota 2.6s ease-in-out infinite; }
+@keyframes d20-flota { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+.d20.rueda { animation: d20-rueda 0.42s linear infinite; }
+@keyframes d20-rueda { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(190deg) scale(0.86); } 100% { transform: rotate(360deg) scale(1); } }
+.d20.aterriza { animation: d20-aterriza 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.35); }
+@keyframes d20-aterriza { 0% { transform: scale(0.72) rotate(-28deg); } 60% { transform: scale(1.16) rotate(5deg); } 100% { transform: scale(1) rotate(0); } }
+.nat-20 .d20 { filter: drop-shadow(0 0 22px rgba(255, 205, 90, 0.9)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.nat-20 .d20-centro { fill: #b8862a; }
+.nat-1 .d20 { filter: drop-shadow(0 0 18px rgba(210, 50, 40, 0.8)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }
+.nat-1 .d20-centro { fill: #6e1717; }
+.nat-1 .d20.aterriza { animation: d20-aterriza 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.35), d20-tiembla 0.4s 0.6s ease-in-out; }
+@keyframes d20-tiembla { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.tirada-estallido { position: absolute; inset: 15%; border: 3px solid #ffd97a; border-radius: 50%; pointer-events: none; animation: tirada-estalla 1s ease-out forwards; }
+@keyframes tirada-estalla { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.3); opacity: 0; } }
+
+.dado-chico { display: grid; place-items: center; width: 58px; height: 58px; border: 2px solid #d9bd78; border-radius: 10px; background: linear-gradient(#4a3670, #22183a); font: 700 1.4rem var(--titulo); color: #fff3d0; box-shadow: 0 0 12px rgba(150, 110, 230, 0.45); }
+.fase-listo .dado-chico { animation: d20-flota 2.6s ease-in-out infinite; font-size: 0.95rem; }
+.fase-rodando .dado-chico { animation: dado-sacude 0.32s linear infinite; }
+.fase-parado .dado-chico { animation: d20-aterriza 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.35) both; }
+@keyframes dado-sacude { 0% { transform: rotate(0) translateY(0); } 33% { transform: rotate(14deg) translateY(-6px); } 66% { transform: rotate(-12deg) translateY(3px); } 100% { transform: rotate(0) translateY(0); } }
+
+.tirada-pie { min-height: 150px; }
+.tirada-invitacion { margin: 6px 0 0; font: 700 1rem var(--titulo); letter-spacing: 0.14em; text-transform: uppercase; color: #ecc96f; animation: tirada-late 1.6s ease-in-out infinite; }
+@keyframes tirada-late { 50% { opacity: 0.45; } }
+.tirada-natural { margin: 4px 0 0; font: 700 1.25rem var(--titulo); letter-spacing: 0.12em; text-transform: uppercase; animation: tirada-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.tirada-natural.oro { color: #ffd97a; text-shadow: 0 0 14px rgba(255, 205, 90, 0.7); }
+.tirada-natural.sangre { color: #e0685a; }
+.tirada-suma { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 0; opacity: 0; transform: translateY(8px); transition: opacity 350ms ease-out, transform 350ms ease-out; }
+.tirada-suma.visible { opacity: 1; transform: none; }
+.tirada-suma .sumando { padding: 2px 9px; border: 1px solid rgba(217, 189, 120, 0.45); border-radius: 6px; font: 600 0.95rem var(--texto); color: #eadbb7; }
+.tirada-suma .igual { font: 700 1.2rem var(--titulo); color: #c9b27a; }
+.tirada-total { font: 700 2.6rem/1 var(--titulo); color: #fff3d0; text-shadow: 0 0 16px rgba(236, 201, 111, 0.45); font-variant-numeric: lining-nums; }
+.tirada-veredicto { margin: 10px 0 0; font: 700 2rem var(--titulo); letter-spacing: 0.18em; text-transform: uppercase; animation: tirada-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.tirada-veredicto.exito { color: #ecc96f; text-shadow: 0 0 18px rgba(236, 201, 111, 0.6); }
+.tirada-veredicto.fallo { color: #d8584a; text-shadow: 0 0 14px rgba(216, 88, 74, 0.45); }
+@keyframes tirada-pop { from { transform: scale(0.6); opacity: 0; } }
+.tirada-nota { margin: 10px 0 0; font-style: italic; color: #d7c7a3; }
+.tirada-error { color: #f0a097; }
+.tirada-seguir { margin-top: 16px; min-width: 60%; }
+@media (prefers-reduced-motion: reduce) {
+  .tirada-capa, .tirada-capa * { animation: none !important; transition: none !important; }
+  .tirada-suma { opacity: 1; transform: none; }
+}

@@ -352,8 +352,11 @@ export async function responderHilo(jugadorId: string, raiz: number, tipo: strin
 }
 
 /** Tira lo que le ha pedido el máster. Tira el servidor, con su ficha. */
-export async function tirarPeticion(jugadorId: string, id: number): Promise<void> {
-  ok(await supabase.rpc("tirar_peticion", { p_jugador: jugadorId, p_id: id }));
+/** Lo que ha salido (lo tira el servidor). cd: solo si el máster la enseña. */
+export type ResultadoTirada = { habilidad: string; modo: "d20" | "10" | "20"; dado: number | null; bono: number | null; extra: number; dados: number[] | null; total: number; cd: number | null };
+
+export async function tirarPeticion(jugadorId: string, id: number): Promise<ResultadoTirada> {
+  return ok(await supabase.rpc("tirar_peticion", { p_jugador: jugadorId, p_id: id }));
 }
 
 export async function tablero(jugadorId: string): Promise<Mision[]> {

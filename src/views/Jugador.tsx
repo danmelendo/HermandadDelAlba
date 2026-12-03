@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { fichaRevelada, listarJugadores, listarPreguntas, misAvisos, misHilos, misRespuestas } from "../lib/api";
 import { hiloNuevo } from "../lib/vistos";
+import { CapaTirada } from "../components/TiradaAnimada";
 import { CAMPANA } from "../lib/campana";
 import { guardarJugador } from "../lib/jugador";
 import { nubeConfigurada } from "../lib/supabase";
@@ -91,6 +92,7 @@ export function JugadorLayout() {
 
   return (
     <main className="pantalla">
+      <CapaTirada />
       <header className="cabecera fila">
         <div className="quien-soy">
           {completo && <Retrato jugadorId={jugadorId} editable />}

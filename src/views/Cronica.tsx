@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, tirarPeticion, type Canal, type Publicacion } from "../lib/api";
+import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, type Canal, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { Avisos } from "../components/Avisos";
+import { abrirTirada } from "../components/TiradaAnimada";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
@@ -179,14 +180,13 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
 }
 
 /** El botón de tirar lo que te ha pedido el máster. */
+/** El botón de tirar: abre la tirada a pantalla completa (el d20 que se toca). Al cerrarla, se refresca. */
 export function BotonTirar({ jugadorId, p, alTirar }: { jugadorId: string; p: Publicacion; alTirar: () => unknown }) {
-  const tirar = useMutation({ mutationFn: () => tirarPeticion(jugadorId, p.id), onSuccess: alTirar });
   return (
     <div className="tirar-peticion">
-      <button className="boton" disabled={tirar.isPending} onClick={() => tirar.mutate()}>
-        🎲 {tirar.isPending ? "Tirando…" : p.modo === "d20" ? `Tirar ${p.habilidad ?? ""}` : `Tomar ${p.modo} en ${p.habilidad ?? ""}`}
+      <button className="boton" onClick={() => abrirTirada(jugadorId, p, alTirar)}>
+        🎲 {p.modo === "d20" ? `Tirar ${p.habilidad ?? ""}` : `Tomar ${p.modo} en ${p.habilidad ?? ""}`}
       </button>
-      {tirar.error && <p className="error">{tirar.error.message}</p>}
     </div>
   );
 }

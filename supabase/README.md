@@ -19,6 +19,7 @@
   13. [20261214000000_cofres.sql](migrations/20261214000000_cofres.sql): cofres de Foundry (almacenes de Item Piles de «HDA · Espacios»), de solo lectura en la app.
   14. [20261215000000_tablon_foundry.sql](migrations/20261215000000_tablon_foundry.sql): el tablón de Foundry (HDA - Tablón de misiones) en el tablón de la app.
   15. [20261217000000_decide_el_master.sql](migrations/20261217000000_decide_el_master.sql): todo lo que no es hablar o pensar llega al máster (decide él); `master_dentro` para no decir «Espera al máster» en conversaciones en las que aún no ha entrado.
+  16. [20261218000000_tirada_resultado.sql](migrations/20261218000000_tirada_resultado.sql): `tirar_peticion` devuelve lo que ha salido (para la animación del d20).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -37,6 +38,7 @@ npm run sql -- supabase/migrations/20261213000000_novedades.sql
 npm run sql -- supabase/migrations/20261214000000_cofres.sql
 npm run sql -- supabase/migrations/20261215000000_tablon_foundry.sql
 npm run sql -- supabase/migrations/20261217000000_decide_el_master.sql
+npm run sql -- supabase/migrations/20261218000000_tirada_resultado.sql
 ```
 
 ## Máster de la campaña
