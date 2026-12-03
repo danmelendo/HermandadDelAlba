@@ -108,6 +108,8 @@ export function textoPlano(html: unknown, max = 8000): string {
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&times;/g, "×").replace(/&frac12;/g, "½")
     .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
+    // La traducción pone metros entre paréntesis («30 pies (9 m)»): aquí, solo pies.
+    .replace(/\s*\(\s*\d+(?:[.,]\d+)?\s*(?:m|cm|km|kg)\s*\)/g, "")
     .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
@@ -117,6 +119,29 @@ const claveDe = (prefijo: string, id: unknown, i: number) => {
   const limpio = txt(id).toLowerCase().replace(/[^a-z0-9]/g, "");
   return limpio ? `${prefijo}-${limpio}` : `${prefijo}-${i + 1}`;
 };
+
+/** Clave de lista a partir de un nombre («Visión en la penumbra» → racial-vision-en-la-penumbra). */
+const claveNombre = (prefijo: string, nombre: string, i: number) => {
+  const limpio = nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return limpio ? `${prefijo}-${limpio}` : `${prefijo}-${i + 1}`;
+};
+
+/** Los rasgos raciales escritos en la descripción de la raza. Los compendios de pf1
+    no los dan como objetos: van en las secciones «Rasgos raciales…» de la raza,
+    uno por punto, «<strong>Nombre</strong>: texto». */
+export function racialesDeRaza(html: unknown): { nombre: string; texto: string }[] {
+  const out: { nombre: string; texto: string }[] = [];
+  for (const seccion of txt(html).split(/(?=<h[1-6][^>]*>)/i)) {
+    const titulo = /^<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(seccion)?.[1] ?? "";
+    if (!/rasgo|trait/i.test(titulo)) continue;
+    for (const m of seccion.matchAll(/<li[^>]*>\s*<(strong|b)>([\s\S]*?)<\/\1>([\s\S]*?)<\/li>/gi)) {
+      const nombre = textoPlano(m[2]).replace(/[:.]\s*$/, "").trim();
+      const texto = textoPlano(m[3]).replace(/^[:.\s]+/, "");
+      if (nombre) out.push({ nombre, texto: texto.charAt(0).toUpperCase() + texto.slice(1) });
+    }
+  }
+  return out;
+}
 
 /** Nombre que ve el jugador: si el objeto no está identificado, el de sin identificar. */
 function nombreObjeto(it: Obj): string {
@@ -246,7 +271,7 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   const lista = (prefijo: string, filtro: (i: Obj) => boolean, extra?: (i: Obj) => Partial<Item>) => {
     const out: Record<string, Item> = {};
     items.filter(filtro).forEach((it, i) => {
-      const texto = textoPlano(o(o(it.system).description).value, 400);
+      const texto = textoPlano(o(o(it.system).description).value);
       out[claveDe(prefijo, it._id, i)] = { nombre: txt(it.name), ...(texto ? { texto } : {}), origen: "foundry", orden: i, ...extra?.(it) };
     });
     return out;
@@ -254,7 +279,14 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   const subtipo = (i: Obj) => txt(o(i.system).subType) || "feat";
   const dotes = lista("dote", (i) => i.type === "feat" && subtipo(i) === "feat");
   const rasgos = lista("rasgo", (i) => i.type === "feat" && ["classFeat", "trait", "misc"].includes(subtipo(i)));
-  const raciales = lista("racial", (i) => i.type === "feat" && subtipo(i) === "racial");
+  let raciales = lista("racial", (i) => i.type === "feat" && subtipo(i) === "racial");
+  // Sin rasgos raciales como objetos (lo normal en pf1): los de la descripción de la raza.
+  if (!Object.keys(raciales).length && raza) {
+    raciales = Object.fromEntries(racialesDeRaza(o(o(raza.system).description).value).map((r, i) => [
+      claveNombre("racial", r.nombre, i),
+      { nombre: r.nombre, ...(r.texto ? { texto: r.texto } : {}), origen: "foundry", orden: i } satisfies Item,
+    ]));
+  }
   const conjuros = lista("conjuro", (i) => i.type === "spell", (i) => {
     const nv = num(o(i.system).level);
     return nv === null ? {} : { nivel: nv };

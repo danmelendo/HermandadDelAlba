@@ -1039,3 +1039,12 @@ button.pestana { background: none; border-width: 0 0 2px; cursor: pointer; }
 /* En la crónica: el retrato a la izquierda y el texto alrededor. */
 .pub { display: flow-root; }
 .cara-pub { float: left; width: 64px; height: 64px; margin: 0 10px 4px 0; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 6px rgba(40, 22, 8, 0.4); }
+
+/* Texto largo plegado con «Leer más» (TextoPlegable): entero, nunca cortado con «…». */
+.plegado { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.leer-mas { display: inline-block; margin: 2px 0 0; padding: 2px 0; border: 0; background: none; color: var(--rubrica); font: 600 0.72rem var(--titulo); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.leer-mas:hover { text-decoration: underline; }
+/* En las notas del tablón: el resumen lleva su «Leer más» (la nota entera se despliega). */
+.nota-leer { align-self: flex-start; color: #7a2f25; font: bold 10px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.nota-leer .abierto, details[open] .nota-leer .cerrado { display: none; }
+details[open] .nota-leer .abierto { display: inline; }

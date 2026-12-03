@@ -27,6 +27,7 @@ export function Nota({ m, i, pie }: { m: Mision; i: number; pie?: React.ReactNod
           <span className="nota-codigo">{d.codigo || `HA-${String(i + 1).padStart(3, "0")}`}</span>
           <span className="nota-titulo">{m.titulo}</span>
           <span className="nota-resumen">{m.descripcion?.replace(/\n/g, " ") || "Consulta los detalles del encargo."}</span>
+          <span className="nota-leer" aria-hidden="true"><span className="cerrado">Leer más ▾</span><span className="abierto">Leer menos ▴</span></span>
           <span className="nota-lugar">📍 {d.ubicacion || "Ubicación por determinar"}</span>
           <span className="nota-sellos">
             {m.estado !== "abierta" && <span className="nota-estado">{ESTADOS_MISION[m.estado]}</span>}
