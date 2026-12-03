@@ -176,7 +176,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - Despacho:
   - jugadores y editor de ficha (con el asistente PF1e);
   - crónica con cola de lo pendiente y resolución con oro, objetos y traspasos;
-  - tablón de misiones;
+  - tablón de misiones: «Tablón» enseña el corcho como lo ven los jugadores (solo las clavadas) y «Gestionar» las edita;
   - canales, Discord (quién es quién) y Foundry (clave, actores y cola).
 - Edge Function de Discord escrita y comprobada con `deno check`, pero sin desplegar: espera al token del bot (`npm run discord`).
 

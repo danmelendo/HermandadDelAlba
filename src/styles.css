@@ -1024,3 +1024,6 @@ details[open] .nota-resumen { display: none; }
 /* ----------------------------------------------- fichas de PNJ (despacho) -- */
 button.boton-pnjs { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 button.boton-pnjs.abierto .contador-num { color: var(--rubrica); }
+
+/* Pestañas que son botones (el tablón del despacho: Tablón / Gestionar). */
+button.pestana { background: none; border-width: 0 0 2px; cursor: pointer; }

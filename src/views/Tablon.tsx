@@ -11,7 +11,7 @@ import { nubeConfigurada } from "../lib/supabase";
 
 const GIROS = [-1.1, 0.7, -0.4, 1.2, 0.3]; // los mismos que en Foundry
 
-function Nota({ m, i, pie }: { m: Mision; i: number; pie?: React.ReactNode }) {
+export function Nota({ m, i, pie }: { m: Mision; i: number; pie?: React.ReactNode }) {
   const d = m.detalles ?? {};
   const renglones = ([
     ["Solicitante", d.solicitante], ["Región / ubicación", d.ubicacion], ["Tipo", d.tipo],
@@ -54,17 +54,10 @@ function Nota({ m, i, pie }: { m: Mision; i: number; pie?: React.ReactNode }) {
   );
 }
 
-export function Tablon() {
-  const { jugadorId } = useParams({ from: "/j/$jugadorId" });
-  const qc = useQueryClient();
-  const misiones = useQuery({ queryKey: ["tablero", jugadorId], queryFn: () => tablero(jugadorId), enabled: nubeConfigurada, refetchInterval: 60_000 });
-  const apuntar = useMutation({
-    mutationFn: ({ id, si }: { id: number; si: boolean }) => apuntarseMision(jugadorId, id, si),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tablero", jugadorId] }),
-  });
+/** El marco de madera y el corcho, con los encargos dentro (los pone quien lo usa). */
+export function Corcho({ misiones, sub, abajo, children }: { misiones: { isLoading: boolean; isSuccess: boolean; error: Error | null; data?: { estado: string }[] }; sub?: React.ReactNode; abajo?: React.ReactNode; children: React.ReactNode }) {
   const lista = misiones.data ?? [];
   const abiertas = lista.filter((m) => m.estado === "abierta").length;
-
   return (
     <div className="tablon-hda">
       <header className="tablon-cabecera">
@@ -73,6 +66,7 @@ export function Tablon() {
           <p className="tablon-antetitulo">Hermandad del Alba</p>
           <h1>Tablón de encargos</h1>
           <p>Solicitudes abiertas · {abiertas} {abiertas === 1 ? "aviso" : "avisos"}</p>
+          {sub}
         </div>
         <div className="tablon-cinta">Disponibles</div>
       </header>
@@ -83,33 +77,48 @@ export function Tablon() {
           {misiones.isSuccess && !lista.length && (
             <p className="tablon-vacio"><span aria-hidden="true">📜</span>No hay encargos clavados. Vuelve más tarde.</p>
           )}
-          <section className="tablon-lista">
-            {lista.map((m, i) => {
-              const voy = m.apuntados.some((a) => a.id === jugadorId);
-              const llena = !!m.plazas && m.apuntados.length >= m.plazas;
-              return (
-                <Nota
-                  key={m.id}
-                  m={m}
-                  i={i}
-                  pie={
-                    m.estado === "abierta" && (
-                      <button
-                        className={`nota-boton ${voy ? "voy" : ""}`}
-                        disabled={apuntar.isPending || (!voy && llena)}
-                        onClick={() => apuntar.mutate({ id: m.id, si: !voy })}
-                      >
-                        {voy ? "Borrarme" : llena ? "Sin plazas" : "Apuntarme"}
-                      </button>
-                    )
-                  }
-                />
-              );
-            })}
-          </section>
+          <section className="tablon-lista">{children}</section>
         </div>
       </div>
-      {apuntar.error && <p className="error-claro">{apuntar.error.message}</p>}
+      {abajo}
     </div>
+  );
+}
+
+export function Tablon() {
+  const { jugadorId } = useParams({ from: "/j/$jugadorId" });
+  const qc = useQueryClient();
+  const misiones = useQuery({ queryKey: ["tablero", jugadorId], queryFn: () => tablero(jugadorId), enabled: nubeConfigurada, refetchInterval: 60_000 });
+  const apuntar = useMutation({
+    mutationFn: ({ id, si }: { id: number; si: boolean }) => apuntarseMision(jugadorId, id, si),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tablero", jugadorId] }),
+  });
+  const lista = misiones.data ?? [];
+
+  return (
+    <Corcho misiones={misiones} abajo={apuntar.error && <p className="error-claro">{apuntar.error.message}</p>}>
+      {lista.map((m, i) => {
+        const voy = m.apuntados.some((a) => a.id === jugadorId);
+        const llena = !!m.plazas && m.apuntados.length >= m.plazas;
+        return (
+          <Nota
+            key={m.id}
+            m={m}
+            i={i}
+            pie={
+              m.estado === "abierta" && (
+                <button
+                  className={`nota-boton ${voy ? "voy" : ""}`}
+                  disabled={apuntar.isPending || (!voy && llena)}
+                  onClick={() => apuntar.mutate({ id: m.id, si: !voy })}
+                >
+                  {voy ? "Borrarme" : llena ? "Sin plazas" : "Apuntarme"}
+                </button>
+              )
+            }
+          />
+        );
+      })}
+    </Corcho>
   );
 }

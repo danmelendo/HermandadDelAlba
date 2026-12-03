@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { borrarMision, guardarMision, listarJugadores, misionesMaster, type MisionMaster } from "../lib/api";
+import { borrarMision, guardarMision, listarJugadores, misionesMaster, nombrePj, type Mision, type MisionMaster } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { ESTADOS_MISION, type EstadoMision } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
+import { Corcho, Nota } from "./Tablon";
 
-
-/* El tablón de la Hermandad, desde el despacho. Una misión oculta no la ve nadie
-   (ni sale a Discord) hasta marcarla como visible. */
+/* El tablón de la Hermandad, desde el despacho: el corcho tal como lo ven los
+   jugadores y, en «Gestionar», las misiones para editarlas. Una misión oculta no
+   la ve nadie (ni sale a Discord) hasta marcarla como visible. */
 
 type Borrador = { id?: number; titulo: string; descripcion: string; recompensa: string; nivel: string; plazas: string; estado: EstadoMision; visible: boolean; orden: string };
 
@@ -95,38 +96,68 @@ export function MasterTablon() {
   const misiones = useQuery({ queryKey: ["misiones-master"], queryFn: () => misionesMaster(CAMPANA), enabled: esMaster, refetchInterval: 60_000 });
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
 
+  const [vista, setVista] = useState<"tablon" | "gestionar">("tablon");
+
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
   if (!sesion || !esMaster) return <Navigate to="/master" />;
-  const nombre = (id: string) => jugadores.data?.find((j) => j.id === id)?.nombre ?? id;
+  const jugador = (id: string) => jugadores.data?.find((j) => j.id === id);
+  const nombre = (id: string) => jugador(id)?.nombre ?? id;
+
+  // Lo mismo que devuelve get_tablero a los jugadores: las clavadas, primero las abiertas.
+  const clavadas: Mision[] = (misiones.data ?? [])
+    .filter((m) => m.visible)
+    .sort((a, b) => Number(a.estado !== "abierta") - Number(b.estado !== "abierta") || a.orden - b.orden || b.id - a.id)
+    .map((m) => ({ ...m, apuntados: m.apuntados.map((id) => { const j = jugador(id); return { id, nombre: j ? nombrePj(j) : id }; }) }));
+  const ocultas = (misiones.data?.length ?? 0) - clavadas.length;
 
   return (
     <main className="pantalla">
       <header className="cabecera">
         <Link to="/master" className="enlace-tenue">← Despacho</Link>
-        <h1>Tablón de encargos</h1>
-        <p className="sub">Las misiones ocultas no las ve nadie hasta clavarlas.</p>
+        {vista === "gestionar" && (
+          <>
+            <h1>Tablón de encargos</h1>
+            <p className="sub">Las misiones ocultas no las ve nadie hasta clavarlas.</p>
+          </>
+        )}
       </header>
 
-      <details className="pagina plegable">
-        <summary><h2>Nueva misión</h2></summary>
-        <Formulario />
-      </details>
+      <nav className="pestanas" aria-label="Tablón">
+        <button type="button" className={`pestana ${vista === "tablon" ? "activa" : ""}`} aria-pressed={vista === "tablon"} onClick={() => setVista("tablon")}>Tablón</button>
+        <button type="button" className={`pestana ${vista === "gestionar" ? "activa" : ""}`} aria-pressed={vista === "gestionar"} onClick={() => setVista("gestionar")}>Gestionar</button>
+      </nav>
 
-      {misiones.isLoading && <p className="tenue-claro">Cargando…</p>}
-      {misiones.error && <p className="error-claro">{misiones.error.message}</p>}
-      {misiones.data?.map((m) => (
-        <details key={m.id} className={`pagina plegable ${m.visible ? "" : "oculta"}`}>
-          <summary>
-            <h2>{m.titulo}</h2>
-            <span className="tenue">
-              {m.foundry_ref ? "Foundry · " : ""}{ESTADOS_MISION[m.estado]}
-              {m.visible ? "" : " · oculta"}
-              {m.apuntados.length ? ` · ${m.apuntados.map(nombre).join(", ")}` : ""}
-            </span>
-          </summary>
-          <Formulario m={m} />
-        </details>
-      ))}
+      {vista === "tablon" ? (
+        <Corcho
+          misiones={{ ...misiones, data: clavadas }}
+          sub={<p>Así lo ven los jugadores{ocultas > 0 ? ` · ${ocultas} ${ocultas === 1 ? "oculta" : "ocultas"}, solo en Gestionar` : ""}</p>}
+        >
+          {clavadas.map((m, i) => <Nota key={m.id} m={m} i={i} />)}
+        </Corcho>
+      ) : (
+        <>
+          <details className="pagina plegable">
+            <summary><h2>Nueva misión</h2></summary>
+            <Formulario />
+          </details>
+
+          {misiones.isLoading && <p className="tenue-claro">Cargando…</p>}
+          {misiones.error && <p className="error-claro">{misiones.error.message}</p>}
+          {misiones.data?.map((m) => (
+            <details key={m.id} className={`pagina plegable ${m.visible ? "" : "oculta"}`}>
+              <summary>
+                <h2>{m.titulo}</h2>
+                <span className="tenue">
+                  {m.foundry_ref ? "Foundry · " : ""}{ESTADOS_MISION[m.estado]}
+                  {m.visible ? "" : " · oculta"}
+                  {m.apuntados.length ? ` · ${m.apuntados.map(nombre).join(", ")}` : ""}
+                </span>
+              </summary>
+              <Formulario m={m} />
+            </details>
+          ))}
+        </>
+      )}
     </main>
   );
 }
