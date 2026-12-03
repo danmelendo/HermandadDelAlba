@@ -10,12 +10,17 @@
      sube todos los personajes de jugador, con los totales de Foundry.
    · Después: cada cambio en un personaje o en sus objetos se sube a los 3 s, y
      la cola se mira cada 30 s.
+   · Cofres: los almacenes de Item Piles de las habitaciones (módulo «HDA ·
+     Espacios») se suben con sus monedas y objetos, y quién tiene acceso; el
+     jugador los ve en la app (solo lectura).
    · Objetos creados en la app: se buscan en los compendios (por el nombre
      español de Babele o por el inglés del Manual básico) y se crean copiando
      el del compendio, con sus estadísticas. Si no se encuentran, como objeto
      genérico con su nombre.
    ============================================================================= */
-import { convertirPf1, type FuentePf1 } from "../../src/lib/foundry/pf1";
+import { convertirPf1 } from "../../src/lib/foundry/pf1";
+import { fuente } from "./fuente";
+import { cofres, esAlmacen, ESPACIOS, piles } from "./cofres";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -48,46 +53,6 @@ async function rpc(fn: string, args: Obj): Promise<any> {
 
 /* ----------------------------------------------------------- subir actor -- */
 
-/** «@UUID[…]» sin etiqueta → con el nombre real (del índice del compendio, ya traducido por Babele). */
-function conNombres(html: unknown): unknown {
-  if (typeof html !== "string") return html;
-  return html.replace(/@UUID\[([^\]]+)\](?!\{)/g, (m, uuid: string) => {
-    try {
-      const doc = fromUuidSync(uuid);
-      return doc?.name ? `@UUID[${uuid}]{${doc.name}}` : m;
-    } catch {
-      return m;
-    }
-  });
-}
-
-/** Lo que el conversor necesita del actor, con los totales que ya ha calculado Foundry. */
-function fuente(actor: any): FuentePf1 {
-  const s = actor.system;
-  const at = s.attributes ?? {};
-  const system = foundry.utils.deepClone({
-    abilities: s.abilities,
-    attributes: {
-      hp: { max: at.hp?.max, value: at.hp?.value, offset: at.hp?.offset },
-      ac: at.ac, bab: at.bab, cmb: at.cmb, cmd: at.cmd, savingThrows: at.savingThrows,
-      init: at.init, speed: at.speed, acp: at.acp,
-    },
-    details: s.details,
-    skills: s.skills,
-    currency: s.currency,
-    altCurrency: s.altCurrency,
-    traits: s.traits,
-  });
-  if (system.details?.biography) system.details.biography.value = conNombres(system.details.biography.value);
-  const items = actor.items.map((i: any) => {
-    const o = i.toObject();
-    o._id = i.id;
-    if (o.system?.description) o.system.description.value = conNombres(o.system.description.value);
-    return o;
-  });
-  return { name: actor.name, type: actor.type, _id: actor.id, system, items };
-}
-
 const personajes = () => game.actors.filter((a: any) => a.type === "character" && a.hasPlayerOwner);
 
 async function subir(actor: any) {
@@ -97,6 +62,18 @@ async function subir(actor: any) {
   });
   if (r === "sin_vincular") log(`${actor.name}: subido; falta decir en la app de qué jugador es (despacho → Canales, Discord y Foundry).`);
   return r;
+}
+
+let cofresProgramados: ReturnType<typeof setTimeout> | undefined;
+async function subirCofres() {
+  if (!piles()) return;
+  const n = await rpc("foundry_cofres", { p_clave: clave(), p_cofres: cofres() });
+  log(`${n} cofres subidos.`);
+}
+function programarCofres() {
+  if (!soyQuienSincroniza() || !clave()) return;
+  clearTimeout(cofresProgramados);
+  cofresProgramados = setTimeout(() => subirCofres().catch((e) => console.error(`${MOD} |`, e)), 3000);
 }
 
 /* ------------------------------------------------------ aplicar la cola -- */
@@ -223,7 +200,10 @@ async function ciclo(todos: boolean) {
   try {
     await drenar();
     // Además de cada cambio, de vez en cuando todos (por si se ató un personaje nuevo en la app).
-    if (todos || ++vueltas % 20 === 0) for (const a of personajes()) await subir(a);
+    if (todos || ++vueltas % 20 === 0) {
+      for (const a of personajes()) await subir(a);
+      await subirCofres();
+    }
   } catch (e) {
     console.error(`${MOD} |`, e);
     if (todos) ui.notifications?.error(`Hermandad del Alba: ${e instanceof Error ? e.message : e}`);
@@ -268,5 +248,10 @@ Hooks.once("init", () => {
   });
 });
 Hooks.once("ready", () => { arrancar(); });
-Hooks.on("updateActor", (actor: any) => programar(actor));
-for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item: any) => programar(item?.parent));
+// Un personaje cambia → se sube; un almacén (cofre) cambia → se suben los cofres.
+const cambia = (actor: any) => (actor && esAlmacen(actor) ? programarCofres() : programar(actor));
+Hooks.on("updateActor", (actor: any) => cambia(actor));
+for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item: any) => cambia(item?.parent));
+// Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén.
+for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
+  Hooks.on(h, (doc: any) => { if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres(); });

@@ -1,11 +1,51 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { miPetate, type ItemPetate } from "../lib/api";
-import { monedas } from "../lib/formato";
+import { miPetate, misCofres, type Cofre, type ItemPetate } from "../lib/api";
+import { haceCuanto, monedas, oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
 
 /* El equipo del jugador: la bolsa (en monedas) y los objetos. Lo que va dentro
-   de otro (la mochila y lo que lleva) se despliega debajo de su contenedor. */
+   de otro (la mochila y lo que lleva) se despliega debajo de su contenedor.
+   Debajo, sus cofres de la sede (los almacenes de Foundry), solo para mirar. */
+
+/** PO, PP y PC de un total en po. */
+function Bolsa({ total, etiqueta }: { total: number; etiqueta: string }) {
+  const m = monedas(total);
+  return (
+    <div className="bolsa" aria-label={etiqueta}>
+      <span className="moneda oro"><b>{m.po.toLocaleString("es-ES")}</b><span>PO</span></span>
+      <span className="moneda plata"><b>{m.pp}</b><span>PP</span></span>
+      <span className="moneda cobre"><b>{m.pc}</b><span>PC</span></span>
+    </div>
+  );
+}
+
+/** Un cofre: su dinero y lo que guarda (con lo que va dentro de cada contenedor). */
+function CofreVista({ c }: { c: Cofre }) {
+  const ids = new Set(c.objetos.map((o) => o.id));
+  const comoItem = (o: Cofre["objetos"][number], i: number): ItemPetate => ({ id: i, item: o.item, cantidad: o.cantidad, notas: o.notas === "equipado" ? null : o.notas, dentro_de: null }) // en un cofre nada va «equipado»;
+  const indice = new Map(c.objetos.map((o, i) => [o.id, i]));
+  const items = c.objetos.map((o, i) => ({ ...comoItem(o, i), dentro_de: o.dentro && ids.has(o.dentro) ? indice.get(o.dentro)! : null }));
+  const sueltos = items.filter((i) => i.dentro_de === null);
+  const hijos = (id: number) => items.filter((i) => i.dentro_de === id);
+  return (
+    <section className="pagina cofre">
+      <h2>🗝️ {c.espacio ?? c.nombre}</h2>
+      <p className="tenue cofre-sub">
+        {c.espacio ? `Cofre «${c.nombre}»` : "Cofre"}
+        {c.compartido && " · compartido"} · visto en Foundry {haceCuanto(c.visto_at)}
+      </p>
+      <Bolsa total={c.oro} etiqueta={`Monedas del cofre ${c.nombre}`} />
+      {items.length === 0 ? (
+        <p className="hueco">No guarda objetos.</p>
+      ) : (
+        <ul className="entradas">
+          {sueltos.map((it) => <Objeto key={it.id} it={it} hijos={hijos} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 /** nivel: tope por si alguien mete A en B y B en A (no debería pasar: el despacho no lo deja). */
 function Objeto({ it, hijos, nivel = 0 }: { it: ItemPetate; hijos: (id: number) => ItemPetate[]; nivel?: number }) {
@@ -41,6 +81,7 @@ export function Petate() {
     enabled: nubeConfigurada,
     refetchInterval: 60_000,
   });
+  const cofres = useQuery({ queryKey: ["cofres", jugadorId], queryFn: () => misCofres(jugadorId), enabled: nubeConfigurada, refetchInterval: 60_000 });
 
   if (!petate.data) return <p className="tenue-claro">{petate.error?.message ?? "Cargando…"}</p>;
   const { items } = petate.data;
@@ -48,16 +89,19 @@ export function Petate() {
   // Suelto = sin contenedor, o con uno que no llega (por si acaso).
   const sueltos = items.filter((i) => i.dentro_de === null || !ids.has(i.dentro_de));
   const hijos = (id: number) => items.filter((i) => i.dentro_de === id);
-  const m = monedas(petate.data.oro);
+  const lista = cofres.data ?? [];
+  const enCofres = lista.reduce((t, c) => t + Number(c.oro), 0);
 
   return (
+    <>
     <section className="pagina">
       <h2>Equipo</h2>
-      <div className="bolsa" aria-label="Bolsa">
-        <span className="moneda oro"><b>{m.po.toLocaleString("es-ES")}</b><span>PO</span></span>
-        <span className="moneda plata"><b>{m.pp}</b><span>PP</span></span>
-        <span className="moneda cobre"><b>{m.pc}</b><span>PC</span></span>
-      </div>
+      <Bolsa total={Number(petate.data.oro)} etiqueta="Bolsa" />
+      {lista.length > 0 && (
+        <p className="tenue total-cofres">
+          En {lista.length === 1 ? "tu cofre" : "tus cofres"}: {oro(enCofres)} · en total: <b>{oro(Number(petate.data.oro) + enCofres)}</b>
+        </p>
+      )}
       {items.length === 0 ? (
         <p className="hueco">No llevas nada más encima.</p>
       ) : (
@@ -66,5 +110,7 @@ export function Petate() {
         </ul>
       )}
     </section>
+    {lista.map((c) => <CofreVista key={c.id} c={c} />)}
+    </>
   );
 }

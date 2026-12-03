@@ -16,6 +16,7 @@
   10. [20261211000000_foundry_objetos.sql](migrations/20261211000000_foundry_objetos.sql): `inventario.ingles`, para crear en Foundry los objetos desde sus compendios.
   11. [20261212000000_con_quien.sql](migrations/20261212000000_con_quien.sql): «con quién» (varios personajes y PNJ), PNJ por canal, hilos archivados y nombres de personaje.
   12. [20261213000000_novedades.sql](migrations/20261213000000_novedades.sql): `mis_hilos` con novedades por hilo y las charlas.
+  13. [20261214000000_cofres.sql](migrations/20261214000000_cofres.sql): cofres de Foundry (almacenes de Item Piles de «HDA · Espacios»), de solo lectura en la app.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -31,6 +32,7 @@ npm run sql -- supabase/migrations/20261210000000_push.sql
 npm run sql -- supabase/migrations/20261211000000_foundry_objetos.sql
 npm run sql -- supabase/migrations/20261212000000_con_quien.sql
 npm run sql -- supabase/migrations/20261213000000_novedades.sql
+npm run sql -- supabase/migrations/20261214000000_cofres.sql
 ```
 
 ## Máster de la campaña

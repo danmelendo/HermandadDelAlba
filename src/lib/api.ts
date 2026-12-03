@@ -308,6 +308,22 @@ export async function retirarPublicacion(jugadorId: string, id: number): Promise
 }
 
 /** Tiradas que le ha pedido el máster y aún no ha tirado, y cuándo le contestó por última vez. */
+/** Un cofre de Foundry (almacén de Item Piles de una habitación de «HDA · Espacios»): solo lectura. */
+export type Cofre = {
+  id: string;
+  nombre: string;
+  espacio: string | null;
+  oro: number;
+  objetos: { id: string; item: string; cantidad: number; notas: string | null; dentro?: string }[];
+  compartido: boolean;
+  visto_at: string;
+};
+
+/** Los cofres a los que tiene acceso el personaje del jugador. */
+export async function misCofres(jugadorId: string): Promise<Cofre[]> {
+  return ok(await supabase.rpc("get_mis_cofres", { p_jugador: jugadorId })) ?? [];
+}
+
 export async function misAvisos(jugadorId: string): Promise<{ tiradas: number; resuelta_at: string | null }> {
   return ok(await supabase.rpc("mis_avisos", { p_jugador: jugadorId })) ?? { tiradas: 0, resuelta_at: null };
 }

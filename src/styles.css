@@ -870,3 +870,8 @@ button.retrato { cursor: pointer; }
 /* ---- Hilos archivados ---- */
 .archivados .lista { display: flex; flex-direction: column; gap: 8px; }
 .archivados .pub { opacity: 0.92; }
+
+/* ---- Cofres de la sede (Foundry) ---- */
+.cofre h2 { margin-bottom: 0; }
+.cofre-sub { margin: 0 0 8px; font-size: 0.88rem; }
+.total-cofres { margin: -4px 0 10px; font-size: 0.92rem; }
