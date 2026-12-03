@@ -875,5 +875,49 @@ button.retrato { cursor: pointer; }
 .cofre h2 { margin-bottom: 0; }
 .cofre-sub { margin: 0 0 8px; font-size: 0.88rem; }
 .total-cofres { margin: -4px 0 10px; font-size: 0.92rem; }
-.mision-pie { margin: 6px 0 0; font-size: 0.85rem; }
+
 fieldset.sin-marco { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }
+
+/* ---- Tablón de encargos: el mismo aspecto que el módulo de Foundry «HDA - Tablón de misiones» ---- */
+.tablon-hda { color: #28251f; background-color: #513820; background-image: repeating-linear-gradient(3deg, transparent 0 18px, #ffffff08 19px 20px, transparent 21px 33px), linear-gradient(105deg, #382719, #795230 14%, #4a301d 30%, #744c2d 70%, #392719); padding: 0 10px 12px; box-shadow: 0 6px 14px #140d08aa; }
+.tablon-cabecera { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; margin: 0 -10px 12px; color: #f7f0df; background: linear-gradient(110deg, #172f40, #23465a 64%, #9b783d); border: 7px ridge #74502f; box-shadow: inset 0 0 0 2px #d3b873, 0 5px 8px #140d08aa; }
+.tablon-cabecera h1 { margin: 0 0 3px; color: inherit; border: 0; font: bold 21px Georgia, serif; letter-spacing: .02em; }
+.tablon-cabecera h1::before, .tablon-cabecera h1::after { content: none; }
+.tablon-cabecera p { margin: 0; color: #e8dcc4; font: 14px Georgia, serif; }
+.tablon-cabecera .tablon-antetitulo { margin-bottom: 3px; color: #e1c77f; font: bold 11px Arial, sans-serif; letter-spacing: .19em; text-transform: uppercase; }
+.tablon-blason { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border: 2px solid #d9bd78; border-radius: 50%; color: #f5deb0; font: 26px Georgia, serif; box-shadow: inset 0 0 0 3px #d9bd7830; }
+.tablon-cinta { margin-left: auto; padding: 7px 12px; border: 1px solid #d3b873; color: #fff1c7; font: bold 10px Arial, sans-serif; letter-spacing: .13em; text-transform: uppercase; transform: rotate(2deg); }
+@media (max-width: 420px) { .tablon-cinta { display: none; } }
+.tablon-marco { padding: 7px; border: 8px ridge #76502f; background: repeating-linear-gradient(90deg, #59391f 0 12px, #684629 13px 22px, #51331e 23px 35px); box-shadow: 0 8px 16px #160e08aa, inset 0 0 0 2px #c19a5b; }
+.tablon-corcho { min-height: 260px; padding: 17px; border: 1px solid #392a1c; background-color: #845d3d; background-image: radial-gradient(ellipse at 17% 22%, #d4b28422 0 1px, transparent 2px), radial-gradient(ellipse at 73% 69%, #28170930 0 1px, transparent 2px), radial-gradient(ellipse at 53% 31%, #e1c59a22 0 1px, transparent 2px), repeating-linear-gradient(12deg, #ffffff08 0 1px, transparent 1px 5px), linear-gradient(145deg, #8b6544, #714b30 60%, #886144); background-size: 19px 17px, 23px 21px, 27px 19px, auto, auto; box-shadow: inset 0 2px 12px #29180faa; }
+.tablon-lista { display: grid; grid-template-columns: 1fr; align-items: start; gap: 24px 20px; }
+.tablon-vacio { padding: 32px 18px; text-align: center; color: #f0dfbe; font: 15px Georgia, serif; }
+.tablon-vacio span { display: block; margin-bottom: 9px; font-size: 26px; }
+
+.nota-encargo { position: relative; min-width: 0; filter: drop-shadow(2px 5px 4px #28190db0); transform: rotate(var(--giro, 0deg)); transition: transform .16s ease, filter .16s ease;
+  border: 1px solid #a88a5e; background: #eee0bd; background-image: repeating-linear-gradient(0deg, transparent 0 25px, #805e3212 26px 27px), linear-gradient(135deg, #f6ebce, #e7d5ab);
+  /* dientes de papel rasgado: en px, para que no crezcan con la nota abierta */
+  clip-path: polygon(0 3px, 99% 0, 100% calc(100% - 6px), 97% 100%, 94% calc(100% - 6px), 91% 100%, 88% calc(100% - 6px), 85% 100%, 82% calc(100% - 6px), 79% 100%, 76% calc(100% - 6px), 73% 100%, 70% calc(100% - 6px), 67% 100%, 64% calc(100% - 6px), 61% 100%, 58% calc(100% - 6px), 55% 100%, 52% calc(100% - 6px), 49% 100%, 46% calc(100% - 6px), 43% 100%, 40% calc(100% - 6px), 37% 100%, 34% calc(100% - 6px), 31% 100%, 28% calc(100% - 6px), 25% 100%, 22% calc(100% - 6px), 19% 100%, 16% calc(100% - 6px), 13% 100%, 10% calc(100% - 6px), 7% 100%, 4% calc(100% - 6px), 0 100%); }
+.nota-encargo:has(details[open]) { transform: rotate(0deg); }
+@media (hover: hover) { .nota-encargo:hover { z-index: 2; filter: drop-shadow(3px 9px 7px #211308c9); transform: rotate(0deg) translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .nota-encargo { transition: none; } }
+.nota-encargo summary { position: relative; display: flex; min-height: 170px; flex-direction: column; align-items: flex-start; gap: 8px; padding: 29px 15px 12px; cursor: pointer; list-style: none; }
+.nota-encargo summary::-webkit-details-marker { display: none; }
+.chincheta { position: absolute; top: 8px; left: calc(50% - 7px); width: 14px; height: 14px; border: 2px solid #e4c889; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4c9aa, #9d3830 55%, #591d1a); box-shadow: 0 2px 3px #302010aa; }
+.nota-tipo { max-width: 70%; padding: 3px 6px; border: 1px solid #9c825a; color: #6d5736; background: #e2d1aa; font: bold 9px Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.nota-codigo { position: absolute; top: 31px; right: 13px; color: #766344; font: 10px Arial, sans-serif; }
+.nota-titulo { color: #332619; font: bold 18px/1.1 Georgia, serif; }
+.nota-resumen { display: -webkit-box; overflow: hidden; color: #584a36; font: 13px/1.4 Georgia, serif; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+details[open] .nota-resumen { display: none; }
+.nota-lugar { margin-top: auto; color: #625239; font: 11px Arial, sans-serif; }
+.nota-sellos { display: flex; gap: 6px; align-self: flex-end; }
+.nota-riesgo, .nota-estado { padding: 3px 6px; border: 1px solid #aa8d61; color: #6a362d; background: #e7d4ae; font: bold 9px Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.nota-estado { color: #23465a; border-color: #23465a80; }
+.nota-detalles { padding: 12px 14px 8px; border-top: 1px dashed #a78d61; color: #3c3021; font: 14px/1.45 Georgia, serif; }
+.nota-detalles p { margin: 7px 0; }
+.nota-detalles b { color: #42341f; }
+.nota-descripcion { padding: 7px 0; white-space: pre-line; }
+.nota-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 15px 16px; border-top: 1px dashed #a78d6180; color: #584a36; font: 12px Georgia, serif; }
+.nota-boton { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #d3b873; color: #fff; background: #25465a; font: bold 11px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.nota-boton.voy { color: #25465a; background: #f5e9cb; border-color: #a88a5e; }
+.nota-boton:disabled { opacity: .55; cursor: default; }
