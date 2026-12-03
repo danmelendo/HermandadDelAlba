@@ -33,6 +33,18 @@ function Dados({ p }: { p: Publicacion }) {
   );
 }
 
+/* Con quién va (o a quién suma, en una respuesta), en negrita delante del texto:
+   «**Con Zaraki y Brisa:** Oye…». Si el texto empieza por algo que solo vale a
+   principio de línea (cita, lista, título), el texto va en la línea siguiente. */
+const DE_LINEA = /^(#{1,3} |-# |>>> |> |```|\s*[-*] |\s*\d{1,9}\. )/;
+const sinMarcas = (t: string) => t.replace(/([\\*_~`|[\]<>])/g, "\\$1");
+function conQuienEnTexto(p: Publicacion, con: string[]): string {
+  if (!con.length) return p.texto;
+  const prefijo = `**${p.responde_a !== null ? "Suma a" : "Con"} ${sinMarcas(listaY(con))}:**`;
+  if (p.texto === SOLO_IMAGEN) return prefijo;
+  return `${prefijo}${DE_LINEA.test(p.texto) ? "\n" : " "}${p.texto}`;
+}
+
 /** Una publicación de la crónica. La usan el jugador y el máster (con `pie` distinto).
     `enHilo`: dentro de la pantalla del hilo (no hace falta decir a qué contesta). */
 export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
@@ -87,9 +99,9 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       <div className="pub-cabeza">
         <span className="pub-autor" style={{ color: p.color ?? undefined }}>{p.autor}</span>
         <span className="etiqueta pub-meta">
-          {nombreTipoPub(p.tipo)}
-          {con.length > 0 && <> · {p.responde_a !== null ? "suma a" : "con"} {listaY(con)}</>}
-          {" · "}{haceCuanto(p.created_at)}
+          {/* Con quién va no se pone aquí, sino en negrita al principio del texto. La charla es lo normal: sin etiqueta. */}
+          {p.tipo !== "charla" && <>{nombreTipoPub(p.tipo)} · </>}
+          {haceCuanto(p.created_at)}
           {p.origen === "discord" && <> · Discord</>}
           {p.privado && (con.length || p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
         </span>
@@ -99,7 +111,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       <Dados p={p} />
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
-      {p.texto !== SOLO_IMAGEN && <TextoDiscord className="pub-texto" texto={p.texto} />}
+      {(p.texto !== SOLO_IMAGEN || con.length > 0) && <TextoDiscord className="pub-texto" texto={conQuienEnTexto(p, con)} />}
       <ImagenesPub p={p} />
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">

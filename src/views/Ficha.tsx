@@ -23,10 +23,70 @@ function Seccion({ titulo, vacia, children }: { titulo: string; vacia: boolean; 
   );
 }
 
-function Cuerpo({ f }: { f: FichaDatos }) {
+function Pg({ f }: { f: FichaDatos }) {
+  const pg = esObjeto(f.pg) ? f.pg : {};
+  const max = typeof pg.max === "number" ? pg.max : 0;
+  const act = typeof pg.actual === "number" ? pg.actual : max;
   return (
     <>
-      {ESQUEMA.map((s) => {
+      <p className="pg">
+        <span className="pg-actual">{act}</span>
+        <span className="pg-max">/ {max}</span>
+      </p>
+      <span className="barra vida">
+        <span style={{ width: `${max ? Math.max(0, Math.min(100, (act / max) * 100)) : 0}%` }} />
+      </span>
+    </>
+  );
+}
+
+type Grupo = Extract<(typeof ESQUEMA)[number], { tipo: "grupo" }>;
+
+function Casillas({ s, f }: { s: Grupo; f: FichaDatos }) {
+  const g = esObjeto(f[s.clave]) ? (f[s.clave] as Record<string, unknown>) : null;
+  return (
+    <div className={`casillas ${s.mod ? "atributos" : ""}`}>
+      {s.campos.map((c) => {
+        const v = g?.[c.clave];
+        const m = s.mod ? modificador(v) : null;
+        return (
+          <div key={c.clave} className={`casilla ${v === undefined ? "vacia" : ""}`} title={c.etiqueta}>
+            <span className="casilla-nombre">{c.corta ?? c.etiqueta}</span>
+            <span className="casilla-valor">{v === undefined ? <Olvido /> : mostrar(v, c.signo)}</span>
+            {s.mod && <span className="casilla-mod">{m === null ? "" : conSigno(m)}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const ATRIBUTOS = ESQUEMA.find((s): s is Grupo => s.tipo === "grupo" && s.clave === "atributos")!;
+
+/* Arriba, como en la hoja de Foundry: el retrato a la izquierda (con los PG
+   debajo) y las características a la derecha. */
+function Cabeza({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
+  return (
+    <section className="pagina ficha-cabeza">
+      <div className="ficha-cabeza-izq">
+        <Retrato jugadorId={jugadorId} editable lamina />
+        <div className="ficha-cabeza-pg">
+          <span className="etiqueta">Puntos de golpe</span>
+          <Pg f={f} />
+        </div>
+      </div>
+      <div className="ficha-cabeza-der">
+        <h2>{ATRIBUTOS.titulo}</h2>
+        <Casillas s={ATRIBUTOS} f={f} />
+      </div>
+    </section>
+  );
+}
+
+function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
+  return (
+    <>
+      {ESQUEMA.filter((s) => !("clave" in s) || !fuera.includes(s.clave)).map((s) => {
         if (s.tipo === "identidad") {
           const alguna = s.campos.some((c) => f[c.clave] !== undefined);
           return (
@@ -44,39 +104,17 @@ function Cuerpo({ f }: { f: FichaDatos }) {
         }
 
         if (s.tipo === "pg") {
-          const pg = esObjeto(f.pg) ? f.pg : {};
-          const max = typeof pg.max === "number" ? pg.max : 0;
-          const act = typeof pg.actual === "number" ? pg.actual : max;
           return (
             <Seccion key="pg" titulo={s.titulo} vacia={false}>
-              <p className="pg">
-                <span className="pg-actual">{act}</span>
-                <span className="pg-max">/ {max}</span>
-              </p>
-              <span className="barra vida">
-                <span style={{ width: `${max ? Math.max(0, Math.min(100, (act / max) * 100)) : 0}%` }} />
-              </span>
+              <Pg f={f} />
             </Seccion>
           );
         }
 
         if (s.tipo === "grupo") {
-          const g = esObjeto(f[s.clave]) ? (f[s.clave] as Record<string, unknown>) : null;
           return (
-            <Seccion key={s.clave} titulo={s.titulo} vacia={!g}>
-              <div className={`casillas ${s.mod ? "atributos" : ""}`}>
-                {s.campos.map((c) => {
-                  const v = g?.[c.clave];
-                  const m = s.mod ? modificador(v) : null;
-                  return (
-                    <div key={c.clave} className={`casilla ${v === undefined ? "vacia" : ""}`} title={c.etiqueta}>
-                      <span className="casilla-nombre">{c.corta ?? c.etiqueta}</span>
-                      <span className="casilla-valor">{v === undefined ? <Olvido /> : mostrar(v, c.signo)}</span>
-                      {s.mod && <span className="casilla-mod">{m === null ? "" : conSigno(m)}</span>}
-                    </div>
-                  );
-                })}
-              </div>
+            <Seccion key={s.clave} titulo={s.titulo} vacia={!esObjeto(f[s.clave])}>
+              <Casillas s={s} f={f} />
             </Seccion>
           );
         }
@@ -179,10 +217,8 @@ export function Ficha() {
   if (!ficha.isSuccess) return <p className="tenue-claro">Cargando…</p>;
   return ficha.data ? (
     <>
-      <section className="pagina lamina-retrato">
-        <Retrato jugadorId={jugadorId} editable lamina />
-      </section>
-      <Cuerpo f={ficha.data} />
+      <Cabeza f={ficha.data} jugadorId={jugadorId} />
+      <Cuerpo f={ficha.data} fuera={["pg", "atributos"]} />
       <ImportarFoundry jugadorId={jugadorId} />
     </>
   ) : (

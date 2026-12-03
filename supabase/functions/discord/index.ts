@@ -212,11 +212,10 @@ async function publicaciones(canales: CanalD[]) {
     let texto: string;
     // En una respuesta, `con` es a quién se suma al hilo.
     const con = conQuien(p, nombres);
-    const a = p.responde_a ? "suma a" : "a";
     if (p.tipo === "pensamiento") {
       // En cursiva entera solo si es una línea sin formato propio (si no, se rompería).
       texto = /[\n*_]/.test(p.texto) ? conPrefijo("💭", p.texto) : `💭 *${p.texto}*`;
-    } else if (p.tipo === "charla" || p.tipo === "narracion") texto = con ? conPrefijo(`*(${a} ${con})*`, p.texto) : p.texto;
+    } else if (p.tipo === "charla" || p.tipo === "narracion") texto = con ? conPrefijo(`**${p.responde_a ? "Suma a" : "Con"} ${con}:**`, p.texto) : p.texto;
     else texto = conPrefijo(`**[${NOMBRE_TIPO[p.tipo] ?? p.tipo}${con ? ` · ${p.responde_a ? "suma a" : "con"} ${con}` : ""}]**`, p.texto);
     if (p.tirada !== null && p.habilidad) texto = `${lineaDados(p)}\n${texto}`;
     // «Continuar» del máster: resultado y efectos sin cerrar el hilo.
