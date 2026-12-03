@@ -53,8 +53,12 @@ function Formulario({ m, alGuardar }: { m?: MisionMaster; alGuardar?: () => void
     onSuccess: () => qc.invalidateQueries({ queryKey: ["misiones-master"] }),
   });
 
+  // Los encargos del tablón de Foundry se editan allí: aquí solo se miran.
+  const deFoundry = !!m?.foundry_ref;
   return (
-    <form className="formulario-mision" onSubmit={(e) => { e.preventDefault(); if (b.titulo.trim()) guardar.mutate(); }}>
+    <form className="formulario-mision" onSubmit={(e) => { e.preventDefault(); if (b.titulo.trim() && !deFoundry) guardar.mutate(); }}>
+      {deFoundry && <p className="nota">Viene del tablón de Foundry (HDA - Tablón de misiones): se edita allí y aquí se actualiza solo. Se ve si está Disponible o En curso.</p>}
+      <fieldset disabled={deFoundry} className="sin-marco">
       <input className="campo nombre" placeholder="Título de la misión" maxLength={120} value={b.titulo} onChange={(e) => poner({ titulo: e.target.value })} />
       <textarea className="campo" rows={4} maxLength={4000} placeholder="Lo que pone el cartel" value={b.descripcion} onChange={(e) => poner({ descripcion: e.target.value })} />
       <div className="rejilla-campos">
@@ -72,7 +76,8 @@ function Formulario({ m, alGuardar }: { m?: MisionMaster; alGuardar?: () => void
       <label className="casilla-linea">
         <input type="checkbox" checked={b.visible} onChange={(e) => poner({ visible: e.target.checked })} /> Clavada en el tablón (la ven los jugadores y sale en Discord)
       </label>
-      <div className="fila">
+      </fieldset>
+      <div className="fila" hidden={deFoundry}>
         <button className="boton chico" disabled={!b.titulo.trim() || guardar.isPending}>{guardar.isPending ? "Guardando…" : b.id ? "Guardar" : "Añadir misión"}</button>
         {b.id && (
           <button type="button" className="boton chico secundario" disabled={borrar.isPending} onClick={() => confirm(`¿Borrar «${b.titulo}»? Se borra también de Discord.`) && borrar.mutate()}>
@@ -114,7 +119,7 @@ export function MasterTablon() {
           <summary>
             <h2>{m.titulo}</h2>
             <span className="tenue">
-              {ESTADOS_MISION[m.estado]}
+              {m.foundry_ref ? "Foundry · " : ""}{ESTADOS_MISION[m.estado]}
               {m.visible ? "" : " · oculta"}
               {m.apuntados.length ? ` · ${m.apuntados.map(nombre).join(", ")}` : ""}
             </span>

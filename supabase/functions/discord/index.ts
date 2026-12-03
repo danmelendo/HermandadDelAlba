@@ -253,7 +253,13 @@ async function misiones(canales: CanalD[]) {
     const { data: ap } = await db.from("misiones_apuntados").select("jugador_id").eq("mision_id", m.id).order("created_at");
     const ids = (ap ?? []).map((a) => a.jugador_id);
     const nombres = await nombresPJ(ids);
+    const d = (m.detalles ?? {}) as Record<string, string>; // encargos del tablón de Foundry
     const fields = [
+      d.tipo && { name: "Tipo", value: d.tipo.slice(0, 200), inline: true },
+      d.riesgo && { name: "Riesgo", value: d.riesgo.slice(0, 200), inline: true },
+      d.ubicacion && { name: "Dónde", value: d.ubicacion.slice(0, 1000), inline: true },
+      d.solicitante && { name: "Solicitante", value: d.solicitante.slice(0, 200), inline: true },
+      d.grupo && { name: "Grupo", value: d.grupo.slice(0, 200), inline: true },
       m.recompensa && { name: "Recompensa", value: m.recompensa.slice(0, 1000), inline: true },
       m.nivel && { name: "Nivel", value: m.nivel, inline: true },
       { name: "Estado", value: ESTADO_MISION[m.estado] ?? m.estado, inline: true },

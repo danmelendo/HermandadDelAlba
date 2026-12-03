@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -81,6 +81,11 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
     - **Al arrancar:** aplica la cola (oro → `system.currency`, sin tocar las monedas sin peso; PG → `system.attributes.hp.offset`; objetos) y sube los personajes de jugador con los totales de Foundry. Luego, cada cambio a los 3 s y la cola cada 30 s.
     - **Objetos de la app:** se buscan en los compendios (`pf1.weapons-and-ammo`, `pf1.armors-and-shields`, `pf1.items` y luego el resto) por el nombre español de Babele o por `inventario.ingles`, y se crean con `game.items.fromCompendium`. «+N» pone el bonificador de mejora; si no se encuentra, se crea como `loot`.
     - **Cofres** ([20261214000000_cofres.sql](supabase/migrations/20261214000000_cofres.sql), `foundry/src/cofres.ts`, módulo 1.1.0): en Foundry, cada habitación del módulo «HDA · Espacios» (`espacios-hda`, entradas de diario con `flags.espacios-hda.kind = space` y `data.storageActor`) tiene un almacén de Item Piles (vault). Ahí guardan el dinero. El módulo sube cada almacén (`foundry_cofres`, en la subida completa y al cambiar un almacén o una habitación) con su oro, sus objetos y los actores con acceso: el de la habitación, el personaje de su dueño y la `vaultAccess` del almacén. El jugador los ve en Equipo (`get_mis_cofres`), debajo de lo que lleva encima, con el total. Son de solo lectura: se mueven en Foundry.
+    - **Tablón** ([20261215000000_tablon_foundry.sql](supabase/migrations/20261215000000_tablon_foundry.sql), `foundry/src/tablon.ts`, módulo 1.2.0): el módulo «HDA - Tablón de misiones» guarda los encargos en el ajuste del mundo `hda-tablon-misiones.missions`. hermandad-sync los sube (`foundry_misiones`) en la subida completa y al cambiar ese ajuste.
+      - Cada encargo se reconoce por su código o, si no tiene, por su título (`misiones.foundry_ref`). Se clavan los Disponibles y los En curso; lo demás, y lo que desaparece de Foundry, se descuelga.
+      - Solo se actualiza si algo cambia, porque cada cambio republica el anuncio de Discord.
+      - El resto del encargo va en `misiones.detalles`.
+      - En el despacho, los que vienen de Foundry no se editan: se cambian allí.
     - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
     - **Sin probar dentro de Foundry:** la lógica de la base de datos y el conversor sí están probados.
 - **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.

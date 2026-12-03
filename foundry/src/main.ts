@@ -13,6 +13,8 @@
    · Cofres: los almacenes de Item Piles de las habitaciones (módulo «HDA ·
      Espacios») se suben con sus monedas y objetos, y quién tiene acceso; el
      jugador los ve en la app (solo lectura).
+   · Tablón: los encargos del módulo «HDA - Tablón de misiones» se clavan en el
+     tablón de la app (los disponibles y los en curso); se editan en Foundry.
    · Objetos creados en la app: se buscan en los compendios (por el nombre
      español de Babele o por el inglés del Manual básico) y se crean copiando
      el del compendio, con sus estadísticas. Si no se encuentran, como objeto
@@ -21,6 +23,7 @@
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
 import { cofres, esAlmacen, ESPACIOS, piles } from "./cofres";
+import { AJUSTE_TABLON, misionesFoundry } from "./tablon";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -62,6 +65,19 @@ async function subir(actor: any) {
   });
   if (r === "sin_vincular") log(`${actor.name}: subido; falta decir en la app de qué jugador es (despacho → Canales, Discord y Foundry).`);
   return r;
+}
+
+let misionesProgramadas: ReturnType<typeof setTimeout> | undefined;
+async function subirMisiones() {
+  const lista = misionesFoundry();
+  if (lista === null) return;
+  const n = await rpc("foundry_misiones", { p_clave: clave(), p_misiones: lista });
+  log(`${n} encargos del tablón subidos.`);
+}
+function programarMisiones() {
+  if (!soyQuienSincroniza() || !clave()) return;
+  clearTimeout(misionesProgramadas);
+  misionesProgramadas = setTimeout(() => subirMisiones().catch((e) => console.error(`${MOD} |`, e)), 2000);
 }
 
 let cofresProgramados: ReturnType<typeof setTimeout> | undefined;
@@ -203,6 +219,7 @@ async function ciclo(todos: boolean) {
     if (todos || ++vueltas % 20 === 0) {
       for (const a of personajes()) await subir(a);
       await subirCofres();
+      await subirMisiones();
     }
   } catch (e) {
     console.error(`${MOD} |`, e);
@@ -252,6 +269,8 @@ Hooks.once("ready", () => { arrancar(); });
 const cambia = (actor: any) => (actor && esAlmacen(actor) ? programarCofres() : programar(actor));
 Hooks.on("updateActor", (actor: any) => cambia(actor));
 for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item: any) => cambia(item?.parent));
+// El tablón de encargos: un ajuste del mundo (se crea la primera vez que se guarda).
+for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, (ajuste: any) => { if (ajuste?.key === AJUSTE_TABLON) programarMisiones(); });
 // Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén.
 for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
   Hooks.on(h, (doc: any) => { if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres(); });

@@ -284,8 +284,12 @@ export type Mision = {
   estado: "abierta" | "en_curso" | "cumplida" | "fallida";
   created_at: string;
   apuntados: { id: string; nombre: string }[];
+  detalles?: DetallesMision;
 };
-export type MisionMaster = Omit<Mision, "apuntados"> & { campana_id: string; visible: boolean; orden: number; discord_id: string | null };
+/** Lo demás de un encargo del tablón de Foundry (módulo «HDA - Tablón de misiones»). */
+export type DetallesMision = Partial<Record<"codigo" | "tipo" | "solicitante" | "ubicacion" | "riesgo" | "grupo" | "observaciones" | "restricciones" | "fecha" | "oficial", string>>;
+/** foundry_ref: si viene del tablón de Foundry (se edita allí). */
+export type MisionMaster = Omit<Mision, "apuntados"> & { campana_id: string; visible: boolean; orden: number; discord_id: string | null; foundry_ref: string | null };
 
 export async function listarCanales(campanaId: string): Promise<Canal[]> {
   return ok(await supabase.from("canales").select("*").eq("campana_id", campanaId).order("orden").order("id"));
