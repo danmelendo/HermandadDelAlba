@@ -832,6 +832,7 @@ button.retrato { cursor: pointer; }
 .mis-hilos a { display: flex; gap: 8px; align-items: baseline; color: var(--tinta); text-decoration: none; padding: 4px 0; border-bottom: 1px dotted var(--borde); }
 .mis-hilos a:last-child { border-bottom: 0; }
 .mis-hilos .toca { margin-left: auto; font: 700 0.76rem var(--titulo); color: var(--oro-oscuro); white-space: nowrap; }
+.mis-hilos .toca.nuevo { color: var(--rubrica); }
 .implicados { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .paras { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .grupo-cola { display: flex; flex-direction: column; gap: 8px; }

@@ -263,7 +263,8 @@ export type Publicacion = {
 /** Un hilo: la publicación que lo abre y lo que cuelga de ella, en orden. */
 export type Hilo = { raiz: Publicacion; respuestas: Publicacion[] };
 /** Hilo abierto en el que participa el jugador (para «te toca» y «tus hilos»). */
-export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string };
+/** novedad_at: lo último que ha escrito otro (jugador o máster) en el hilo. */
+export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string; novedad_at: string | null };
 /** El jugador solo dice lo que quiere hacer: qué se tira y si interviene el máster lo decide el máster. */
 export type NuevaPublicacion = {
   canal: number;

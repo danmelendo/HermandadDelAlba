@@ -10,6 +10,7 @@ import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
 import { BotonTirar, useCanales } from "./Cronica";
 import { marcarCronicaVista } from "./Jugador";
+import { marcarHiloVisto } from "../lib/vistos";
 
 /* Un hilo, entero y en orden: la publicación que lo abre y todo lo que ha
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
@@ -54,6 +55,9 @@ export function HiloJugador() {
     queryFn: async () => {
       const h = await hilo(jugadorId, raiz);
       marcarCronicaVista(jugadorId);
+      // Leído hasta lo último que hay (hora del servidor).
+      const ultima = [h.raiz, ...h.respuestas].map((p) => p.created_at).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+      if (ultima) marcarHiloVisto(jugadorId, raiz, ultima);
       return h;
     },
     enabled: nubeConfigurada,

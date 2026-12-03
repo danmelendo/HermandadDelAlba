@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { fichaRevelada, listarJugadores, listarPreguntas, misAvisos, misRespuestas } from "../lib/api";
+import { fichaRevelada, listarJugadores, listarPreguntas, misAvisos, misHilos, misRespuestas } from "../lib/api";
+import { hiloNuevo } from "../lib/vistos";
 import { CAMPANA } from "../lib/campana";
 import { guardarJugador } from "../lib/jugador";
 import { nubeConfigurada } from "../lib/supabase";
@@ -38,6 +39,15 @@ export function JugadorLayout() {
     staleTime: 0,
   });
 
+  // Los hilos en los que participa: si en alguno hay algo de otro sin ver, punto en la Crónica.
+  const hilos = useQuery({
+    queryKey: ["mis-hilos", jugadorId],
+    queryFn: () => misHilos(jugadorId),
+    enabled: nubeConfigurada,
+    refetchInterval: 30_000,
+    staleTime: 0,
+  });
+
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
 
   /* Si la campaña tiene registro de ingreso (cuestionario), hasta acabarlo no hay nada más. */
@@ -63,9 +73,11 @@ export function JugadorLayout() {
 
   const nombre = typeof ficha.data?.nombre === "string" && ficha.data.nombre ? ficha.data.nombre : null;
   const enCronica = pathname.endsWith("/cronica");
-  // Punto: el máster te pide una tirada (hasta que la tires) o te ha contestado desde la última vez.
+  // Punto: te piden una tirada (hasta que la tires), hay algo nuevo de otro en uno de tus hilos
+  // (hasta que lo abras) o el máster te ha cerrado algo desde la última vez.
   const porTirar = avisos.data?.tiradas ?? 0;
-  const contestado = porTirar > 0 || (!enCronica && !!avisos.data?.resuelta_at && avisos.data.resuelta_at > cronicaVista(jugadorId));
+  const novedad = (hilos.data ?? []).some((h) => hiloNuevo(jugadorId, h));
+  const contestado = porTirar > 0 || novedad || (!enCronica && !!avisos.data?.resuelta_at && avisos.data.resuelta_at > cronicaVista(jugadorId));
 
   const pestanas = [
     { to: "/j/$jugadorId", nombre: "Ficha", exacta: true },

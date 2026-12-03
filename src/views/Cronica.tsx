@@ -12,6 +12,7 @@ import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
 import { marcarCronicaVista } from "./Jugador";
+import { hiloNuevo } from "../lib/vistos";
 
 /* La crónica: en cada canal, las publicaciones que abren un hilo (con su
    resumen). Cada hilo se abre aparte (HiloJugador), con todo en orden. */
@@ -240,13 +241,19 @@ function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] 
   const nombreCanal = (id: number) => canales.find((c) => c.id === id)?.nombre ?? "?";
   return (
     <section className="pagina">
-      <h2>Tus hilos abiertos</h2>
+      <h2>Tus hilos</h2>
       <div className="mis-hilos">
         {lista.map((h) => (
           <Link key={h.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(h.id) }}>
             <span className="tenue-inline">#{nombreCanal(h.canal_id)}</span>
             <span>{h.texto}</span>
-            {h.me_toca ? <span className="toca">🎲 Te toca</span> : <span className="toca">{h.estado === "espera" ? "Esperando tiradas" : "Espera al máster"}</span>}
+            {h.me_toca ? (
+              <span className="toca">🎲 Te toca</span>
+            ) : hiloNuevo(jugadorId, h) ? (
+              <span className="toca nuevo">● Nuevo</span>
+            ) : (
+              <span className="toca">{h.estado === "espera" ? "Esperando tiradas" : h.estado === "pendiente" ? "Espera al máster" : "Conversación"}</span>
+            )}
           </Link>
         ))}
       </div>
