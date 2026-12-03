@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -31,8 +31,11 @@ src/
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
+  views/MasterCodex, views/CodexJugador, components/codex/  Codex HDA: catálogo del máster, lector (lazy: solo se descargan al abrirlos) y su CSS
+  lib/codex.ts          Codex HDA: tipos, llamadas, geometría de las láminas y saneado del HTML de Foundry
 supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push (el esquema base está en Roleros)
 supabase/functions/discord/  Edge Function: el puente con Discord
+supabase/functions/codex/    Edge Function: recibe las imágenes del Codex que sube el módulo (npm run codex:desplegar)
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ```
 
@@ -94,6 +97,14 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
     - **Tablón** ([20261215000000_tablon_foundry.sql](supabase/migrations/20261215000000_tablon_foundry.sql), `foundry/src/tablon.ts`, módulo 1.2.0; los rasgos raciales, 1.2.1): el módulo «HDA - Tablón de misiones» guarda los encargos en el ajuste del mundo `hda-tablon-misiones.missions`. hermandad-sync los sube (`foundry_misiones`) en la subida completa y al cambiar ese ajuste.
       - Cada encargo se reconoce por su código o, si no tiene, por su título (`misiones.foundry_ref`). Se clavan los Disponibles y los En curso; lo demás, y lo que desaparece de Foundry, se descuelga.
       - Solo se actualiza si algo cambia, porque cada cambio republica el anuncio de Discord.
+- **Codex HDA** ([20261228000000_codex.sql](supabase/migrations/20261228000000_codex.sql), módulo 1.3.0): la biblioteca de documentos del módulo de Foundry «HDA · Codex» (`sistema-informacion-biblioteca`, del máster), leída en la app. **Foundry manda:** la app copia y lee; no edita (lo editado aquí se perdería en la siguiente copia).
+  - **Copia** ([foundry/src/codex.ts](foundry/src/codex.ts)): hermandad-sync, si el Codex está activo, sube los diarios con `inLibrary` al abrir el mundo (y quita de la app los que ya no están) y cada diario o página que cambie, a los 5 s. Va aparte del ciclo de 30 s. `docDesdeDatos()` traduce las marcas del Codex (`documentType`, `libraryImages`, `categoryBaseTemplates`, `categoryPageAreas`, `spreadPageAreas`…) y las páginas (HTML con las rutas normalizadas; las de imagen, con `sib-page-source-image`).
+  - **Imágenes:** se convierten a WebP en el navegador del máster (≤ 2400 px, con transparencia; de ~2 MB a ~200 KB) y las recibe la función `codex` con la clave del módulo. Van al bucket público `codex` con el hash como nombre, y `codex_recursos` traduce cada ruta de Foundry (`CodexHDA/…`) a su URL. Solo se resube lo que cambia (etag de Foundry).
+  - **Quién lee:** el máster todo; el jugador lo que lleve en el petate (`inventario.codex_id`, del `journalId` de los objetos de Foundry, por `foundry_subir`), lo que le marque el máster en el catálogo (`codex_lectores`) y lo que vea en Foundry (`lectores_foundry`: permiso Observador o más). Lo comprueba `codex_puede_leer` en `get_mis_codex` / `get_codex`, que solo dan las imágenes de ese documento.
+  - **Lector** (`components/codex/Lector.tsx`): como el de Foundry. Tamaño lógico fijo (1200 px el libro abierto, 900 la página única, 760 la portada) y proporción de la plantilla; se escala todo junto, así que se ve igual en cualquier pantalla. Libros: portada → pliego con la izquierda vacía y la página 1 → 2–3… → contraportada; «una página» enseña media plantilla. Zoom 60–200 % (botones y rueda), arrastrar con el ratón al sobresalir, índice con búsqueda y marcadores (localStorage).
+  - **HTML de Foundry:** `limpiarHtml()` lo sanea (lista blanca de etiquetas, atributos, clases `sib-*`/`fa-*` y estilos; sin `url(`), cambia las rutas por URL y coloca las capas `data-sib-*` como `applyEditorLayerLayout`. Las reglas `.sib-*` de `codex.css` son las del módulo. Formas e iconos con Font Awesome libre (solo en el trozo del Codex).
+  - **Catálogo del máster** (`/master/codex`): la escena del documento de fondo, buscador, ★ favoritos, 🕘 recientes, todos y árbol de carpetas (con sus antecesores, «solo con documentos» o todas, «Sin carpeta») a la izquierda; ficha y «Quién puede leerlo» a la derecha; tira de miniaturas abajo. El jugador: «Documentos» en su equipo y `/j/$id/codex/$docId`.
+  - Prueba sin la clave del máster: `docDesdeDatos` con un `.foundry.json` de ejemplo del Codex (en `CodexHDA/Cartas/`, servido por Foundry) y una campaña de prueba con su propia clave, que se quita después.
       - El resto del encargo va en `misiones.detalles`.
       - En el despacho, los que vienen de Foundry no se editan: se cambian allí.
     - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
@@ -202,6 +213,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - Edge Function de Discord escrita y comprobada con `deno check`, pero sin desplegar: espera al token del bot (`npm run discord`).
 
 **Pendiente**
+- **Codex HDA, siguientes fases:** lectura compartida sin cercanía (el que tiene el documento invita a cualquier jugador; los invitados siguen sus páginas), fuentes distribuidas con la app (hoy Georgia, Garamond… del sistema), y editar en la web solo si se decide sincronizar en los dos sentidos.
 1. Bot de Discord: crearlo, `DISCORD_TOKEN` en `.env`, `npm run discord` y atar los canales.
 2. Módulo de Foundry (`roleros-sync`), cuando se sepa la versión del máster.
    - Al abrir el mundo, aplicar primero `foundry_pendientes` y luego subir los actores (`foundry_subir`).
@@ -218,4 +230,5 @@ npm run discord   # despliega la función de Discord y le pone los secretos
 npm run push      # despliega la función de avisos push (claves VAPID del .env)
 npm run foundry:resincronizar             # vuelve a traer de Foundry las fichas vinculadas con el conversor actual
 npm run foundry:resincronizar -- --prueba # lo mismo, sin guardar: solo el resumen
+npm run codex:desplegar   # despliega la función que recibe las imágenes del Codex
 ```

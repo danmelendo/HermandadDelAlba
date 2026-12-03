@@ -1,4 +1,4 @@
-import { createHashHistory, createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from "@tanstack/react-router";
 import { Inicio } from "./views/Inicio";
 import { Instalar } from "./views/Instalar";
 import { JugadorLayout } from "./views/Jugador";
@@ -45,6 +45,8 @@ const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "tablon", component: Tablon }),
   createRoute({ getParentRoute: () => jugador, path: "diario", component: Diario }),
   createRoute({ getParentRoute: () => jugador, path: "registro", component: Cuestionario }),
+  // El Codex (lector, Font Awesome) solo se descarga al abrir un documento.
+  createRoute({ getParentRoute: () => jugador, path: "codex/$docId", component: lazyRouteComponent(() => import("./views/CodexJugador"), "CodexJugador") }),
 ];
 
 const rutas = [
@@ -57,6 +59,8 @@ const rutas = [
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: MasterHilo }),
   createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon }),
   createRoute({ getParentRoute: () => raiz, path: "/master/conexiones", component: MasterConexiones }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/codex", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodex") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/codex/$docId", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodexLector") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/$jugadorId", component: MasterJugador }),
 ];
 

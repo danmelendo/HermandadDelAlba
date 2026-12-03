@@ -24,7 +24,8 @@ const txt = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 /** Lo que el conversor necesita del actor: el JSON exportado o lo que arma el módulo. */
 export type FuentePf1 = { name?: string; type?: string; system?: Obj; items?: Obj[]; _id?: string };
 /** dentro: el id (de Foundry) del contenedor que lo lleva (la mochila). */
-export type ObjetoFoundry = { id: string; item: string; cantidad: number; notas: string | null; dentro?: string };
+/** codex: el diario del Codex HDA que es este objeto (una carta, un libro…), si lo es. */
+export type ObjetoFoundry = { id: string; item: string; cantidad: number; notas: string | null; dentro?: string; codex?: string };
 export type Conversion = {
   nombre: string;
   ficha: Record<string, unknown>;
@@ -310,9 +311,12 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     const nombre = nombreObjeto(it);
     if (!nombre) return;
     const s = o(it.system);
+    // Un documento del Codex HDA (el objeto lleva el journalId de su diario).
+    const codex = txt(o(o(it.flags)["sistema-informacion-biblioteca"]).journalId);
     objetos.push({
       id, item: nombre, cantidad: Math.max(1, Math.round(num(s.quantity) ?? 1)),
       notas: s.equipped === true ? "equipado" : null, ...(dentro ? { dentro } : {}),
+      ...(/^[A-Za-z0-9]{1,40}$/.test(codex) ? { codex } : {}),
     });
   };
   items.filter((i) => TIPOS_OBJETO.has(txt(i.type))).forEach((it, i) => {

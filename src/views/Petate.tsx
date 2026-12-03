@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { miPetate, misCofres, type Cofre, type ItemPetate } from "../lib/api";
+import { categoria, misCodex } from "../lib/codex";
 import { haceCuanto, monedas, oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
 
@@ -110,7 +111,33 @@ export function Petate() {
         </ul>
       )}
     </section>
+    <Documentos jugadorId={jugadorId} />
     {lista.map((c) => <CofreVista key={c.id} c={c} />)}
     </>
+  );
+}
+
+/** Los documentos del Codex HDA que puede leer: los de su petate y los que le da el máster. */
+function Documentos({ jugadorId }: { jugadorId: string }) {
+  const docs = useQuery({ queryKey: ["codex", jugadorId], queryFn: () => misCodex(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
+  if (!docs.data?.length) return null;
+  return (
+    <section className="pagina">
+      <h2>Documentos</h2>
+      <ul className="documentos">
+        {docs.data.map((d) => (
+          <li key={d.id}>
+            <Link to="/j/$jugadorId/codex/$docId" params={{ jugadorId, docId: d.id }} className="documento">
+              {d.portada || d.escena ? <img src={d.portada ?? d.escena!} alt="" loading="lazy" /> : <span className="documento-sin">✦</span>}
+              <span className="documento-texto">
+                <b>{d.titulo}</b>
+                <span className="tenue-inline">{categoria(d.categoria).uno}{d.paginas > 1 ? ` · ${d.paginas} páginas` : ""}{d.objeto ? ` · en tu petate` : ""}</span>
+                {d.resumen && <span className="documento-resumen">{d.resumen}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

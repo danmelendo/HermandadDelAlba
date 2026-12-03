@@ -19,12 +19,16 @@
      nombre español de Babele o por el inglés del Manual básico; las pociones,
      desde su conjuro) y se crean copiando el del compendio, con sus
      estadísticas y sus cambios. Si no se encuentran, como objeto genérico.
+   · Codex HDA (codex.ts): los documentos del catálogo del Codex (cartas,
+     libros…) se copian a la app con sus imágenes en WebP, al abrir el mundo y
+     cada vez que cambian. Foundry manda: en la app solo se leen.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
 import { cofres, esAlmacen, ESPACIOS, piles } from "./cofres";
 import { AJUSTE_TABLON, misionesFoundry } from "./tablon";
 import { datosDeObjeto } from "./objetos";
+import { CODEX, diariosCodex, hayCodex, subirCodex } from "./codex";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -206,6 +210,40 @@ async function arrancar() {
   await ciclo(true);
   ui.notifications?.info(`Hermandad del Alba: sincronizando ${personajes().length} personajes con la app.`);
   intervalo = setInterval(() => ciclo(false), 30_000);
+  programarCodex(null);
+}
+
+/* Codex HDA: al abrir el mundo, todos los documentos (y fuera de la app los que ya
+   no están); después, cada diario del Codex que cambie, a los 5 s. Va aparte del
+   ciclo: la primera vez sube muchas imágenes y no debe frenar la cola. */
+const codexPendientes = new Set<string>();
+let codexTodos = false;
+let codexProgramado: ReturnType<typeof setTimeout> | undefined;
+let codexOcupado = false;
+function programarCodex(diario: any | null) {
+  if (!hayCodex() || !soyQuienSincroniza() || !clave()) return;
+  if (diario) codexPendientes.add(diario.id);
+  else codexTodos = true;
+  clearTimeout(codexProgramado);
+  codexProgramado = setTimeout(sincronizarCodex, 5000);
+}
+async function sincronizarCodex() {
+  if (codexOcupado) return programarCodex(null);
+  codexOcupado = true;
+  const todos = codexTodos;
+  const ids = [...codexPendientes];
+  codexTodos = false;
+  codexPendientes.clear();
+  try {
+    const diarios = todos ? diariosCodex() : diariosCodex().filter((j: any) => ids.includes(j.id));
+    // Uno que deja el catálogo (o se borra): basta con la limpieza de la subida completa.
+    const salen = !todos && ids.some((id) => !diarios.some((j: any) => j.id === id));
+    await subirCodex(rpc, clave(), { url: SB_URL, key: SB_KEY }, diarios, todos || salen, log);
+  } catch (e) {
+    console.error(`${MOD} | Codex:`, e);
+  } finally {
+    codexOcupado = false;
+  }
 }
 
 /* Cada cambio en un personaje (o en sus objetos), a la app a los 3 s. */
@@ -241,3 +279,10 @@ for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, (ajuste: any) =>
 // Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén.
 for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
   Hooks.on(h, (doc: any) => { if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres(); });
+// Codex HDA: un diario o una de sus páginas cambia → ese documento a la app; carpetas → todos.
+for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
+  Hooks.on(h, (doc: any) => { if (doc?.flags?.[CODEX]) programarCodex(doc); });
+for (const h of ["createJournalEntryPage", "updateJournalEntryPage", "deleteJournalEntryPage"])
+  Hooks.on(h, (page: any) => { if (page?.parent?.flags?.[CODEX]) programarCodex(page.parent); });
+for (const h of ["createFolder", "updateFolder", "deleteFolder"])
+  Hooks.on(h, (f: any) => { if (f?.type === "JournalEntry") programarCodex(null); });

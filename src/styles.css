@@ -723,6 +723,14 @@ button.retrato { cursor: pointer; }
 .pub-editar:hover { color: var(--rubrica); }
 .pub-editor { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .pub-editor .fila { display: flex; justify-content: flex-end; gap: 8px; }
+/* Documentos del Codex HDA en el equipo del jugador. */
+.documentos { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.documento { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid var(--borde-suave); border-radius: 4px; color: var(--tinta); text-decoration: none; background: rgba(255, 250, 235, 0.35); }
+.documento:hover { border-color: var(--oro-oscuro, #8d6233); }
+.documento img, .documento-sin { width: 64px; height: 64px; flex: 0 0 64px; object-fit: contain; }
+.documento-sin { display: grid; place-items: center; color: var(--rubrica); font-size: 1.6rem; }
+.documento-texto { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.documento-resumen { color: var(--tinta-tenue); font-size: 0.92rem; font-style: italic; }
 /* Objeto de la recompensa sacado del catálogo (irá a Foundry con sus estadísticas). */
 .del-manual { flex-shrink: 0; font-size: 1rem; cursor: help; }
 .pub-narracion .pub-texto { font-size: 1.04rem; }

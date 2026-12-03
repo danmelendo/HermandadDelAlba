@@ -1,8 +1,8 @@
 {
   "id": "hermandad-sync",
   "title": "La Hermandad del Alba · sincronización",
-  "description": "Une los personajes de jugador de Foundry (Pathfinder 1e) con la app de la Hermandad del Alba: sube sus fichas, oro y objetos, y aplica aquí lo que cambie en la app (oro, PG y objetos, que se crean desde los compendios con sus estadísticas). También sube los cofres de las habitaciones (HDA · Espacios + Item Piles) para verlos en la app, y clava en su tablón los encargos del módulo HDA - Tablón de misiones. Lo hace el máster conectado; si Foundry está apagado, los cambios esperan.",
-  "version": "1.2.2",
+  "description": "Une los personajes de jugador de Foundry (Pathfinder 1e) con la app de la Hermandad del Alba: sube sus fichas, oro y objetos, y aplica aquí lo que cambie en la app (oro, PG y objetos, que se crean desde los compendios con sus estadísticas). También sube los cofres de las habitaciones (HDA · Espacios + Item Piles) para verlos en la app, y clava en su tablón los encargos del módulo HDA - Tablón de misiones. Además copia a la app los documentos del Codex HDA (libros, cartas, pergaminos, mapas y notas) para leerlos allí. Lo hace el máster conectado; si Foundry está apagado, los cambios esperan.",
+  "version": "1.3.0",
   "authors": [{ "name": "danmelendo" }],
   "compatibility": { "minimum": "12", "verified": "12.343", "maximum": "13" },
   "relationships": {

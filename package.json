@@ -13,11 +13,13 @@
     "discord": "node --env-file=.env scripts/discord-activar.mjs",
     "push": "node --env-file=.env scripts/push-activar.mjs",
     "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs",
-    "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs"
+    "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs",
+    "codex:desplegar": "node --env-file=.env scripts/codex-desplegar.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya": "^5.3.0",
     "@fontsource/cinzel": "^5.3.0",
+    "@fortawesome/fontawesome-free": "^6.7.2",
     "@supabase/supabase-js": "^2.119.0",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-router": "^1.170.46",

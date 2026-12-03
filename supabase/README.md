@@ -29,6 +29,7 @@
   23. [20261225000000_editar_publicaciones.sql](migrations/20261225000000_editar_publicaciones.sql): editar el texto de lo publicado (el jugador lo suyo, el máster todo), también en Discord. Redefine `publicacion_json`.
   24. [20261226000000_hilos_discord.sql](migrations/20261226000000_hilos_discord.sql): hilos de verdad en Discord (`discord_hilo`, `discord_hilo_leido`, `discord_en_hilo`).
   25. [20261227000000_habilidades_propias.sql](migrations/20261227000000_habilidades_propias.sql): `fusionar_ficha_foundry` conserva las habilidades propias de Foundry mientras llegue una ficha del conversor viejo.
+  26. [20261228000000_codex.sql](migrations/20261228000000_codex.sql): Codex HDA (`codex_documentos`, `codex_recursos`, `codex_lectores`, `inventario.codex_id`) y sus RPC; redefine `foundry_subir` para guardar `codex_id`. Las imágenes las recibe la función `codex` (`npm run codex:desplegar`).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -57,6 +58,7 @@ npm run sql -- supabase/migrations/20261224000000_objetos_a_foundry.sql
 npm run sql -- supabase/migrations/20261225000000_editar_publicaciones.sql
 npm run sql -- supabase/migrations/20261226000000_hilos_discord.sql
 npm run sql -- supabase/migrations/20261227000000_habilidades_propias.sql
+npm run sql -- supabase/migrations/20261228000000_codex.sql
 ```
 
 ## Máster de la campaña

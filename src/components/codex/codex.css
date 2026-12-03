@@ -1,0 +1,152 @@
+/* =============================================================================
+   Codex HDA: lector y catálogo. Las reglas de las páginas (.sib-*) son las del
+   módulo de Foundry (css/library.css), para que el HTML que llega de allí se
+   pinte igual. Todo va a tamaño lógico (px) y se escala entero.
+   ============================================================================= */
+
+.codex-lector, .codex-catalogo {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  color: #ead6b4; background: radial-gradient(ellipse at 50% 30%, #2a1d12, #0d0a07 80%);
+  font-family: var(--texto, Georgia, serif);
+}
+.codex-lector *, .codex-catalogo * { box-sizing: border-box; }
+
+/* ----------------------------------------------------------------- barra -- */
+.codex-barra { display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; border-bottom: 1px solid #6b4a26; background: linear-gradient(#1a130cee, #120d08ee); }
+.codex-titulo { flex: 1; min-width: 0; margin: 0 6px; overflow: hidden; color: #f3c879; font: 600 1.05rem var(--titulo, Georgia, serif); letter-spacing: 0.04em; text-overflow: ellipsis; white-space: nowrap; }
+.codex-grupo { display: flex; gap: 2px; }
+.codex-boton {
+  display: inline-flex; min-width: 36px; height: 34px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px;
+  border: 1px solid #8d6233; border-radius: 4px; color: #ffcf8a; background: #151d26e8; font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+a.codex-boton { text-decoration: none; }
+.codex-boton:hover:not(:disabled) { border-color: #f0bd79; background: #1d2a37; }
+.codex-boton.activo { border-color: #f0bd79; background: #3b2a16; box-shadow: inset 0 0 0 1px #f0bd7966; }
+.codex-boton:disabled { opacity: 0.4; cursor: default; }
+.codex-zoom { min-width: 58px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .solo-ancho { display: none; } .codex-titulo { font-size: 0.9rem; } }
+
+/* ----------------------------------------------------------------- cuerpo -- */
+.codex-cuerpo { position: relative; display: flex; flex: 1; min-height: 0; }
+.codex-lateral {
+  display: flex; width: 270px; flex: 0 0 270px; flex-direction: column; gap: 8px; min-height: 0; padding: 10px;
+  overflow: auto; border-right: 1px solid #6b4a26; background: #120d09ee;
+}
+@media (max-width: 999px) {
+  .codex-lateral { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; width: min(300px, 86vw); box-shadow: 8px 0 24px #000a; }
+}
+.codex-pestanas { display: flex; gap: 4px; }
+.codex-pestanas button { flex: 1; padding: 6px; border: 1px solid #6b4a26; border-radius: 4px; color: #d8b98a; background: transparent; font: 600 0.78rem var(--titulo, Georgia, serif); letter-spacing: 0.05em; cursor: pointer; }
+.codex-pestanas button.activo { border-color: #f0bd79; color: #ffd796; background: #2a1d10; }
+.codex-busca { width: 100%; padding: 7px 9px; border: 1px solid #6b4a26; border-radius: 4px; color: #f1dfc0; background: #0b0f14; font: inherit; }
+.codex-indice { display: flex; flex-direction: column; gap: 3px; }
+.codex-indice button { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 4px; color: #e6cfaa; background: transparent; font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer; }
+.codex-indice button:hover { border-color: #6b4a26; background: #1b140d; }
+.codex-indice button.actual { border-color: #c48a45; background: #2c1f11; color: #ffdca0; }
+.codex-indice small { display: block; color: #b49a75; font-size: 0.8rem; }
+.codex-num { min-width: 22px; color: #c99b5c; font-variant-numeric: tabular-nums; text-align: right; }
+.codex-vacio { margin: 6px 2px; color: #a88e6a; font-style: italic; }
+
+.codex-centro { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.codex-escenario { position: relative; display: flex; flex: 1; min-height: 0; overflow: auto; padding: 12px; touch-action: pan-x pan-y; }
+.codex-escenario.se-arrastra { cursor: grab; }
+.codex-escenario.arrastrando { cursor: grabbing; user-select: none; }
+.codex-marco { position: relative; flex: 0 0 auto; margin: auto; }
+.codex-escalado { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+.codex-navegacion { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid #6b4a26; background: #120d09ee; }
+.codex-navegacion button { display: inline-flex; min-width: 38px; height: 32px; align-items: center; justify-content: center; gap: 2px; border: 1px solid #956331; border-radius: 3px; color: #ffc477; background: #111922e8; cursor: pointer; }
+.codex-navegacion button:disabled { opacity: 0.4; cursor: default; }
+.codex-navegacion small { font-size: 0.7rem; }
+.codex-rango { min-width: 130px; color: #f2d1a1; font-size: 0.9rem; text-align: center; white-space: nowrap; }
+@media (max-width: 520px) { .codex-rango { min-width: 0; font-size: 0.78rem; } .codex-navegacion button { min-width: 32px; } }
+
+/* ---------------------------------------------------------------- láminas -- */
+.codex-portada { position: relative; display: flex; align-items: center; justify-content: center; }
+.codex-portada img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 16px 24px #000b); }
+.codex-portada-vacia { display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 24px; border: 9px double #bd853c; color: #eeb768; background: radial-gradient(ellipse, #274566, #101b2a 72%); text-align: center; }
+.codex-portada-vacia span { font-size: 80px; }
+.codex-portada-vacia strong { max-width: 78%; color: #ffe1a8; font-size: 32px; font-variant: small-caps; }
+
+.codex-lamina-libro, .codex-lamina-media, .codex-lamina-unica { position: relative; overflow: hidden; }
+.codex-plantilla { position: absolute; top: 0; left: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.codex-lamina-unica.sin-plantilla { background: radial-gradient(ellipse at 46% 40%, #f7edd8, #dfcda9 88%); box-shadow: 0 8px 20px #000b, inset 0 0 28px #8b704633; }
+
+/* Una página dentro de su lámina (como .sib-reader-spread--template / .sib-reader-single--template). */
+.codex-lector .sib-reader-page { position: absolute; top: 0; z-index: 1; display: block; height: 100%; margin: 0; padding: 0; color: #30251a; background: transparent; }
+.codex-lector .sib-reader-page.codex-pagina-libro { width: 50%; }
+.codex-lamina-media .sib-reader-page.codex-pagina-libro { left: 0; width: 100%; }
+.codex-lector .sib-reader-page.codex-pagina-unica { left: 0; width: 100%; }
+.codex-lector .sib-reader-page > h2 {
+  position: absolute; top: var(--sib-area-y, 13%); left: var(--sib-area-x, 10%); z-index: 3; width: var(--sib-area-width, 80%); height: 6%;
+  margin: 0; overflow: hidden; color: #392b1d; font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 700; font-variant: small-caps; line-height: 1.3; text-align: center;
+}
+.codex-lector .codex-pagina-unica > h2 { top: var(--sib-area-y, 10%); height: 7%; }
+.codex-lector .sib-reader-content {
+  position: absolute; top: var(--sib-area-y, 13%); left: var(--sib-area-x, 10%); z-index: 2; width: var(--sib-area-width, 80%); height: var(--sib-area-height, 72%);
+  padding-top: 6%; overflow: auto; color: #30251a; font-family: Georgia, "Times New Roman", serif; font-size: 12px; line-height: 1.35;
+}
+.codex-lector .codex-pagina-unica > .sib-reader-content { top: calc(var(--sib-area-y, 10%) + 7%); height: calc(var(--sib-area-height, 80%) - 7%); padding-top: 0; color: #302419; }
+.codex-lector .codex-pagina-unica[data-show-title="false"] > .sib-reader-content { top: var(--sib-area-y, 10%); height: var(--sib-area-height, 80%); }
+.codex-lector .sib-reader-page > small { position: absolute; right: 0; bottom: calc(100% - var(--sib-area-y, 13%) - var(--sib-area-height, 72%)); left: 0; z-index: 2; margin: 0; color: #826745; font-size: 13px; text-align: center; }
+.codex-lector .codex-pagina-unica > small { bottom: 8%; }
+
+/* El contenido (lo que escribe el editor del Codex). */
+.codex-lector .sib-reader-content p { margin: 0 0 1em; }
+.codex-lector .sib-reader-content img { display: block; max-width: 100%; max-height: 58%; margin: 8px auto; border: 0; object-fit: contain; box-shadow: none; background: transparent; }
+.codex-lector .codex-pagina-unica > .sib-reader-content > img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; object-fit: contain; }
+.codex-lector .sib-reader-content [data-sib-positioned="true"] { max-width: none; max-height: none; }
+.codex-lector .sib-reader-content > .sib-page-source-image { position: absolute !important; inset: 0; z-index: 0; display: block; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: contain; pointer-events: none; }
+.codex-lector .sib-reader-content > .sib-page-source-image ~ * { position: relative; z-index: 1; }
+.codex-lector .sib-reader-content video { display: block; max-width: 100%; max-height: 390px; object-fit: contain; }
+.codex-lector .sib-reader-content hr[data-layer-type="separator"] { height: 4px; margin: 5px 0; border: 0; border-top: 1px solid #987347; border-bottom: 1px solid #d0ad72; background: transparent; }
+.codex-lector .sib-reader-content table { width: 100%; border-collapse: collapse; }
+.codex-lector .sib-reader-content td, .codex-lector .sib-reader-content th { min-width: 50px; padding: 4px; border: 1px solid #9a7a4f; }
+.codex-lector .sib-reader-content h1, .codex-lector .sib-reader-content h2, .codex-lector .sib-reader-content h3 { color: #38291b; font-variant: small-caps; }
+.codex-lector .sib-editor-text-block > p:first-child { margin-top: 0; }
+.codex-lector .sib-editor-text-block > p:last-child { margin-bottom: 0; }
+.codex-lector .sib-editor-frame-element { padding: 11px; border: 3px double #9b7445; color: #755329; text-align: center; }
+.codex-lector .sib-editor-shape-element { color: #9b7445; font-size: 32px; text-align: center; }
+.codex-lector .sib-editor-shape--triangle i { font-size: 48px; }
+.codex-lector .sib-editor-shape--star i { color: #bd8a45; }
+.codex-lector .sib-editor-icon-element { color: #a67940; font-size: 29px; }
+.codex-lector .sib-editor-shape-element i, .codex-lector .sib-editor-icon-element i { color: inherit; }
+
+/* --------------------------------------------------------------- catálogo -- */
+.codex-catalogo { overflow: hidden; }
+.codex-escena { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
+.codex-catalogo > header, .codex-catalogo > .codex-zonas, .codex-catalogo > .codex-tira { position: relative; z-index: 1; }
+.codex-categorias { display: flex; flex-wrap: wrap; gap: 4px; }
+.codex-categorias button { padding: 5px 10px; border: 1px solid #6b4a26; border-radius: 4px; color: #e6cfaa; background: #120d09cc; font: 600 0.78rem var(--titulo, Georgia, serif); letter-spacing: 0.04em; cursor: pointer; }
+.codex-categorias button.activo { border-color: #f0bd79; color: #ffd796; background: #3b2a16e8; }
+.codex-zonas { display: flex; flex: 1; min-height: 0; justify-content: space-between; gap: 12px; padding: 12px; }
+.codex-panel { display: flex; width: 290px; flex: 0 0 290px; flex-direction: column; gap: 8px; min-height: 0; padding: 12px; overflow: auto; border: 1px solid #6b4a26cc; border-radius: 6px; background: #0d0a07cc; backdrop-filter: blur(2px); }
+.codex-panel h2 { margin: 0; color: #f3c879; font: 600 1.1rem var(--titulo, Georgia, serif); }
+.codex-accesos { display: flex; gap: 4px; }
+.codex-accesos button { flex: 1; }
+.codex-arbol { display: flex; flex-direction: column; gap: 1px; }
+.codex-arbol button { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 3px; color: #e0c9a2; background: transparent; font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer; }
+.codex-arbol button:hover { background: #1d150d; }
+.codex-arbol button.actual { border-color: #c48a45; background: #2c1f11; color: #ffdca0; }
+.codex-arbol .codex-cuenta { margin-left: auto; color: #a88e6a; font-size: 0.8rem; }
+.codex-casilla { display: flex; align-items: center; gap: 6px; color: #d9c29c; font-size: 0.9rem; cursor: pointer; }
+.codex-ficha dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: 0.92rem; }
+.codex-ficha dt { color: #c49a5e; }
+.codex-ficha dd { margin: 0; color: #f0dfc2; }
+.codex-ficha p { margin: 0; color: #e8d3b0; line-height: 1.45; }
+.codex-etiqueta { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border: 1px solid #8d6233; border-radius: 999px; color: #f0c98e; font-size: 0.78rem; }
+.codex-seccion { margin-top: 6px; padding-top: 8px; border-top: 1px solid #6b4a2688; }
+.codex-seccion h3 { margin: 0 0 6px; color: #d9a85f; font: 600 0.85rem var(--titulo, Georgia, serif); letter-spacing: 0.05em; text-transform: uppercase; }
+.codex-nota { margin: 4px 0 0; color: #b9a07c; font-size: 0.85rem; }
+.codex-tira { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(#0d0a0700, #0d0a07ee 30%); }
+.codex-tira-titulo { color: #f3c879; font: 600 0.85rem var(--titulo, Georgia, serif); letter-spacing: 0.05em; }
+.codex-miniaturas { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.codex-miniatura { display: flex; width: 104px; flex: 0 0 104px; flex-direction: column; gap: 4px; padding: 5px; border: 1px solid #6b4a26; border-radius: 5px; color: #e8d3b0; background: #0d0a07cc; font: inherit; font-size: 0.78rem; text-align: center; cursor: pointer; }
+.codex-miniatura.actual { border-color: #f0bd79; box-shadow: 0 0 10px #d78f4388; }
+.codex-miniatura img, .codex-miniatura .codex-sin-imagen { width: 100%; height: 110px; object-fit: contain; }
+.codex-sin-imagen { display: grid; place-items: center; color: #bd853c; font-size: 2rem; }
+.codex-miniatura span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  .codex-zonas { flex-direction: column; overflow: auto; }
+  .codex-panel { width: auto; flex: 0 0 auto; }
+}

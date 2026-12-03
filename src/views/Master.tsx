@@ -148,6 +148,14 @@ export function Master() {
             </span>
           </Link>
 
+          <Link to="/master/codex" className="pagina contador">
+            <span className="contador-num">📜</span>
+            <span>
+              <span className="jugador-nombre">Codex HDA</span>
+              <span className="jugador-meta">Libros, cartas, pergaminos y mapas de Foundry, y quién puede leerlos</span>
+            </span>
+          </Link>
+
           <Link to="/master/conexiones" className="pagina contador">
             <span className="contador-num">⚙</span>
             <span>
