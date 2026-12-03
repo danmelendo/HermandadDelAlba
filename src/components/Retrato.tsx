@@ -29,17 +29,29 @@ async function reducir(file: File): Promise<string> {
   }
 }
 
-/** Retrato redondo. Si es editable, tocarlo abre la galería o la cámara. */
-export function Retrato({ jugadorId, editable = false, grande = false }: { jugadorId: string; editable?: boolean; grande?: boolean }) {
+/** La foto del retrato (data URL), una consulta por jugador y compartida por toda la app. */
+const useFoto = (jugadorId: string | null) =>
+  useQuery({ queryKey: ["retrato", jugadorId], queryFn: () => retrato(jugadorId!), enabled: nubeConfigurada && !!jugadorId, staleTime: 15 * 60_000 });
+
+/** El retrato del personaje junto a lo que dice en la crónica. Sin retrato, nada. */
+export function Cara({ jugadorId, nombre }: { jugadorId: string | null; nombre: string }) {
+  const foto = useFoto(jugadorId);
+  if (!foto.data) return null;
+  return <img className="cara-pub" src={foto.data} alt={nombre} loading="lazy" />;
+}
+
+/** Retrato redondo. Si es editable, tocarlo abre la galería o la cámara.
+    `lamina`: el grande de la ficha, a lo ancho del pergamino. */
+export function Retrato({ jugadorId, editable = false, grande = false, lamina = false }: { jugadorId: string; editable?: boolean; grande?: boolean; lamina?: boolean }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
-  const foto = useQuery({ queryKey: ["retrato", jugadorId], queryFn: () => retrato(jugadorId), enabled: nubeConfigurada, staleTime: 5 * 60_000 });
+  const foto = useFoto(jugadorId);
   const subir = useMutation({
     mutationFn: async (f: File) => ponerRetrato(jugadorId, await reducir(f)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["retrato", jugadorId] }),
   });
 
-  const clase = `retrato ${grande ? "grande" : ""} ${subir.isPending ? "subiendo" : ""}`;
+  const clase = `retrato ${grande ? "grande" : ""} ${lamina ? "lamina" : ""} ${foto.data ? "con-foto" : ""} ${subir.isPending ? "subiendo" : ""}`;
   const cara = foto.data ? <img src={foto.data} alt="Retrato del personaje" /> : <span className="retrato-vacio">{editable ? "+" : "?"}</span>;
 
   if (!editable) return <span className={clase}>{cara}</span>;

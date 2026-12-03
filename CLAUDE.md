@@ -172,7 +172,7 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 ## Estado (2026-12-02)
 
 **Hecho**
-- Portada (solo jugadores de la Hermandad), ficha con importación del JSON de Foundry, petate, crónica por canales, tablón con apuntarse, diario y retrato.
+- Portada (solo jugadores de la Hermandad), ficha con importación del JSON de Foundry, petate, crónica por canales, tablón con apuntarse, diario y retrato (grande arriba de la ficha y junto a cada intervención del personaje en la crónica; sin aro dorado, porque suelen ser fichas de Foundry con su propio marco).
 - Despacho:
   - jugadores y editor de ficha (con el asistente PF1e);
   - crónica con cola de lo pendiente y resolución con oro, objetos y traspasos;

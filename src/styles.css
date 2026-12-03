@@ -1027,3 +1027,15 @@ button.boton-pnjs.abierto .contador-num { color: var(--rubrica); }
 
 /* Pestañas que son botones (el tablón del despacho: Tablón / Gestionar). */
 button.pestana { background: none; border-width: 0 0 2px; cursor: pointer; }
+
+/* Retratos: suelen ser fichas de Foundry, redondas y con su propio marco,
+   así que con foto no llevan el aro dorado (sería un marco sobre otro). */
+.retrato.con-foto, .pagina .retrato.con-foto { border-color: transparent; background: none; }
+/* El grande de la ficha, a lo ancho del pergamino. */
+.lamina-retrato { display: flex; justify-content: center; padding: 14px 10px; }
+.retrato.lamina { display: flex; width: min(240px, 62vw); height: min(240px, 62vw); margin: 0; }
+.retrato.lamina.con-foto { box-shadow: 0 4px 14px rgba(40, 22, 8, 0.45); }
+.retrato.lamina .retrato-vacio { font-size: 3rem; }
+/* En la crónica: el retrato a la izquierda y el texto alrededor. */
+.pub { display: flow-root; }
+.cara-pub { float: left; width: 64px; height: 64px; margin: 0 10px 4px 0; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 6px rgba(40, 22, 8, 0.4); }

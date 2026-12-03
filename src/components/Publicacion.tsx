@@ -5,6 +5,7 @@ import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
 import { sinFormato } from "../lib/discordmd";
 import { TextoDiscord } from "./TextoDiscord";
+import { Cara } from "./Retrato";
 
 /** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
 function Dados({ p }: { p: Publicacion }) {
@@ -75,6 +76,8 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
 
   return (
     <article className={`pagina pub pub-${p.tipo} ${delMaster ? "pub-master" : ""}`} style={{ borderLeftColor: p.color ?? undefined }}>
+      {/* Lo que dice un personaje lleva su retrato al lado (si tiene). */}
+      {!delMaster && p.jugador_id && <Cara jugadorId={p.jugador_id} nombre={p.autor} />}
       <div className="pub-cabeza">
         <span className="pub-autor" style={{ color: p.color ?? undefined }}>{p.autor}</span>
         <span className="etiqueta pub-meta">

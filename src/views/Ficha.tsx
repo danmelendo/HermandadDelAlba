@@ -178,6 +178,9 @@ export function Ficha() {
   if (!ficha.isSuccess) return <p className="tenue-claro">Cargando…</p>;
   return ficha.data ? (
     <>
+      <section className="pagina lamina-retrato">
+        <Retrato jugadorId={jugadorId} editable lamina />
+      </section>
       <Cuerpo f={ficha.data} />
       <ImportarFoundry jugadorId={jugadorId} />
     </>
