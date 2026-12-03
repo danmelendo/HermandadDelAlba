@@ -1091,4 +1091,8 @@ details.entrada > summary { display: flex; align-items: baseline; gap: 4px; list
 details.entrada > summary::-webkit-details-marker { display: none; }
 details.entrada > summary::after { content: "▸"; margin-left: auto; padding-left: 8px; color: var(--rubrica); font-size: 0.8rem; transition: transform 0.15s; }
 details.entrada[open] > summary::after { transform: rotate(90deg); }
-details.entrada > .entrada-texto { margin-top: 4px; white-space: pre-line; }
+/* La descripción desplegada: tinta normal (no la cursiva tenue de las notas), con aire entre párrafos. */
+details.entrada > .entrada-texto { margin: 6px 0 4px; padding: 2px 0 2px 10px; border-left: 2px solid var(--borde); font-style: normal; font-size: 1rem; line-height: 1.5; color: var(--tinta); }
+details.entrada > .entrada-texto p { margin: 0 0 0.55em; }
+details.entrada > .entrada-texto p:last-child { margin-bottom: 0; }
+details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }

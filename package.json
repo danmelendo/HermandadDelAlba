@@ -12,7 +12,8 @@
     "sql": "node --env-file=.env scripts/sql.mjs",
     "discord": "node --env-file=.env scripts/discord-activar.mjs",
     "push": "node --env-file=.env scripts/push-activar.mjs",
-    "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs"
+    "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs",
+    "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya": "^5.3.0",
@@ -27,6 +28,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "puppeteer-core": "^24.43.1",
     "typescript": "^5.9.0",
     "vite": "^6.4.6"
   }

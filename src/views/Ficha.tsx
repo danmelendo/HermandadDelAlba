@@ -82,6 +82,25 @@ function Cabeza({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
   );
 }
 
+/* La descripción de un rasgo, dote o conjuro, legible: un párrafo por línea y
+   las etiquetas de las reglas («Beneficio:», «Normal:», «Especial:»…) en negrita. */
+const ETIQUETA = /^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü/() ]{1,30}):\s+/;
+function Descripcion({ texto }: { texto: string }) {
+  const parrafos = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="entrada-texto">
+      {parrafos.map((l, i) => {
+        const m = ETIQUETA.exec(l);
+        return (
+          <p key={i}>
+            {m ? <><b>{m[1]}:</b> {l.slice(m[0].length)}</> : l}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
   return (
     <>
@@ -171,7 +190,7 @@ function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
                             <span className="entrada-nombre">{it.nombre || "—"}</span>
                             {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
                           </summary>
-                          <p className="entrada-texto">{it.texto}</p>
+                          <Descripcion texto={it.texto} />
                         </details>
                       ) : (
                         <>

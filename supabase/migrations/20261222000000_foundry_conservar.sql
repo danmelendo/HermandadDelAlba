@@ -5,8 +5,8 @@
 --   como objetos) y corta las descripciones a 400 caracteres con «…». Hasta que
 --   se actualice el módulo de Foundry, foundry_subir conserva:
 --     · los rasgos raciales que ya hay, si los que llegan están vacíos;
---     · el texto entero de un rasgo, dote o conjuro si llega cortado («…») y es
---       el principio del que ya había.
+--     · el texto entero de un rasgo, dote o conjuro si llega cortado (400
+--       caracteres con «…») y el que ya había estaba entero.
 --
 -- Va después de 20261221000000_imagenes.sql. Idempotente.
 -- Redefine foundry_subir (de 20261206000000_contenedores.sql) con un solo cambio:
@@ -33,8 +33,9 @@ begin
     for k, item in select * from jsonb_each(r -> lista) loop
       ahora := item ->> 'texto';
       antes := viejo -> lista -> k ->> 'texto';
-      if ahora like '%…' and antes is not null and char_length(antes) > char_length(ahora)
-         and left(antes, char_length(ahora) - 1) = left(ahora, char_length(ahora) - 1) then
+      -- El corte del módulo viejo: 399 caracteres y «…» (400 justos). No se compara
+      -- el principio: el módulo viejo deja los metros «(9 m)» que el nuevo quita.
+      if char_length(ahora) = 400 and ahora like '%…' and antes is not null and antes not like '%…' then
         r := jsonb_set(r, array[lista, k, 'texto'], to_jsonb(antes));
       end if;
     end loop;
