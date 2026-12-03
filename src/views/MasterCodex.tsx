@@ -233,5 +233,5 @@ export function MasterCodexLector() {
       </div>
     );
   }
-  return <Lector doc={doc.data} onCerrar={volver} cerrarTexto="Catálogo" />;
+  return <Lector doc={doc.data} onCerrar={volver} cerrarTexto="Catálogo" compartir={{ jugadorId: null }} />;
 }

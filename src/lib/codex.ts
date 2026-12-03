@@ -35,6 +35,8 @@ export type DocCodex = {
 export type FichaCodex = {
   id: string; titulo: string; categoria: Categoria; resumen: string | null; propietario: string | null; etiquetas: string[];
   paginas: number; portada: string | null; escena: string | null; objeto: string | null;
+  /** Los objetos de su petate que son este documento. */
+  inventario: number[];
 };
 /** Una fila del catálogo del máster. */
 export type FilaCodex = Omit<DocCodex, "recursos" | "paginas"> & {
@@ -220,4 +222,32 @@ export const ponerFavoritos = (f: string[]) => guardar("hermandad:codex-favorito
 export const recientes = (): string[] => leer("hermandad:codex-recientes", []);
 export function apuntarReciente(id: string) {
   guardar("hermandad:codex-recientes", [id, ...recientes().filter((x) => x !== id)].slice(0, 20));
+}
+
+/* ---------------------------------------------------- lectura compartida -- */
+/* jugadorId null = el máster (con su sesión). Lo comprueba el servidor. */
+
+export type Lectura = {
+  id: string; documento_id: string; titulo: string; anfitrion: string; indice: number; pliego: boolean; viva: boolean;
+  invitados: { id: string; nombre: string; unido: boolean }[];
+};
+export type Invitacion = { id: string; documento_id: string; titulo: string; anfitrion: string };
+
+export async function abrirLectura(jugadorId: string | null, doc: string, invitados: string[]): Promise<string> {
+  return ok(await supabase.rpc("abrir_lectura", { p_jugador: jugadorId, p_doc: doc, p_invitados: invitados }));
+}
+export async function moverLectura(jugadorId: string | null, id: string, indice: number, pliego: boolean): Promise<void> {
+  ok(await supabase.rpc("mover_lectura", { p_jugador: jugadorId, p_id: id, p_indice: indice, p_pliego: pliego }));
+}
+export async function cerrarLectura(jugadorId: string | null, id: string): Promise<void> {
+  ok(await supabase.rpc("cerrar_lectura", { p_jugador: jugadorId, p_id: id }));
+}
+export async function unirseLectura(jugadorId: string, id: string, si: boolean): Promise<void> {
+  ok(await supabase.rpc("unirse_lectura", { p_jugador: jugadorId, p_id: id, p_si: si }));
+}
+export async function verLectura(jugadorId: string | null, id: string): Promise<Lectura> {
+  return ok(await supabase.rpc("get_lectura", { p_jugador: jugadorId, p_id: id }));
+}
+export async function misInvitaciones(jugadorId: string): Promise<Invitacion[]> {
+  return ok(await supabase.rpc("mis_invitaciones_lectura", { p_jugador: jugadorId })) ?? [];
 }

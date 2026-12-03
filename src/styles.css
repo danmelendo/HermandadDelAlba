@@ -724,6 +724,9 @@ button.retrato { cursor: pointer; }
 .pub-editor { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .pub-editor .fila { display: flex; justify-content: flex-end; gap: 8px; }
 /* Documentos del Codex HDA en el equipo del jugador. */
+.invitacion-lectura { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--tinta); text-decoration: none; box-shadow: 0 0 0 2px var(--alba), 0 8px 18px rgba(0, 0, 0, 0.55); }
+.invitacion-lectura > span:nth-child(2) { flex: 1; }
+.objeto-leer { margin-left: 6px; font-size: 0.85rem; text-decoration: none; color: var(--rubrica); }
 .documentos { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
 .documento { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid var(--borde-suave); border-radius: 4px; color: var(--tinta); text-decoration: none; background: rgba(255, 250, 235, 0.35); }
 .documento:hover { border-color: var(--oro-oscuro, #8d6233); }

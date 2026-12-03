@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
 import "@fortawesome/fontawesome-free/css/solid.min.css";
 import "./codex.css";
+import { ponerFuentesCodex } from "./fuentes";
+import { useQuery } from "@tanstack/react-query";
+import { listarJugadores, nombrePj } from "../../lib/api";
 import {
-  areaLibro, areaUnica, categoria, limpiarHtml, marcadores, ponerMarcadores, proporcion, textoDe, urlDe,
+  abrirLectura, areaLibro, areaUnica, categoria, cerrarLectura, limpiarHtml, moverLectura, verLectura, marcadores, ponerMarcadores, proporcion, textoDe, urlDe,
   type Area, type DocCodex, type Marcador, type PaginaCodex,
 } from "../../lib/codex";
 
@@ -17,6 +20,8 @@ import {
    contraportada. Con «una página» se ve media plantilla. El resto: la imagen
    de apertura y una página cada vez.
    ============================================================================= */
+
+ponerFuentesCodex();
 
 const ZOOM_MIN = 60, ZOOM_MAX = 200, ZOOM_PASO = 10;
 const inicioPliego = (i: number) => (i <= 0 ? 0 : 1 + Math.floor((i - 1) / 2) * 2);
@@ -61,7 +66,7 @@ function Lamina({ doc, vista }: { doc: DocCodex; vista: Vista }) {
   }
   if (vista.tipo === "pliego") {
     return (
-      <div className="codex-lamina-libro" style={{ width: vista.ancho, height: vista.alto }}>
+      <div className={`codex-lamina-libro ${plantilla ? "" : "sin-plantilla"}`} style={{ width: vista.ancho, height: vista.alto }}>
         {plantilla && <img className="codex-plantilla" src={plantilla} alt="" draggable={false} />}
         <Pagina doc={doc} p={doc.paginas[vista.izq]} n={vista.izq} area={areaLibro(doc, "left")} modo="libro" lado="left" />
         <Pagina doc={doc} p={doc.paginas[vista.der]} n={vista.der} area={areaLibro(doc, "right")} modo="libro" lado="right" />
@@ -71,7 +76,7 @@ function Lamina({ doc, vista }: { doc: DocCodex; vista: Vista }) {
   if (vista.tipo === "media") {
     // Media plantilla de libro: la mitad izquierda o derecha del pliego.
     return (
-      <div className="codex-lamina-media" style={{ width: vista.ancho, height: vista.alto }}>
+      <div className={`codex-lamina-media ${plantilla ? "" : "sin-plantilla"}`} style={{ width: vista.ancho, height: vista.alto }}>
         {plantilla && <img className="codex-plantilla" src={plantilla} alt="" draggable={false} style={{ width: "200%", left: vista.lado === "left" ? 0 : "-100%" }} />}
         <Pagina doc={doc} p={doc.paginas[vista.pagina]} n={vista.pagina} area={areaLibro(doc, vista.lado)} modo="libro" />
       </div>
@@ -135,13 +140,87 @@ function Escenario({ ancho, alto, zoom, setZoom, children }: { ancho: number; al
   );
 }
 
-export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info }: { doc: DocCodex; onCerrar: () => void; cerrarTexto?: string; info?: ReactNode }) {
+/* Lectura compartida, el anfitrión: invita a jugadores de la campaña; mientras dure, cada cambio de
+   página (y una señal cada 30 s) va al servidor. Al cerrar el lector, la lectura termina. */
+function Compartir({ jugadorId, docId, indice, pliego }: { jugadorId: string | null; docId: string; indice: number; pliego: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  const [lectura, setLectura] = useState<string | null>(null);
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: abierto });
+  const estado = useQuery({ queryKey: ["lectura", lectura], queryFn: () => verLectura(jugadorId, lectura!), enabled: !!lectura, refetchInterval: 5000 });
+  const pos = useRef({ indice, pliego });
+  pos.current = { indice, pliego };
+  useEffect(() => { if (lectura) moverLectura(jugadorId, lectura, indice, pliego).catch(() => {}); }, [jugadorId, lectura, indice, pliego]);
+  useEffect(() => {
+    if (!lectura) return;
+    const t = setInterval(() => moverLectura(jugadorId, lectura, pos.current.indice, pos.current.pliego).catch(() => {}), 30_000);
+    return () => { clearInterval(t); cerrarLectura(jugadorId, lectura).catch(() => {}); };
+  }, [jugadorId, lectura]);
+
+  const invitar = async () => {
+    setError("");
+    try {
+      setLectura(await abrirLectura(jugadorId, docId, marcados));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const posibles = (jugadores.data ?? []).filter((j) => j.activo && !j.pnj && j.id !== jugadorId);
+  const unidos = estado.data?.invitados.filter((x) => x.unido).length ?? 0;
+  return (
+    <div className="codex-compartir-caja">
+      <button type="button" className={`codex-boton ${lectura ? "activo" : ""}`} onClick={() => setAbierto((v) => !v)} title="Lectura compartida">
+        <i className="fas fa-users" />{lectura && <small>{unidos}/{estado.data?.invitados.length ?? "…"}</small>}
+      </button>
+      {abierto && (
+        <div className="codex-compartir">
+          {!lectura ? (
+            <>
+              <h3>Compartir la lectura</h3>
+              <p className="codex-nota">Los que invites siguen tus páginas mientras la tengas abierta. Les llega un aviso.</p>
+              {posibles.map((j) => (
+                <label key={j.id} className="codex-casilla">
+                  <input type="checkbox" checked={marcados.includes(j.id)} onChange={(e) => setMarcados((m) => (e.target.checked ? [...m, j.id] : m.filter((x) => x !== j.id)))} />
+                  {nombrePj(j)}
+                </label>
+              ))}
+              {jugadores.isLoading && <p className="codex-nota">Cargando…</p>}
+              {error && <p className="codex-nota codex-error">{error}</p>}
+              <button type="button" className="codex-boton" disabled={!marcados.length} onClick={invitar}><i className="fas fa-paper-plane" /> Invitar</button>
+            </>
+          ) : (
+            <>
+              <h3>Leyendo juntos</h3>
+              {estado.data?.invitados.map((x) => (
+                <p key={x.id} className="codex-casilla">{x.unido ? <i className="fas fa-eye" /> : <i className="fas fa-hourglass-half" />} {x.nombre} <small className="codex-nota">{x.unido ? "sigue tus páginas" : "invitado"}</small></p>
+              ))}
+              <button type="button" className="codex-boton" onClick={() => { setLectura(null); setMarcados([]); }}><i className="fas fa-stop" /> Terminar la lectura</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** seguir: la lectura compartida de otro (sus páginas; la navegación no es mía). compartir: puedo invitar (jugadorId null = el máster). */
+export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info, seguir, compartir }: {
+  doc: DocCodex; onCerrar: () => void; cerrarTexto?: string; info?: ReactNode;
+  seguir?: { indice: number; pliego: boolean; anfitrion: string }; compartir?: { jugadorId: string | null };
+}) {
   const libro = doc.categoria === "book";
   const n = doc.paginas.length;
   const hayContra = libro && !!doc.contraportada;
   // -1 portada; 0…n-1 páginas; n contraportada.
   const [indice, setIndice] = useState(-1);
   const [pliego, setPliego] = useState(() => libro && window.innerWidth >= 700);
+  // Siguiendo a otro: su página y su modo.
+  useEffect(() => {
+    if (!seguir) return;
+    setIndice(seguir.indice);
+    setPliego(seguir.pliego);
+  }, [seguir?.indice, seguir?.pliego]); // eslint-disable-line react-hooks/exhaustive-deps
   const [zoom, setZoomEstado] = useState(100);
   const setZoom = useCallback((f: (z: number) => number) => setZoomEstado(f), []);
   const [lateral, setLateral] = useState(() => window.innerWidth >= 1000);
@@ -153,7 +232,8 @@ export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info }: { doc: D
   const inicio = (i: number) => (i < 0 || i >= n ? i : verPliego ? inicioPliego(i) : i);
   const actual = inicio(indice);
   const ultimo = hayContra ? n : verPliego ? inicioPliego(Math.max(0, n - 1)) : n - 1;
-  const ir = useCallback((i: number) => setIndice(Math.max(-1, Math.min(i, hayContra ? n : Math.max(0, n - 1)))), [hayContra, n]);
+  const sigo = !!seguir;
+  const ir = useCallback((i: number) => { if (!sigo) setIndice(Math.max(-1, Math.min(i, hayContra ? n : Math.max(0, n - 1)))); }, [hayContra, n, sigo]);
   const siguiente = () => {
     if (actual === -1) return ir(0);
     const paso = verPliego ? (actual === 0 ? 1 : 2) : 1;
@@ -217,17 +297,19 @@ export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info }: { doc: D
         <button type="button" className="codex-boton" onClick={onCerrar} title={cerrarTexto}><i className="fas fa-arrow-left" /> <span className="solo-ancho">{cerrarTexto}</span></button>
         <button type="button" className={`codex-boton ${lateral ? "activo" : ""}`} onClick={() => setLateral((v) => !v)} title="Contenido y marcadores"><i className="fas fa-list" /></button>
         <h1 className="codex-titulo">{doc.titulo}</h1>
+        {seguir && <span className="codex-siguiendo" title="Lectura compartida: pasa las páginas quien la abrió"><i className="fas fa-users" /> <span className="solo-ancho">Sigues a </span>{seguir.anfitrion}</span>}
         <div className="codex-grupo">
           <button type="button" className="codex-boton" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_PASO))} disabled={zoom <= ZOOM_MIN} title="Alejar"><i className="fas fa-search-minus" /></button>
           <button type="button" className="codex-boton codex-zoom" onClick={() => setZoom(() => 100)} title="Tamaño ajustado">{zoom}%</button>
           <button type="button" className="codex-boton" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_PASO))} disabled={zoom >= ZOOM_MAX} title="Acercar"><i className="fas fa-search-plus" /></button>
         </div>
         {libro && (
-          <button type="button" className={`codex-boton ${pliego ? "activo" : ""}`} onClick={() => setPliego((v) => !v)} title={pliego ? "Ver una página" : "Ver el libro abierto"}>
+          <button type="button" className={`codex-boton ${pliego ? "activo" : ""}`} onClick={() => setPliego((v) => !v)} disabled={sigo} title={pliego ? "Ver una página" : "Ver el libro abierto"}>
             <i className={`fas ${pliego ? "fa-book-open" : "fa-file"}`} />
           </button>
         )}
         <button type="button" className={`codex-boton ${marcado ? "activo" : ""}`} onClick={alternarMarca} title={marcado ? "Quitar marcador" : "Añadir marcador"}><i className="fas fa-bookmark" /></button>
+        {compartir && !seguir && <Compartir jugadorId={compartir.jugadorId} docId={doc.id} indice={actual} pliego={verPliego} />}
       </header>
 
       <div className="codex-cuerpo">
@@ -267,6 +349,7 @@ export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info }: { doc: D
             <Lamina doc={doc} vista={vista} />
           </Escenario>
           <nav className="codex-navegacion" aria-label="Páginas">
+            <fieldset className="codex-fieldset" disabled={sigo}>
             <button type="button" onClick={() => ir(-1)} disabled={actual === -1} title="Ir al inicio"><i className="fas fa-fast-backward" /></button>
             <button type="button" onClick={() => ir(actual === n ? n - 10 : Math.max(0, actual - 10))} disabled={actual === -1} title="Retroceder 10 páginas"><small>10</small><i className="fas fa-chevron-left" /></button>
             <button type="button" onClick={anterior} disabled={actual === -1} title="Anterior"><i className="fas fa-chevron-left" /></button>
@@ -274,6 +357,7 @@ export function Lector({ doc, onCerrar, cerrarTexto = "Cerrar", info }: { doc: D
             <button type="button" onClick={siguiente} disabled={actual === ultimo || n === 0} title="Siguiente"><i className="fas fa-chevron-right" /></button>
             <button type="button" onClick={() => ir(Math.min(n - 1, Math.max(0, actual) + 10))} disabled={actual >= n - 1} title="Avanzar 10 páginas"><i className="fas fa-chevron-right" /><small>10</small></button>
             <button type="button" onClick={() => ir(ultimo)} disabled={actual === ultimo || n === 0} title="Ir al final"><i className="fas fa-fast-forward" /></button>
+            </fieldset>
           </nav>
         </main>
       </div>

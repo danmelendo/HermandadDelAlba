@@ -47,6 +47,7 @@ const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "registro", component: Cuestionario }),
   // El Codex (lector, Font Awesome) solo se descarga al abrir un documento.
   createRoute({ getParentRoute: () => jugador, path: "codex/$docId", component: lazyRouteComponent(() => import("./views/CodexJugador"), "CodexJugador") }),
+  createRoute({ getParentRoute: () => jugador, path: "lectura/$lecturaId", component: lazyRouteComponent(() => import("./views/CodexJugador"), "LecturaJugador") }),
 ];
 
 const rutas = [

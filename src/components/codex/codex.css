@@ -24,7 +24,27 @@ a.codex-boton { text-decoration: none; }
 .codex-boton.activo { border-color: #f0bd79; background: #3b2a16; box-shadow: inset 0 0 0 1px #f0bd7966; }
 .codex-boton:disabled { opacity: 0.4; cursor: default; }
 .codex-zoom { min-width: 58px; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .solo-ancho { display: none; } .codex-titulo { font-size: 0.9rem; } }
+@media (max-width: 600px) {
+  .solo-ancho { display: none; }
+  /* En el móvil, el título en su línea y los botones debajo, más estrechos. */
+  .codex-barra { flex-wrap: wrap; row-gap: 4px; }
+  .codex-titulo { order: -1; flex-basis: 100%; margin: 0 2px; font-size: 0.9rem; }
+  .codex-boton { min-width: 32px; height: 32px; padding: 0 7px; }
+  .codex-zoom { min-width: 48px; }
+}
+
+/* Lectura compartida. */
+.codex-compartir-caja { position: relative; }
+.codex-compartir-caja small { margin-left: 4px; font-size: 0.75rem; }
+.codex-compartir {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; display: flex; width: min(280px, 86vw); flex-direction: column; gap: 6px;
+  padding: 12px; border: 1px solid #8d6233; border-radius: 6px; background: #120d09f5; box-shadow: 0 10px 24px #000c;
+}
+.codex-compartir h3 { margin: 0; color: #f3c879; font: 600 0.9rem var(--titulo, Georgia, serif); letter-spacing: 0.04em; }
+.codex-compartir p.codex-casilla { margin: 0; }
+.codex-error { color: #ff9b85; }
+.codex-siguiendo { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #c48a45; border-radius: 999px; color: #ffdca0; background: #3b2a16; font-size: 0.85rem; white-space: nowrap; }
+.codex-fieldset { display: contents; margin: 0; padding: 0; border: 0; }
 
 /* ----------------------------------------------------------------- cuerpo -- */
 .codex-cuerpo { position: relative; display: flex; flex: 1; min-height: 0; }
@@ -70,6 +90,9 @@ a.codex-boton { text-decoration: none; }
 
 .codex-lamina-libro, .codex-lamina-media, .codex-lamina-unica { position: relative; overflow: hidden; }
 .codex-plantilla { position: absolute; top: 0; left: 0; z-index: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+/* Sin plantilla (o aún sin subir): un pergamino de reserva, para que el texto se lea. */
+.codex-lamina-libro.sin-plantilla { background: linear-gradient(90deg, #d6c398, #f0e4c9 12%, #fbf2df 46%, #c9b184 50%, #fbf2df 54%, #f0e4c9 88%, #d6c398); box-shadow: 0 8px 20px #000b; }
+.codex-lamina-media.sin-plantilla,
 .codex-lamina-unica.sin-plantilla { background: radial-gradient(ellipse at 46% 40%, #f7edd8, #dfcda9 88%); box-shadow: 0 8px 20px #000b, inset 0 0 28px #8b704633; }
 
 /* Una página dentro de su lámina (como .sib-reader-spread--template / .sib-reader-single--template). */
@@ -102,7 +125,8 @@ a.codex-boton { text-decoration: none; }
 .codex-lector .sib-reader-content hr[data-layer-type="separator"] { height: 4px; margin: 5px 0; border: 0; border-top: 1px solid #987347; border-bottom: 1px solid #d0ad72; background: transparent; }
 .codex-lector .sib-reader-content table { width: 100%; border-collapse: collapse; }
 .codex-lector .sib-reader-content td, .codex-lector .sib-reader-content th { min-width: 50px; padding: 4px; border: 1px solid #9a7a4f; }
-.codex-lector .sib-reader-content h1, .codex-lector .sib-reader-content h2, .codex-lector .sib-reader-content h3 { color: #38291b; font-variant: small-caps; }
+/* Los títulos de dentro, con la letra del documento (no con la de la app). */
+.codex-lector .sib-reader-content :is(h1, h2, h3, h4, h5, h6) { color: #38291b; font-family: inherit; font-variant: small-caps; letter-spacing: normal; text-transform: none; }
 .codex-lector .sib-editor-text-block > p:first-child { margin-top: 0; }
 .codex-lector .sib-editor-text-block > p:last-child { margin-bottom: 0; }
 .codex-lector .sib-editor-frame-element { padding: 11px; border: 3px double #9b7445; color: #755329; text-align: center; }

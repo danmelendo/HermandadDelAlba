@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { miPetate, misCofres, type Cofre, type ItemPetate } from "../lib/api";
@@ -49,13 +50,19 @@ function CofreVista({ c }: { c: Cofre }) {
 }
 
 /** nivel: tope por si alguien mete A en B y B en A (no debería pasar: el despacho no lo deja). */
+/** Qué objetos del petate son documentos del Codex: id del objeto → id del documento. */
+const DocumentosDelPetate = createContext<{ jugadorId: string; docs: Map<number, string> } | null>(null);
+
 function Objeto({ it, hijos, nivel = 0 }: { it: ItemPetate; hijos: (id: number) => ItemPetate[]; nivel?: number }) {
   const dentro = nivel < 4 ? hijos(it.id) : [];
+  const codex = useContext(DocumentosDelPetate);
+  const doc = codex?.docs.get(it.id);
   const linea = (
     <>
       <span className="entrada-nombre">{it.item}</span>
       {it.cantidad > 1 && <span className="cifra tenue-inline"> ×{it.cantidad}</span>}
       {it.notas && <span className="nota-objeto"> · {it.notas}</span>}
+      {doc && codex && <Link to="/j/$jugadorId/codex/$docId" params={{ jugadorId: codex.jugadorId, docId: doc }} className="objeto-leer">📖 Leer</Link>}
     </>
   );
   if (!dentro.length) return <li>{linea}</li>;
@@ -83,6 +90,8 @@ export function Petate() {
     refetchInterval: 60_000,
   });
   const cofres = useQuery({ queryKey: ["cofres", jugadorId], queryFn: () => misCofres(jugadorId), enabled: nubeConfigurada, refetchInterval: 60_000 });
+  // Los documentos del Codex que puede leer (la misma consulta que la sección «Documentos»).
+  const docs = useQuery({ queryKey: ["codex", jugadorId], queryFn: () => misCodex(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
 
   if (!petate.data) return <p className="tenue-claro">{petate.error?.message ?? "Cargando…"}</p>;
   const { items } = petate.data;
@@ -91,6 +100,7 @@ export function Petate() {
   const sueltos = items.filter((i) => i.dentro_de === null || !ids.has(i.dentro_de));
   const hijos = (id: number) => items.filter((i) => i.dentro_de === id);
   const lista = cofres.data ?? [];
+  const deObjetos = new Map((docs.data ?? []).flatMap((d) => (d.inventario ?? []).map((i): [number, string] => [i, d.id])));
   const enCofres = lista.reduce((t, c) => t + Number(c.oro), 0);
 
   return (
@@ -106,9 +116,11 @@ export function Petate() {
       {items.length === 0 ? (
         <p className="hueco">No llevas nada más encima.</p>
       ) : (
-        <ul className="entradas">
-          {sueltos.map((it) => <Objeto key={it.id} it={it} hijos={hijos} />)}
-        </ul>
+        <DocumentosDelPetate.Provider value={{ jugadorId, docs: deObjetos }}>
+          <ul className="entradas">
+            {sueltos.map((it) => <Objeto key={it.id} it={it} hijos={hijos} />)}
+          </ul>
+        </DocumentosDelPetate.Provider>
       )}
     </section>
     <Documentos jugadorId={jugadorId} />

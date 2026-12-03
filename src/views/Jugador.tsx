@@ -10,6 +10,7 @@ import { nubeConfigurada } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
 import { VisorImagenes } from "../components/Imagenes";
 import { AvisoInstalar } from "../components/AvisoInstalar";
+import { InvitacionesLectura } from "../components/codex/Invitaciones";
 
 /* Cuándo miró el jugador la crónica por última vez: para el punto rojo de
    "el máster te ha contestado". Por móvil, en localStorage. */
@@ -134,6 +135,7 @@ export function JugadorLayout() {
             ))}
           </nav>
           <AvisoInstalar />
+          <InvitacionesLectura jugadorId={jugadorId} />
           <VisorImagenes.Provider value={jugadorId}>
             <Outlet />
           </VisorImagenes.Provider>
