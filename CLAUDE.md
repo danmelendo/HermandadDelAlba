@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, entre_jugadores): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -102,6 +102,9 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
     - **Sin más**: cierra sin sello.
     - Los efectos son para cualquier participante (`aplicar_efectos`).
   - Si el máster ya lleva un hilo, cualquier respuesta del jugador se lo devuelve (`pendiente`).
+  - **Entre jugadores** ([20261216000000_entre_jugadores.sql](supabase/migrations/20261216000000_entre_jugadores.sql)): un hilo abierto con otros PJ y ningún PNJ queda `libre`, sea del tipo que sea. No espera al máster ni entra en su cola. Con un PNJ, o a solas, sí le espera.
+    - El máster entra cuando quiere (pide tirada o contesta).
+    - Los jugadores le llaman con «🔔 Llamar al máster» (`llamar_master`, con un motivo opcional que queda en el hilo) o con una respuesta de intención.
   - El despacho no pone puntos por jugador. La cola de la crónica va agrupada: 🌐 En público, y un bloque 🔒 por PJ o pareja.
 - **Notificaciones push** ([20261210000000_push.sql](supabase/migrations/20261210000000_push.sql), [functions/push](supabase/functions/push/index.ts)):
   - Los triggers llenan `avisos_push` y la Edge Function `push` los manda, con web-push y VAPID.

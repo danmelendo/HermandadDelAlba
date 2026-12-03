@@ -166,7 +166,11 @@ export function Escribir({ jugadorId, canal }: { jugadorId: string; canal: Canal
         onChange={(e) => setTexto(e.target.value)}
       />
       <div className="escribir-opciones">
-        {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
+        {def.master === "siempre" && (con.length > 0 && conPnj.length === 0 && conAlguien ? (
+          <span className="nota">Es entre vosotros: no espera al máster. Si le necesitáis (una tirada, un intercambio), llamadlo desde el hilo.</span>
+        ) : (
+          <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>
+        ))}
         <label className="casilla-linea">
           <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} />
           {conAlguien && con.length ? " Conversación privada (solo vosotros y el máster)" : " Solo para el máster"}

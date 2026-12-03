@@ -341,6 +341,11 @@ export async function misTiradas(jugadorId: string): Promise<(Publicacion & { ve
   return ok(await supabase.rpc("mis_tiradas", { p_jugador: jugadorId })) ?? [];
 }
 
+/** Llamar al máster a un hilo entre jugadores (pasa a esperarle). El motivo, si lo hay, queda en el hilo. */
+export async function llamarMaster(jugadorId: string, raiz: number, motivo: string): Promise<void> {
+  ok(await supabase.rpc("llamar_master", { p_jugador: jugadorId, p_raiz: raiz, p_motivo: motivo || null }));
+}
+
 export async function misHilos(jugadorId: string): Promise<MiHilo[]> {
   return ok(await supabase.rpc("mis_hilos", { p_jugador: jugadorId })) ?? [];
 }

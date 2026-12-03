@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { hilo, responderHilo } from "../lib/api";
+import { hilo, llamarMaster, responderHilo } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
@@ -42,6 +42,32 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
       {def.master === "siempre" && <span className="nota">El máster decide qué pasa: si hace falta tirar, te lo pedirá.</span>}
       <button className="boton" disabled={!texto.trim() || enviar.isPending}>{enviar.isPending ? "Enviando…" : "Responder"}</button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
+    </form>
+  );
+}
+
+/** En un hilo entre jugadores (libre): llamar al máster cuando hace falta. */
+function LlamarMaster({ jugadorId, raiz, alLlamar }: { jugadorId: string; raiz: number; alLlamar: () => unknown }) {
+  const [abierto, setAbierto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const llamar = useMutation({ mutationFn: () => llamarMaster(jugadorId, raiz, motivo.trim()), onSuccess: alLlamar });
+  if (!abierto) {
+    return (
+      <div className="llamar-master">
+        <span className="tenue-claro">Es entre vosotros: el máster no interviene salvo que le llaméis.</span>
+        <button className="boton chico claro" onClick={() => setAbierto(true)}>🔔 Llamar al máster</button>
+      </div>
+    );
+  }
+  return (
+    <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); llamar.mutate(); }}>
+      <span className="etiqueta">Llamar al máster</span>
+      <textarea className="campo" rows={2} maxLength={1000} placeholder="Para qué (opcional): «queremos cerrar el trato», «¿tiramos algo?»…" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      <div className="fila">
+        <button className="boton" disabled={llamar.isPending}>{llamar.isPending ? "Llamando…" : "🔔 Llamar"}</button>
+        <button type="button" className="boton chico secundario" onClick={() => setAbierto(false)}>Cancelar</button>
+      </div>
+      {llamar.error && <p className="error">{llamar.error.message}</p>}
     </form>
   );
 }
@@ -124,6 +150,9 @@ export function HiloJugador() {
           ))}
           <p className="nota">La tirada la hace la app con tu ficha. El resultado sale aquí mismo, en el hilo.</p>
         </div>
+      )}
+      {r.estado === "libre" && gente.length > 1 && gente.some((x) => x.id === jugadorId) && (
+        <LlamarMaster jugadorId={jugadorId} raiz={raiz} alLlamar={refrescar} />
       )}
       {abierto ? (
         <Responder jugadorId={jugadorId} raiz={raiz} alResponder={refrescar} />
