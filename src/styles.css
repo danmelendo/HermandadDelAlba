@@ -921,4 +921,3 @@ details[open] .nota-resumen { display: none; }
 .nota-boton { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #d3b873; color: #fff; background: #25465a; font: bold 11px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .nota-boton.voy { color: #25465a; background: #f5e9cb; border-color: #a88a5e; }
 .nota-boton:disabled { opacity: .55; cursor: default; }
-.llamar-master { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }

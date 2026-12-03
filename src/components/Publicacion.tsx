@@ -34,6 +34,10 @@ function Dados({ p }: { p: Publicacion }) {
 export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
   // Con quién va: personajes y PNJ (lo viejo solo tenía destinatario).
   const con = p.con_quien?.length ? p.con_quien.map((x) => x.nombre) : p.destinatario_nombre ? [p.destinatario_nombre] : [];
+  // «Espera al máster» no se le dice al jugador en una conversación (con otros) en la que el
+  // máster aún no ha intervenido: el máster la tiene en su cola y decide si entra.
+  const conversacion = con.length > 0 || (p.participantes?.length ?? 0) > 1;
+  const conSello = p.estado !== "libre" && p.estado !== "vista" && !(p.estado === "pendiente" && p.master_dentro === false && conversacion);
   const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
   const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
@@ -78,7 +82,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {p.origen === "discord" && <> · Discord</>}
           {p.privado && (con.length || p.destinatario || p.responde_a ? <> · privado</> : <> · solo el máster</>)}
         </span>
-        {p.estado !== "libre" && p.estado !== "vista" && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
+        {conSello && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
       </div>
       {respuesta}
       <Dados p={p} />

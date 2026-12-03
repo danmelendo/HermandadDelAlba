@@ -251,6 +251,7 @@ export type Publicacion = {
   created_at: string;
   resuelta_at: string | null;
   implicados?: string[];
+  master_dentro?: boolean | null; // en la raíz (jugador): ¿ha intervenido ya el máster?
   con?: string[];               // en bruto (máster): ids de los personajes con los que va
   con_pnj?: string[];           // en bruto (máster): nombres de los PNJ
   con_quien?: ConQuien[];       // ya resuelto: personajes y PNJ con los que va
@@ -264,7 +265,7 @@ export type Publicacion = {
 export type Hilo = { raiz: Publicacion; respuestas: Publicacion[] };
 /** Hilo abierto en el que participa el jugador (para «te toca» y «tus hilos»). */
 /** novedad_at: lo último que ha escrito otro (jugador o máster) en el hilo. */
-export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string; novedad_at: string | null };
+export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string; novedad_at: string | null; master_dentro?: boolean; varios?: boolean };
 /** El jugador solo dice lo que quiere hacer: qué se tira y si interviene el máster lo decide el máster. */
 export type NuevaPublicacion = {
   canal: number;
@@ -339,11 +340,6 @@ export async function hilo(jugadorId: string, raiz: number): Promise<Hilo> {
 /** Las tiradas que le ha pedido el máster (pendientes y de los dos últimos días), vea o no su hilo. */
 export async function misTiradas(jugadorId: string): Promise<(Publicacion & { ve_hilo: boolean; tirada_at: string | null })[]> {
   return ok(await supabase.rpc("mis_tiradas", { p_jugador: jugadorId })) ?? [];
-}
-
-/** Llamar al máster a un hilo entre jugadores (pasa a esperarle). El motivo, si lo hay, queda en el hilo. */
-export async function llamarMaster(jugadorId: string, raiz: number, motivo: string): Promise<void> {
-  ok(await supabase.rpc("llamar_master", { p_jugador: jugadorId, p_raiz: raiz, p_motivo: motivo || null }));
 }
 
 export async function misHilos(jugadorId: string): Promise<MiHilo[]> {
