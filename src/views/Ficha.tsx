@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { fichaRevelada, type FichaDatos } from "../lib/api";
 import { Retrato } from "../components/Retrato";
-import { TextoPlegable } from "../components/TextoPlegable";
 import { ImportarFoundry } from "../components/ImportarFoundry";
 import { copiasDe, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
@@ -165,9 +164,21 @@ function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
                 <ul className="entradas">
                   {items.map((it, i) => (
                     <li key={i}>
-                      <span className="entrada-nombre">{it.nombre || "—"}</span>
-                      {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
-                      {it.texto && <TextoPlegable className="entrada-texto" texto={it.texto} />}
+                      {/* Solo el nombre; la descripción, al tocarlo (si no, la ficha sería enorme). */}
+                      {it.texto ? (
+                        <details className="entrada">
+                          <summary>
+                            <span className="entrada-nombre">{it.nombre || "—"}</span>
+                            {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
+                          </summary>
+                          <p className="entrada-texto">{it.texto}</p>
+                        </details>
+                      ) : (
+                        <>
+                          <span className="entrada-nombre">{it.nombre || "—"}</span>
+                          {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

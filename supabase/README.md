@@ -23,6 +23,7 @@
   17. [20261219000000_sumar_al_hilo.sql](migrations/20261219000000_sumar_al_hilo.sql): al responder en un hilo se puede sumar a varios personajes y PNJ a la vez.
   18. [20261220000000_fichas_pnj.sql](migrations/20261220000000_fichas_pnj.sql): `jugadores.pnj`, fichas de PNJ que no salen en la portada.
   19. [20261221000000_imagenes.sql](migrations/20261221000000_imagenes.sql): imágenes en la crónica (`imagenes_pub`), con aprobación del máster para las de los jugadores. Redefine `publicacion_json` y `publicacion_avisos`.
+  20. [20261222000000_foundry_conservar.sql](migrations/20261222000000_foundry_conservar.sql): lo que sube Foundry no vacía los rasgos raciales ni corta descripciones enteras (redefine `foundry_subir`).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -45,6 +46,7 @@ npm run sql -- supabase/migrations/20261218000000_tirada_resultado.sql
 npm run sql -- supabase/migrations/20261219000000_sumar_al_hilo.sql
 npm run sql -- supabase/migrations/20261220000000_fichas_pnj.sql
 npm run sql -- supabase/migrations/20261221000000_imagenes.sql
+npm run sql -- supabase/migrations/20261222000000_foundry_conservar.sql
 ```
 
 ## Máster de la campaña

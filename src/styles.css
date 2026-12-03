@@ -1085,3 +1085,10 @@ details[open] .nota-leer .abierto { display: inline; }
 @media (max-width: 300px) {
   .ficha-cabeza { grid-template-columns: 1fr; }
 }
+
+/* Rasgos, dotes y conjuros de la ficha: el nombre, y la descripción al tocarlo. */
+details.entrada > summary { display: flex; align-items: baseline; gap: 4px; list-style: none; cursor: pointer; }
+details.entrada > summary::-webkit-details-marker { display: none; }
+details.entrada > summary::after { content: "▸"; margin-left: auto; padding-left: 8px; color: var(--rubrica); font-size: 0.8rem; transition: transform 0.15s; }
+details.entrada[open] > summary::after { transform: rotate(90deg); }
+details.entrada > .entrada-texto { margin-top: 4px; white-space: pre-line; }

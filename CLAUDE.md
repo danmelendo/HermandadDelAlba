@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -75,7 +75,8 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
 - **Foundry:**
   - El JSON exportado se convierte en el navegador (`convertirPf1`), sin suponer versión: lee `hp.value` u `offset` y `changes` en formato viejo o nuevo, y si llegan totales (`total`, `mod`), mandan ellos.
   - **Rasgos raciales:** en pf1 no vienen como objetos (feats `racial`), sino escritos en la descripción de la raza. `racialesDeRaza()` los saca de sus secciones «Rasgos raciales…» (un `<li><strong>Nombre</strong>: texto</li>` por rasgo).
-  - **Descripciones enteras:** nunca se cortan al importar. En la ficha se pliegan con «Leer más» (`TextoPlegable`), y los metros entre paréntesis de la traducción se quitan.
+  - **Descripciones enteras:** nunca se cortan al importar. En la ficha, cada rasgo, dote o conjuro enseña solo el nombre y se despliega al tocarlo; los metros entre paréntesis de la traducción se quitan.
+  - **Módulo viejo:** hasta 1.2.0 subía los raciales vacíos y los textos cortados. `foundry_subir` usa `fusionar_ficha_foundry()` ([20261222000000_foundry_conservar.sql](supabase/migrations/20261222000000_foundry_conservar.sql)): no vacía los raciales ni cambia un texto entero por uno cortado con «…».
   - Lo que cambia en la web (oro total, PG actuales y objetos visibles) entra en `foundry_cola` por triggers. Lo que viene de Foundry entra con `roleros.desde_foundry = 'si'`, para no volver a la cola.
   - **Módulo de Foundry `hermandad-sync`** ([foundry/src/main.ts](foundry/src/main.ts), Foundry 12.343 y pf1 11.11, con Babele y pf1e-es, los compendios en castellano):
     - **Build:** `npm run build:foundry` (lleva dentro el conversor de la app). El workflow lo publica con la web en `…/foundry/module.json` y `…/foundry/hermandad-sync.zip`.
