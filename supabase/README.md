@@ -34,6 +34,7 @@
   28. [20261230000000_codex_lectura.sql](migrations/20261230000000_codex_lectura.sql): lectura compartida del Codex (`codex_lecturas` y sus RPC; el invitado lee mientras la lectura vive). Redefine `codex_puede_leer` y `get_mis_codex` (con los ids del inventario).
   29. [20261231000000_codex_sin_permisos_foundry.sql](migrations/20261231000000_codex_sin_permisos_foundry.sql): los permisos del diario en Foundry ya no dan lectura en la app (un duplicado salía a todos).
   30. [20270101000000_codex_permiso_foundry.sql](migrations/20270101000000_codex_permiso_foundry.sql): vuelven a dar lectura, ahora que `lectores_foundry` solo trae los permisos dados a cada jugador (módulo 1.4.1).
+  31. [20270102000000_pnj_hablan.sql](migrations/20270102000000_pnj_hablan.sql): PNJ con ficha en los canales (`pnjs.jugador_id`) y el máster hablando como ellos. Redefine `participantes`, `publicacion_avisos` y `contestar_publicacion` (con `p_pnj`).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -67,6 +68,7 @@ npm run sql -- supabase/migrations/20261229000000_codex_objetos.sql
 npm run sql -- supabase/migrations/20261230000000_codex_lectura.sql
 npm run sql -- supabase/migrations/20261231000000_codex_sin_permisos_foundry.sql
 npm run sql -- supabase/migrations/20270101000000_codex_permiso_foundry.sql
+npm run sql -- supabase/migrations/20270102000000_pnj_hablan.sql
 ```
 
 ## Máster de la campaña

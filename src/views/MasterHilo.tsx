@@ -34,6 +34,7 @@ import { CampoTexto } from "../components/TextoDiscord";
 import { ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { useCanales } from "./Cronica";
 import { ElegirCodex } from "../components/codex/ElegirCodex";
+import { QuienHabla } from "../components/QuienHabla";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -206,12 +207,12 @@ function PedirTirada({ raiz, jugadores, participantes, alCerrar }: { raiz: Publi
 /** Contestar sin cerrar: el máster (o un PNJ) responde y el hilo sigue. */
 function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void }) {
   const qc = useQueryClient();
-  const [autor, setAutor] = useState("El máster");
+  const [pnj, setPnj] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const enviar = useMutation({
     mutationFn: async () => {
-      const id = await contestarPublicacion(raiz.id, texto.trim() || SOLO_IMAGEN, autor.trim() || "El máster");
+      const id = await contestarPublicacion(raiz.id, texto.trim() || SOLO_IMAGEN, "Narrador", pnj);
       for (const im of imagenes) await adjuntarImagenMaster(id, im);
     },
     onSuccess: alCerrar,
@@ -220,7 +221,7 @@ function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void
   const falta = !texto.trim() && !imagenes.length;
   return (
     <div className="form-master">
-      <input className="campo" maxLength={80} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="El máster, o un PNJ" aria-label="Quién contesta" />
+      <QuienHabla valor={pnj} cambiar={setPnj} etiqueta="Quién contesta" />
       <CampoTexto placeholder="Lo que pasa (el hilo sigue abierto)" valor={texto} cambiar={setTexto} />
       <ElegirImagenes valor={imagenes} cambiar={setImagenes} />
       <div className="fila">

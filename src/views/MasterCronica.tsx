@@ -10,6 +10,7 @@ import { TarjetaPublicacion } from "../components/Publicacion";
 import { CampoTexto } from "../components/TextoDiscord";
 import { ElegirImagenes, SOLO_IMAGEN, UnaImagen } from "../components/Imagenes";
 import { TextoPlegable } from "../components/TextoPlegable";
+import { QuienHabla, usePnjsConFicha } from "../components/QuienHabla";
 import { sinFormato } from "../lib/discordmd";
 import { ResumenHilo } from "../components/ResumenHilo";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
@@ -21,7 +22,10 @@ import { decorar } from "./MasterHilo";
 
 function EscribirMaster({ canal }: { canal: number }) {
   const qc = useQueryClient();
-  const [autor, setAutor] = useState("El máster");
+  // Narrador (null) o un PNJ con ficha; el PNJ habla (charla), el narrador narra.
+  const [pnj, setPnj] = useState<string | null>(null);
+  const pnjs = usePnjsConFicha();
+  const autor = pnj ? nombrePj(pnjs.find((j) => j.id === pnj) ?? { nombre: "PNJ" }) : "Narrador";
   const [tipo, setTipo] = useState("narracion");
   const [texto, setTexto] = useState("");
   const [privado, setPrivado] = useState(false);
@@ -29,7 +33,7 @@ function EscribirMaster({ canal }: { canal: number }) {
   const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
   const enviar = useMutation({
     mutationFn: async () => {
-      const id = await publicarComoMaster(canal, autor.trim() || "El máster", tipo, texto.trim() || SOLO_IMAGEN, privado, tirada.que || null, extraNum(tirada));
+      const id = await publicarComoMaster(canal, autor, tipo, texto.trim() || SOLO_IMAGEN, privado, tirada.que || null, extraNum(tirada), pnj);
       setTexto("");
       setTirada(sinTirada);
       for (const im of imagenes) await adjuntarImagenMaster(id, im);
@@ -42,10 +46,7 @@ function EscribirMaster({ canal }: { canal: number }) {
     <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (!falta) enviar.mutate(); }}>
       <span className="etiqueta">Abrir un hilo nuevo</span>
       <div className="escribir-fila">
-        <label>
-          <span className="etiqueta">Quién habla</span>
-          <input className="campo" maxLength={80} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="El máster, o un PNJ" />
-        </label>
+        <QuienHabla valor={pnj} cambiar={(x) => { setPnj(x); setTipo(x ? "charla" : "narracion"); }} />
         <label>
           <span className="etiqueta">Qué es</span>
           <select className="campo" value={tipo} onChange={(e) => setTipo(e.target.value)}>

@@ -93,7 +93,9 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
   // máster aún no ha intervenido: el máster la tiene en su cola y decide si entra.
   const conversacion = con.length > 0 || (p.participantes?.length ?? 0) > 1;
   const conSello = p.estado !== "libre" && p.estado !== "vista" && !(p.estado === "pendiente" && p.master_dentro === false && conversacion);
-  const delMaster = p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master";
+  // Lo que dice un PNJ con ficha (lo escribe el máster, con el jugador_id del PNJ) va como lo de un personaje.
+  const comoPnj = p.origen === "master" && !!p.jugador_id && p.tipo !== "peticion";
+  const delMaster = !comoPnj && (p.tipo === "narracion" || p.tipo === "peticion" || p.origen === "master");
   const respuesta = !enHilo && p.responde_a !== null && p.responde_a_autor && (
     <p className="pub-responde">
       en respuesta a <b>{p.responde_a_autor}</b>{p.responde_a_texto && p.responde_a_texto !== SOLO_IMAGEN && <>: «{sinFormato(p.responde_a_texto)}{p.responde_a_texto.length >= 140 ? "…" : ""}»</>}

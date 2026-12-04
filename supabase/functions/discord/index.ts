@@ -344,8 +344,8 @@ async function publicaciones(canales: CanalD[]) {
     const hilo = p.responde_a ? await hiloDe(c, p.responde_a) : null;
     const texto = await textoDe(p, c, nombres, !!hilo);
     let primero: string | null = null;
-    // Lo de un jugador sale con el retrato de su personaje; lo del máster o un PNJ, sin él.
-    const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
+    // Lo de un personaje (o un PNJ con ficha que lleva el máster) sale con su retrato; lo del narrador, sin él.
+    const cara = p.jugador_id ? await avatar(p.jugador_id) : null;
     for (const t of trozos(texto)) {
       const m = await mandar(c, { username: usuario(p.autor), content: t, ...(cara ? { avatar_url: cara } : {}) }, hilo);
       primero ??= m.id;
@@ -377,7 +377,7 @@ async function imagenes(canales: CanalD[]) {
         nota = `-# ↪ en el hilo de ${raiz.autor}: «${String(raiz.texto).slice(0, 60)}${String(raiz.texto).length > 60 ? "…" : ""}»${link ? ` ${link}` : ""}`;
       }
     }
-    const cara = p.origen !== "master" ? await avatar(p.jugador_id) : null;
+    const cara = p.jugador_id ? await avatar(p.jugador_id) : null;
     const m = await mandar(c, {
       username: usuario(p.autor),
       ...(cara ? { avatar_url: cara } : {}),

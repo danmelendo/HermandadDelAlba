@@ -11,7 +11,8 @@ export const pjYJugador = (j: Pick<Jugador, "nombre" | "personaje">) => (j.perso
 /** «A», «A y B», «A, B y C». */
 export const listaY = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 /** PNJ de un canal (el tendero, el posadero…). El jugador solo recibe los visibles. */
-export type Pnj = { id: number; canal_id: number; nombre: string; descripcion: string | null; visible?: boolean; orden?: number };
+/** jugador_id: su ficha de PNJ (jugadores.pnj); los de antes no tienen. */
+export type Pnj = { id: number; canal_id: number; nombre: string; descripcion: string | null; visible?: boolean; orden?: number; jugador_id?: string | null };
 /** Con quién va una publicación: personajes (id) y PNJ (pnj, sin id). */
 export type ConQuien = { id: string | null; nombre: string; pnj?: boolean };
 
@@ -59,9 +60,9 @@ export async function pnjsMaster(canal: number): Promise<Pnj[]> {
   return ok(await supabase.from("pnjs").select("*").eq("canal_id", canal).order("orden").order("id"));
 }
 
-export async function guardarPnj(p: { id?: number; canal_id: number; nombre: string; descripcion: string | null; visible: boolean; orden?: number }): Promise<void> {
+export async function guardarPnj(p: { id?: number; canal_id: number; nombre: string; descripcion: string | null; visible: boolean; orden?: number; jugador_id?: string | null }): Promise<void> {
   if (p.id) ok(await supabase.from("pnjs").update({ nombre: p.nombre, descripcion: p.descripcion, visible: p.visible }).eq("id", p.id));
-  else ok(await supabase.from("pnjs").insert({ canal_id: p.canal_id, nombre: p.nombre, descripcion: p.descripcion, visible: p.visible, orden: p.orden ?? 0 }));
+  else ok(await supabase.from("pnjs").insert({ canal_id: p.canal_id, nombre: p.nombre, descripcion: p.descripcion, visible: p.visible, orden: p.orden ?? 0, jugador_id: p.jugador_id ?? null }));
 }
 
 export async function borrarPnj(id: number): Promise<void> {
@@ -490,13 +491,15 @@ export async function pedirTirada(id: number, para: string, que: string, modo: "
 }
 
 /** Contestar sin cerrar (una narración que cuelga de la publicación). */
-export async function contestarPublicacion(id: number, texto: string, autor = "El máster"): Promise<number> {
-  return ok(await supabase.rpc("contestar_publicacion", { p_publicacion: id, p_texto: texto, p_autor: autor }));
+/** pnj: contesta como ese PNJ con ficha (su nombre y su retrato); sin él, como «Narrador». */
+export async function contestarPublicacion(id: number, texto: string, autor = "Narrador", pnj: string | null = null): Promise<number> {
+  return ok(await supabase.rpc("contestar_publicacion", { p_publicacion: id, p_texto: texto, p_autor: autor, p_pnj: pnj }));
 }
 
 /** Con `que` ('d20' o 'dados:NdM'), la base de datos tira al insertar (un PNJ no tiene ficha). */
-export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false, que: string | null = null, extra = 0): Promise<number> {
-  const r = ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master", que, extra }).select("id").single()) as { id: number };
+/** pnj: habla un PNJ con ficha (la publicación lleva su jugador_id: su retrato y su color; sigue siendo del máster). */
+export async function publicarComoMaster(canal: number, autor: string, tipo: string, texto: string, privado = false, que: string | null = null, extra = 0, pnj: string | null = null): Promise<number> {
+  const r = ok(await supabase.from("publicaciones").insert({ canal_id: canal, autor, tipo, texto, privado, origen: "master", que, extra, jugador_id: pnj }).select("id").single()) as { id: number };
   return r.id;
 }
 

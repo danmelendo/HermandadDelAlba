@@ -6,6 +6,7 @@ import {
   atarDiscord,
   autoresDiscord,
   borrarPnj,
+  nombrePj,
   guardarPnj,
   pnjsMaster,
   pjYJugador,
@@ -28,28 +29,40 @@ import { CAMPANA } from "../lib/campana";
 import { haceCuanto } from "../lib/formato";
 import { ESCENAS } from "../lib/escenas";
 import { useSesion } from "../lib/sesion";
+import { usePnjsConFicha } from "../components/QuienHabla";
 
 /* Lo que une la web con fuera:
    · los canales de la crónica y su canal de Discord,
    · quién es quién en Discord,
    · Foundry: la clave del módulo, qué actor es de quién y la cola de cambios. */
 
-/** Un PNJ del canal: nombre, quién es (lo ve el jugador) y si se ve. */
-function FilaPnj({ canal, n, alGuardar }: { canal: number; n?: Pnj; alGuardar: () => void }) {
-  const [nombre, setNombre] = useState(n?.nombre ?? "");
+/** Un PNJ del canal: cuál es (uno con ficha), quién es (lo ve el jugador) y si se ve. */
+function FilaPnj({ canal, n, ocupados = [], alGuardar }: { canal: number; n?: Pnj; ocupados?: string[]; alGuardar: () => void }) {
+  const fichas = usePnjsConFicha().filter((j) => !ocupados.includes(j.id));
+  const [ficha, setFicha] = useState("");
+  const nombre = n ? n.nombre : nombrePj(fichas.find((j) => j.id === ficha) ?? { nombre: "" });
   const [descripcion, setDescripcion] = useState(n?.descripcion ?? "");
   const [visible, setVisible] = useState(n?.visible ?? true);
   const guardar = useMutation({
-    mutationFn: () => guardarPnj({ id: n?.id, canal_id: canal, nombre: nombre.trim(), descripcion: descripcion.trim() || null, visible }),
+    mutationFn: () => guardarPnj({ id: n?.id, canal_id: canal, nombre: nombre.trim(), descripcion: descripcion.trim() || null, visible, jugador_id: n ? undefined : ficha }),
     onSuccess: () => {
-      if (!n) { setNombre(""); setDescripcion(""); setVisible(true); }
+      if (!n) { setFicha(""); setDescripcion(""); setVisible(true); }
       alGuardar();
     },
   });
   const borrar = useMutation({ mutationFn: () => borrarPnj(n!.id), onSuccess: alGuardar });
+  // Nuevo: solo los PNJ con ficha que aún no están en el canal.
+  if (!n && !fichas.length) return <p className="nota">No quedan PNJ con ficha por añadir (se crean en el despacho, con «PNJs»).</p>;
   return (
     <form className="pnj-fila" onSubmit={(e) => { e.preventDefault(); if (nombre.trim()) guardar.mutate(); }}>
-      <input className="campo" maxLength={80} placeholder={n ? "Nombre" : "Nuevo PNJ: Brom, el tendero"} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+      {n ? (
+        <span className="pnj-nombre">{n.nombre}{!n.jugador_id && <span className="tenue-inline"> (sin ficha)</span>}</span>
+      ) : (
+        <select className="campo" aria-label="PNJ que añadir" value={ficha} onChange={(e) => setFicha(e.target.value)}>
+          <option value="">— Añadir un PNJ con ficha —</option>
+          {fichas.map((j) => <option key={j.id} value={j.id}>{nombrePj(j)}</option>)}
+        </select>
+      )}
       <input className="campo" maxLength={300} placeholder="Quién es, en una línea (lo ven los jugadores)" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
       <div className="fila">
         <label className="casilla-linea"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Visible para los jugadores</label>
@@ -75,9 +88,9 @@ function PnjsCanal({ canal }: { canal: number }) {
   return (
     <details className="pnjs-canal" onToggle={(e) => setAbierto((e.target as HTMLDetailsElement).open)}>
       <summary className="etiqueta">🎭 PNJ de este canal{pnjs.data ? ` (${pnjs.data.filter((n) => n.visible).length} visibles de ${pnjs.data.length})` : ""}</summary>
-      <p className="nota">Los visibles salen a los jugadores en «Con quién» al escribir en este canal, para que digan a quién se dirigen.</p>
+      <p className="nota">Los PNJ con ficha que pongas aquí (y estén visibles) salen a los jugadores en «Con quién» al escribir en este canal, para que digan a quién se dirigen.</p>
       {pnjs.data?.map((n) => <FilaPnj key={n.id} canal={canal} n={n} alGuardar={refrescar} />)}
-      <FilaPnj canal={canal} alGuardar={refrescar} />
+      <FilaPnj canal={canal} ocupados={(pnjs.data ?? []).map((n) => n.jugador_id).filter((x): x is string => !!x)} alGuardar={refrescar} />
     </details>
   );
 }
