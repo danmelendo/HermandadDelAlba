@@ -183,14 +183,14 @@ export function MasterCodex() {
                     </label>
                     {(enFoundry || objeto) && (
                       <p className="codex-nota" style={{ marginLeft: 22 }}>
-                        {[objeto && `lo lleva en el petate («${objeto.item}»)`, enFoundry && "tiene permiso en Foundry (aquí no cuenta)"].filter(Boolean).join(" · ")}
+                        {[objeto && `lo lleva en el petate («${objeto.item}»)`, enFoundry && "tiene permiso en Foundry"].filter(Boolean).join(" · ")}
                       </p>
                     )}
                   </div>
                 );
               })}
               <p className="codex-nota">
-                También lo lee quien lleve su objeto en el petate, y quien esté invitado a una lectura compartida. Los permisos del diario en Foundry no cuentan aquí.
+                También lo lee quien lleve su objeto en el petate, a quien se haya dado permiso en el diario en Foundry (a cada uno; el permiso por defecto no cuenta) y quien esté invitado a una lectura compartida.
                 {sel.solo_inventario && " En Foundry está marcado para leerse solo desde su objeto."}
               </p>
             </div>

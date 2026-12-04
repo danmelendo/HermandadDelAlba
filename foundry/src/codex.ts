@@ -138,7 +138,7 @@ function carpetaDe(j: any): string[] {
 }
 
 /** Los personajes de los jugadores a los que se ha dado permiso en el diario (Observador o más, a cada uno:
-    el permiso por defecto no cuenta). Es solo un dato para el máster: en la app no da lectura. */
+    el permiso por defecto no cuenta). En la app, también pueden leerlo. */
 function lectoresDe(j: any): string[] {
   const usuarios = game.users.filter((u: any) => !u.isGM && Number(j.ownership?.[u.id] ?? -1) >= 2);
   return game.actors
