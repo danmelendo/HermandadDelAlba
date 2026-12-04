@@ -32,6 +32,7 @@
   26. [20261228000000_codex.sql](migrations/20261228000000_codex.sql): Codex HDA (`codex_documentos`, `codex_recursos`, `codex_lectores`, `inventario.codex_id`) y sus RPC; redefine `foundry_subir` para guardar `codex_id`. Las imágenes las recibe la función `codex` (`npm run codex:desplegar`).
   27. [20261229000000_codex_objetos.sql](migrations/20261229000000_codex_objetos.sql): dar documentos del Codex como objetos (cola con `codex`, traspasos con `codex_id`) y los secretos del máster fuera de `get_codex`. Redefine `inventario_a_foundry`, `foundry_pendientes`, `aplicar_efectos`, `get_codex`, `get_codex_master` y `codex_recursos_de`.
   28. [20261230000000_codex_lectura.sql](migrations/20261230000000_codex_lectura.sql): lectura compartida del Codex (`codex_lecturas` y sus RPC; el invitado lee mientras la lectura vive). Redefine `codex_puede_leer` y `get_mis_codex` (con los ids del inventario).
+  29. [20261231000000_codex_sin_permisos_foundry.sql](migrations/20261231000000_codex_sin_permisos_foundry.sql): los permisos del diario en Foundry ya no dan lectura en la app (un duplicado salía a todos).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -63,6 +64,7 @@ npm run sql -- supabase/migrations/20261227000000_habilidades_propias.sql
 npm run sql -- supabase/migrations/20261228000000_codex.sql
 npm run sql -- supabase/migrations/20261229000000_codex_objetos.sql
 npm run sql -- supabase/migrations/20261230000000_codex_lectura.sql
+npm run sql -- supabase/migrations/20261231000000_codex_sin_permisos_foundry.sql
 ```
 
 ## Máster de la campaña

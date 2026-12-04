@@ -17,7 +17,7 @@ function Espera({ texto, volver }: { texto: string; volver: () => void }) {
 }
 
 /* Un documento del Codex HDA que el jugador puede leer (lo lleva en el petate,
-   se lo ha dado el máster o lo ve en Foundry). Lo comprueba get_codex. Desde
+   se lo ha marcado el máster). Lo comprueba get_codex. Desde
    aquí puede invitar a otros a leerlo con él. */
 export function CodexJugador() {
   const { jugadorId, docId } = useParams({ from: "/j/$jugadorId/codex/$docId" });

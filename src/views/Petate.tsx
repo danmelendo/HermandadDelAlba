@@ -129,7 +129,7 @@ export function Petate() {
   );
 }
 
-/** Los documentos del Codex HDA que puede leer: los de su petate y los que le da el máster. */
+/** Los documentos del Codex HDA que puede leer: los de su petate y los que le marca el máster. */
 function Documentos({ jugadorId }: { jugadorId: string }) {
   const docs = useQuery({ queryKey: ["codex", jugadorId], queryFn: () => misCodex(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
   if (!docs.data?.length) return null;

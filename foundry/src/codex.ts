@@ -137,9 +137,10 @@ function carpetaDe(j: any): string[] {
   return out;
 }
 
-/** Los personajes de los jugadores que pueden ver el diario en Foundry (Observador o más). */
+/** Los personajes de los jugadores a los que se ha dado permiso en el diario (Observador o más, a cada uno:
+    el permiso por defecto no cuenta). Es solo un dato para el máster: en la app no da lectura. */
 function lectoresDe(j: any): string[] {
-  const usuarios = game.users.filter((u: any) => !u.isGM && j.testUserPermission(u, "OBSERVER"));
+  const usuarios = game.users.filter((u: any) => !u.isGM && Number(j.ownership?.[u.id] ?? -1) >= 2);
   return game.actors
     .filter((a: any) => a.type === "character" && usuarios.some((u: any) => a.testUserPermission(u, "OWNER")))
     .map((a: any) => a.id);
