@@ -35,6 +35,7 @@ import { ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { useCanales } from "./Cronica";
 import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { QuienHabla } from "../components/QuienHabla";
+import { useVerUltima } from "../lib/verUltima";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -356,6 +357,8 @@ export function MasterHilo() {
   const qc = useQueryClient();
   const raizId = Number(hiloId);
   const datos = useQuery({ queryKey: ["hilo-master", raizId], queryFn: () => hiloMaster(raizId), enabled: esMaster, refetchInterval: 8_000, staleTime: 0 });
+  // Al entrar, desde la última respuesta: lo de contestar queda justo debajo.
+  const respuestasRef = useVerUltima(raizId, !!datos.data);
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   const { activos } = useCanales();
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
@@ -400,7 +403,7 @@ export function MasterHilo() {
       <Implicados raiz={raiz} jugadores={js} participantes={participantes} />
       <TarjetaPublicacion p={decorar(raiz, js)} enHilo pie={borrarUna(raiz)} />
       {respuestas.length > 0 && (
-        <div className="hilo-respuestas">
+        <div ref={respuestasRef} className="hilo-respuestas">
           {respuestas.map((p) => <TarjetaPublicacion key={p.id} p={decorar(p, js)} enHilo pie={borrarUna(p)} />)}
         </div>
       )}

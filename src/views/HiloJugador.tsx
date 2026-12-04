@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useVerUltima } from "../lib/verUltima";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { adjuntarImagen, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, type ImagenNueva, type Publicacion } from "../lib/api";
@@ -131,6 +132,8 @@ export function HiloJugador() {
   // Lo que te toca tirar en este hilo va abajo, junto a responder, siempre a la vista.
   // Al entrar (o cuando llega una petición nueva) se baja hasta ahí.
   const porTirar = (datos.data?.respuestas ?? []).filter((p) => p.tipo === "peticion" && p.para === jugadorId && p.tirada === null);
+  // Al entrar, desde la última respuesta (si hay que tirar, manda «Te toca tirar»).
+  const respuestasRef = useVerUltima(datos.data?.raiz.id ?? "", !!datos.data && porTirar.length === 0);
   const caja = useRef<HTMLDivElement>(null);
   const vistas = useRef(new Set<number>());
   useEffect(() => {
@@ -162,7 +165,7 @@ export function HiloJugador() {
       )}
       <TarjetaPublicacion p={r} enHilo />
       {respuestas.length > 0 && (
-        <div className="hilo-respuestas">
+        <div ref={respuestasRef} className="hilo-respuestas">
           {respuestas.map((p) => (
             <TarjetaPublicacion key={p.id} p={p} enHilo />
           ))}
