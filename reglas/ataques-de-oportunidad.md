@@ -29,6 +29,6 @@ Amenazas las casillas a las que llegas con un ataque cuerpo a cuerpo: normalment
 ## Dudas frecuentes
 - **¿Lanzar un rayo provoca dos veces (conjuro y ataque a distancia)?** Es la misma acción: lanzar el conjuro provoca, y el que te amenaza tiene una sola oportunidad.
 - **¿Entrar en el alcance de una lanza larga provoca?** No: entrar no provoca. Sí provoca moverte **dentro** de su alcance de una casilla amenazada a otra, porque sales de la primera.
-- **¿Puedo hacer un AdO en mi propio turno?** Sí, si el otro hace algo que provoca durante tu turno (por ejemplo, con una acción inmediata o un efecto que le obligue a moverse).
+- **¿Levantarme del suelo provoca aunque me aleje con el paso de 5 pies?** Sí: levantarse provoca en la casilla donde estás tumbado, antes de moverte.
 
 -# Fuentes: [Attacks of Opportunity](https://aonprd.com/Rules.aspx?ID=102), [Actions in Combat](https://aonprd.com/Rules.aspx?ID=44), [Withdraw](https://aonprd.com/Rules.aspx?ID=151) y [Attack](https://aonprd.com/Rules.aspx?ID=131), en Archives of Nethys.
