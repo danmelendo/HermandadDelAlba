@@ -30,10 +30,10 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Combate · maniobras (280)
 - [x] Combate · acciones-especiales (290)
 - [x] Combate · heridas-y-muerte (295)
-- [ ] Magia · lanzar-conjuros (310): componentes, tiempo de lanzamiento, concentración, lanzar a la defensiva
-- [ ] Magia · salvaciones-y-rc (320): CD de conjuros, resistencia a conjuros
-- [ ] Magia · areas-y-objetivos (330): áreas, líneas de efecto, rayos
-- [ ] Magia · duracion-y-apilado (340): duraciones, disipar, contrarrestar
+- [x] Magia · lanzar-conjuros (310): componentes, alcances, toques, concentración
+- [x] Magia · salvaciones-y-rc (320): CD, salvación, RC, contraconjuros, disipar
+- [x] Magia · conjuros-del-dia (330): preparar, espontáneos, duraciones, St/Sb/Ex
+- [ ] Magia · areas-y-escuelas (340): áreas (explosión, cono, línea, emanación), descriptores, escuelas, ilusiones y encantamientos
 - [ ] Estados · estados (410-430): todos los estados (aturdido, cegado, derribado, enredado, fatigado, miedo…)
 - [ ] Habilidades · usar-habilidades (510): ayudar a otro, sin entrenar, penalizador de armadura
 - [ ] Habilidades · sigilo-y-percepcion (520)
