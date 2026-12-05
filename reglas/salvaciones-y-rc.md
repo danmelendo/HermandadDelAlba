@@ -28,6 +28,6 @@ Tiras **1d20 + tu nivel de lanzador** (máximo +10 con *Disipar magia*) contra *
 
 ## Dudas frecuentes
 - **¿Las criaturas con RC están a salvo de una *Bola de fuego*?** Solo si el lanzador falla la tirada contra su RC; si la supera, salvan con normalidad.
-- **¿Puedo renunciar a una salvación estando inconsciente?** Un inconsciente no salva contra nada: los efectos que permiten salvación le afectan como si fallara (salvo los inofensivos, que le llegan igual).
+- **¿Un personaje dormido o inconsciente salva?** Sí, con normalidad (con la Destreza a 0 si es de Reflejos, por estar indefenso).
 
 -# Fuentes: [Magic](https://aonprd.com/Rules.aspx?Name=Magic&Category=Core%20Rulebook) (salvación, resistencia a conjuros y contraconjuros) y la descripción de *Disipar magia* en el Manual básico.
