@@ -23,8 +23,8 @@ Aventura 600 · Reglas de la casa 900.
 ## Pendiente (en este orden)
 - [x] Combate · asalto-e-iniciativa (210)
 - [x] Combate · acciones (220)
-- [ ] Combate · ataque-y-ca (230): tirada de ataque, CA, CA de toque, desprevenido, ataques a distancia (incrementos), disparar a un cuerpo a cuerpo
-- [ ] Combate · ataques-de-oportunidad (250): qué provoca, alcance, una por asalto, Reflejos de combate
+- [x] Combate · ataque-y-ca (230)
+- [x] Combate · ataques-de-oportunidad (250)
 - [ ] Combate · ataque-completo (260): ataques iterativos, dos armas, ataques naturales
 - [ ] Combate · posicion (270): flanquear, cobertura, ocultación, terreno difícil, altura, apretujarse
 - [ ] Combate · maniobras (280): BMC y DMC, derribo, presa, desarme, embestida, etc.
