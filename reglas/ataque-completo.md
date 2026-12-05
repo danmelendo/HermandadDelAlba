@@ -32,6 +32,5 @@ Mordiscos, garras, cornadas… se hacen con el bonificador de ataque completo y 
 ## Dudas frecuentes
 - **¿Puedo hacer un ataque completo después de moverme?** No (salvo con aptitudes como el *abalanzarse* de algunas criaturas). Si te mueves más de 5 pies, solo te queda una acción estándar: un ataque.
 - **¿El combate con dos armas exige un ataque completo?** Sí. Con una acción estándar solo atacas una vez, con una de las dos armas.
-- **¿Un arma a dos manos y una patada?** El golpe sin armas necesita una «mano» libre o una parte del cuerpo libre según el máster; en las reglas oficiales, el arma a dos manos ocupa las dos manos y no permite combate con dos armas.
 
 -# Fuentes: [Full-Round Actions](https://aonprd.com/Rules.aspx?ID=145), [Full Attack](https://aonprd.com/Rules.aspx?ID=146), [Two-Weapon Fighting](https://aonprd.com/Rules.aspx?ID=198) y [Attack: natural attacks](https://aonprd.com/Rules.aspx?ID=131), en Archives of Nethys.
