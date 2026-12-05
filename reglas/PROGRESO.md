@@ -27,8 +27,8 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Combate · ataques-de-oportunidad (250)
 - [x] Combate · ataque-completo (260)
 - [x] Combate · posicion (270)
-- [ ] Combate · maniobras (280): BMC y DMC, derribo, presa, desarme, embestida, etc.
-- [ ] Combate · acciones-especiales (290): preparar, retrasar, cargar, retirada, combate defensivo, defensa total
+- [x] Combate · maniobras (280)
+- [x] Combate · acciones-especiales (290)
 - [ ] Combate · heridas-y-muerte (295): PG, incapacitado, moribundo, estabilizarse, muerte, daño no letal, curación
 - [ ] Magia · lanzar-conjuros (310): componentes, tiempo de lanzamiento, concentración, lanzar a la defensiva
 - [ ] Magia · salvaciones-y-rc (320): CD de conjuros, resistencia a conjuros
