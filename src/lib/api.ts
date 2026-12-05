@@ -624,8 +624,9 @@ export async function pendientesCronica(): Promise<{ jugador_id: string | null; 
 /* -------------------------------------------------------------- reglas -- */
 
 /** Un apartado de las reglas de la campaña (texto con el formato de Discord). */
-export type Regla = { id: number; titulo: string; texto: string; updated_at: string };
-export type ReglaMaster = Regla & { orden: number; visible: boolean };
+export type Regla = { id: number; titulo: string; texto: string; categoria: string | null; updated_at: string };
+/** clave: los del compendio de PF1e (reglas/*.md, scripts/reglas-subir.mjs); null, los escritos a mano. */
+export type ReglaMaster = Regla & { orden: number; visible: boolean; clave: string | null };
 
 /** Lo que lee el jugador: los apartados visibles, en orden. */
 export async function reglasJugador(jugadorId: string): Promise<Regla[]> {
@@ -633,12 +634,12 @@ export async function reglasJugador(jugadorId: string): Promise<Regla[]> {
 }
 
 export async function reglasMaster(): Promise<ReglaMaster[]> {
-  return ok(await supabase.from("reglas").select("id, titulo, texto, orden, visible, updated_at")
+  return ok(await supabase.from("reglas").select("id, titulo, texto, categoria, clave, orden, visible, updated_at")
     .eq("campana_id", CAMPANA).order("orden").order("id")) ?? [];
 }
 
-export async function guardarRegla(r: { id?: number; titulo: string; texto: string; orden: number; visible: boolean }): Promise<void> {
-  const fila = { campana_id: CAMPANA, titulo: r.titulo, texto: r.texto, orden: r.orden, visible: r.visible };
+export async function guardarRegla(r: { id?: number; titulo: string; texto: string; categoria: string | null; orden: number; visible: boolean }): Promise<void> {
+  const fila = { campana_id: CAMPANA, titulo: r.titulo, texto: r.texto, categoria: r.categoria, orden: r.orden, visible: r.visible };
   if (r.id) ok(await supabase.from("reglas").update(fila).eq("id", r.id));
   else ok(await supabase.from("reglas").insert(fila));
 }

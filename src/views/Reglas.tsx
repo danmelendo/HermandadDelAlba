@@ -9,9 +9,22 @@ import { sinFormato } from "../lib/discordmd";
 import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { Ojo } from "../components/Ojo";
 
-/* Las reglas de la campaña: apartados que escribe el máster (con el formato de
-   Discord) y que el jugador lee plegados, con un índice y un buscador. Un
-   apartado oculto es un borrador: solo lo ve el máster. */
+/* Las reglas de la campaña: el compendio de PF1e (reglas/*.md, subido con
+   scripts/reglas-subir.mjs) y lo que escriba el máster, con el formato de
+   Discord, por categorías. El jugador lo lee plegado, con índice y buscador.
+   Un apartado oculto es un borrador (o una regla de la casa sin activar): solo
+   lo ve el máster. */
+
+const SIN_CATEGORIA = "Otras";
+/** Los apartados agrupados por categoría, en el orden en que sale cada una. */
+function porCategoria<T extends Regla>(rs: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const r of rs) {
+    const c = r.categoria?.trim() || SIN_CATEGORIA;
+    m.set(c, [...(m.get(c) ?? []), r]);
+  }
+  return [...m];
+}
 
 const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -34,14 +47,19 @@ function ListaReglas({ reglas, pie }: { reglas: Regla[]; pie?: (r: Regla) => Rea
         {reglas.length > 3 && (
           <input className="campo" type="search" placeholder="Buscar en las reglas…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         )}
-        <ol>
-          {vistas.map((r) => (
-            <li key={r.id}><button type="button" className="enlace" onClick={() => ir(r.id)}>{r.titulo}</button></li>
-          ))}
-        </ol>
+        {porCategoria(vistas).map(([c, rs]) => (
+          <div key={c} className="reglas-grupo">
+            <h3>{c}</h3>
+            <ul>
+              {rs.map((r) => (
+                <li key={r.id}><button type="button" className="enlace" onClick={() => ir(r.id)}>{r.titulo}</button></li>
+              ))}
+            </ul>
+          </div>
+        ))}
         {q && !vistas.length && <p className="nota">Nada que diga «{buscar.trim()}».</p>}
       </section>
-      {vistas.map((r) => (
+      {porCategoria(vistas).map(([c, rs]) => (<div key={c} className="reglas-categoria"><h2 className="reglas-categoria-titulo">{c}</h2>{rs.map((r) => (
         <details
           key={r.id}
           id={`regla-${r.id}`}
@@ -62,7 +80,7 @@ function ListaReglas({ reglas, pie }: { reglas: Regla[]; pie?: (r: Regla) => Rea
           <p className="regla-meta etiqueta">Actualizado {haceCuanto(r.updated_at)}</p>
           {pie?.(r)}
         </details>
-      ))}
+      ))}</div>))}
     </>
   );
 }
@@ -80,23 +98,30 @@ export function Reglas() {
 
 /* ---------------------------------------------------------- el máster -- */
 
-function Editor({ r, siguiente, alCerrar }: { r?: ReglaMaster; siguiente: number; alCerrar: () => void }) {
+function Editor({ r, siguiente, categorias, alCerrar }: { r?: ReglaMaster; siguiente: number; categorias: string[]; alCerrar: () => void }) {
   const qc = useQueryClient();
   const [titulo, setTitulo] = useState(r?.titulo ?? "");
   const [texto, setTexto] = useState(r?.texto ?? "");
+  const [categoria, setCategoria] = useState(r?.categoria ?? "");
   const refrescar = () => qc.invalidateQueries({ queryKey: ["reglas-master"] });
   const guardar = useMutation({
-    mutationFn: () => guardarRegla({ id: r?.id, titulo: titulo.trim(), texto, orden: r?.orden ?? siguiente, visible: r?.visible ?? false }),
+    mutationFn: () => guardarRegla({ id: r?.id, titulo: titulo.trim(), texto, categoria: categoria.trim() || null, orden: r?.orden ?? siguiente, visible: r?.visible ?? false }),
     onSuccess: () => { refrescar(); alCerrar(); },
   });
   const borrar = useMutation({ mutationFn: () => borrarRegla(r!.id), onSuccess: () => { refrescar(); alCerrar(); } });
-  const cambiado = titulo.trim() !== (r?.titulo ?? "") || texto !== (r?.texto ?? "");
+  const cambiado = titulo.trim() !== (r?.titulo ?? "") || texto !== (r?.texto ?? "") || categoria.trim() !== (r?.categoria ?? "");
   return (
     <form className="form-master" onSubmit={(e) => { e.preventDefault(); if (titulo.trim() && cambiado) guardar.mutate(); }}>
       <label>
         <span className="etiqueta">Título</span>
         <input className="campo" value={titulo} maxLength={120} onChange={(e) => setTitulo(e.target.value)} placeholder="Tiradas, Descansos, Cómo se escribe…" />
       </label>
+      <label>
+        <span className="etiqueta">Categoría</span>
+        <input className="campo" value={categoria} maxLength={60} list="reglas-categorias" onChange={(e) => setCategoria(e.target.value)} placeholder="Combate, Magia, Casa…" />
+        <datalist id="reglas-categorias">{categorias.map((c) => <option key={c} value={c} />)}</datalist>
+      </label>
+      {r?.clave && <p className="nota">Es del compendio de PF1e (reglas/{r.clave}.md): si se vuelve a subir, lo cambiado aquí se pisa. Mejor corregirlo en el fichero.</p>}
       <CampoTexto etiqueta="Texto" valor={texto} cambiar={setTexto} rows={12} maxLength={20000}
         placeholder={"## Subtítulo\nTexto con **negrita**, *cursiva* y listas:\n- una cosa\n- otra"} />
       {(guardar.error ?? borrar.error) && <p className="error">{(guardar.error ?? borrar.error)!.message}</p>}
@@ -132,12 +157,11 @@ export function MasterReglas() {
 
   const lista = reglas.data ?? [];
   const siguiente = lista.reduce((n, r) => Math.max(n, r.orden), 0) + 1;
-  // Subir o bajar: se renumeran todos (1, 2, 3…) con el cambio hecho.
-  const intercambiar = (i: number, j: number) => {
-    const xs = [...lista];
-    [xs[i], xs[j]] = [xs[j], xs[i]];
-    mover.mutate(xs.flatMap((r, k) => (r.orden === k + 1 ? [] : [{ id: r.id, orden: k + 1 }])));
-  };
+  const grupos = porCategoria(lista);
+  const categorias = grupos.map(([c]) => c);
+  // Subir o bajar dentro de su categoría: se cambian el orden con el vecino.
+  const intercambiar = (a: ReglaMaster, b: ReglaMaster) =>
+    mover.mutate(a.orden === b.orden ? [{ id: a.id, orden: b.orden - 1 }] : [{ id: a.id, orden: b.orden }, { id: b.id, orden: a.orden }]);
 
   return (
     <main className="pantalla">
@@ -154,23 +178,26 @@ export function MasterReglas() {
         </button>
       </div>
 
-      {editando === "nueva" && <section className="pagina reglas-nueva"><Editor siguiente={siguiente} alCerrar={() => setEditando(null)} /></section>}
+      {editando === "nueva" && <section className="pagina reglas-nueva"><Editor siguiente={siguiente} categorias={categorias} alCerrar={() => setEditando(null)} /></section>}
 
       {!reglas.data && <p className="tenue-claro">{reglas.error?.message ?? "Cargando…"}</p>}
       {previa ? (
         <ListaReglas reglas={lista.filter((r) => r.visible)} />
       ) : (
-        lista.map((r, i) => (
-          <section key={r.id} className={`pagina regla-master ${r.visible ? "" : "oculta"}`}>
+        grupos.map(([c, rs]) => (
+          <details key={c} className="pagina reglas-grupo-master" open={rs.some((r) => r.id === editando)}>
+            <summary><h2>{c}</h2> <span className="etiqueta">{rs.filter((r) => r.visible).length}/{rs.length} visibles</span></summary>
+            {rs.map((r, i) => (
+          <section key={r.id} className={`regla-master ${r.visible ? "" : "oculta"}`}>
             {editando === r.id ? (
-              <Editor r={r} siguiente={siguiente} alCerrar={() => setEditando(null)} />
+              <Editor r={r} siguiente={siguiente} categorias={categorias} alCerrar={() => setEditando(null)} />
             ) : (
               <>
                 <div className="fila regla-cabeza">
                   <Ojo estado={r.visible ? "propia" : false} que={`«${r.titulo}»`} ocupado={ver.isPending} onCambiar={() => ver.mutate(r)} />
                   <b className="regla-titulo">{r.titulo}</b>
-                  <button type="button" className="quitar" title="Subir" disabled={i === 0 || mover.isPending} onClick={() => intercambiar(i, i - 1)}>↑</button>
-                  <button type="button" className="quitar" title="Bajar" disabled={i === lista.length - 1 || mover.isPending} onClick={() => intercambiar(i, i + 1)}>↓</button>
+                  <button type="button" className="quitar" title="Subir" disabled={i === 0 || mover.isPending} onClick={() => intercambiar(r, rs[i - 1])}>↑</button>
+                  <button type="button" className="quitar" title="Bajar" disabled={i === rs.length - 1 || mover.isPending} onClick={() => intercambiar(r, rs[i + 1])}>↓</button>
                   <button type="button" className="boton chico secundario" disabled={editando !== null} onClick={() => setEditando(r.id)}>Editar</button>
                 </div>
                 <p className="nota">
@@ -179,6 +206,8 @@ export function MasterReglas() {
               </>
             )}
           </section>
+            ))}
+          </details>
         ))
       )}
       {(ver.error ?? mover.error) && <p className="error">{(ver.error ?? mover.error)!.message}</p>}

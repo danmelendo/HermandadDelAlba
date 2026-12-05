@@ -37,6 +37,7 @@
   31. [20270102000000_pnj_hablan.sql](migrations/20270102000000_pnj_hablan.sql): PNJ con ficha en los canales (`pnjs.jugador_id`) y el máster hablando como ellos. Redefine `participantes`, `publicacion_avisos` y `contestar_publicacion` (con `p_pnj`).
   32. [20270103000000_imagenes_despues.sql](migrations/20270103000000_imagenes_despues.sql): el jugador puede añadir imágenes a lo que ya publicó (sin el límite de media hora; las rechazadas no cuentan para las 4). Redefine `adjuntar_imagen`.
   33. [20270104000000_reglas.sql](migrations/20270104000000_reglas.sql): apartados de reglas de la campaña (`reglas`) y `get_reglas`.
+  34. [20270105000000_reglas_compendio.sql](migrations/20270105000000_reglas_compendio.sql): `reglas.categoria` y `reglas.clave` (el compendio de PF1e de `reglas/`, que sube `scripts/reglas-subir.mjs`). Redefine `get_reglas`.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -73,6 +74,7 @@ npm run sql -- supabase/migrations/20270101000000_codex_permiso_foundry.sql
 npm run sql -- supabase/migrations/20270102000000_pnj_hablan.sql
 npm run sql -- supabase/migrations/20270103000000_imagenes_despues.sql
 npm run sql -- supabase/migrations/20270104000000_reglas.sql
+npm run sql -- supabase/migrations/20270105000000_reglas_compendio.sql
 ```
 
 ## Máster de la campaña
