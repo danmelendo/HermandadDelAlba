@@ -103,15 +103,19 @@ export function JugadorLayout() {
             <h1 className={nombre ? "" : "desconocido"}>{nombre ?? "Sin nombre todavía"}</h1>
           </div>
         </div>
-        <button
-          className="boton chico claro"
-          onClick={() => {
-            guardarJugador(null);
-            navigate({ to: "/" });
-          }}
-        >
-          Cambiar
-        </button>
+        <div className="cabecera-botones">
+          {/* Las reglas, de momento aquí arriba (sin ocupar una pestaña). */}
+          {completo && <Link to="/j/$jugadorId/reglas" params={{ jugadorId }} className="boton chico claro" activeProps={{ className: "activa" }}>📜 Reglas</Link>}
+          <button
+            className="boton chico claro"
+            onClick={() => {
+              guardarJugador(null);
+              navigate({ to: "/" });
+            }}
+          >
+            Cambiar
+          </button>
+        </div>
       </header>
 
       {!sabido && <p className="tenue-claro">Cargando…</p>}

@@ -1,13 +1,13 @@
 import { useContext, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { editarPublicacion, editarPublicacionMaster, listaY, type Publicacion } from "../lib/api";
+import { adjuntarImagen, adjuntarImagenMaster, editarPublicacion, editarPublicacionMaster, listaY, type ImagenNueva, type Publicacion } from "../lib/api";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
 import { sinFormato } from "../lib/discordmd";
 import { CampoTexto, TextoDiscord } from "./TextoDiscord";
 import { Cara } from "./Retrato";
-import { ImagenesPub, SOLO_IMAGEN, VisorImagenes } from "./Imagenes";
+import { AVISO_IMAGENES, ElegirImagenes, ImagenesPub, MAX_IMAGENES, SOLO_IMAGEN, VisorImagenes } from "./Imagenes";
 
 /** La tirada hecha: «🎲 Diplomacia 15 +6 +2 = 23», con el 20 o el 1 natural marcados y la CD si se ve. */
 function Dados({ p }: { p: Publicacion }) {
@@ -52,7 +52,46 @@ function useEditar(p: Publicacion) {
   const visor = useContext(VisorImagenes); // el jugador que mira; null en el despacho
   const puede = visor ? p.jugador_id === visor && p.origen !== "discord" && p.tipo !== "peticion" : true;
   const [abierto, setAbierto] = useState(false);
-  return { puede, abierto, abrir: () => setAbierto(true), cerrar: () => setAbierto(false), visor };
+  // Añadir imágenes a lo ya publicado (las del jugador esperan al máster). Una petición no lleva.
+  const [imagen, setImagen] = useState(false);
+  const caben = MAX_IMAGENES - (p.imagenes ?? []).filter((i) => i.estado !== "rechazada").length - (p.imagenes_en_espera ?? 0);
+  const puedeImagen = puede && p.tipo !== "peticion" && caben > 0;
+  return {
+    puede, abierto, abrir: () => setAbierto(true), cerrar: () => setAbierto(false), visor,
+    puedeImagen, caben, imagen, abrirImagen: () => setImagen(true), cerrarImagen: () => setImagen(false),
+  };
+}
+
+function BotonImagen({ e }: { e: ReturnType<typeof useEditar> }) {
+  if (!e.puedeImagen || e.imagen || e.abierto) return null;
+  return <button type="button" className="pub-editar" title="Añadir una imagen" aria-label="Añadir una imagen" onClick={e.abrirImagen}>📷</button>;
+}
+
+function AnadirImagen({ p, e }: { p: Publicacion; e: ReturnType<typeof useEditar> }) {
+  const qc = useQueryClient();
+  const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
+  const subir = useMutation({
+    mutationFn: async () => {
+      for (const im of imagenes.slice(0, e.caben)) {
+        if (e.visor) await adjuntarImagen(e.visor, p.id, im);
+        else await adjuntarImagenMaster(p.id, im);
+      }
+    },
+    onSuccess: () => e.cerrarImagen(),
+    onSettled: () => qc.invalidateQueries(),
+  });
+  return (
+    <div className="pub-editor">
+      <ElegirImagenes valor={imagenes} cambiar={(v) => setImagenes(v.slice(0, e.caben))} aviso={e.visor ? AVISO_IMAGENES : undefined} />
+      {subir.error && <p className="error">{subir.error.message}</p>}
+      <div className="fila">
+        <button type="button" className="boton chico secundario" onClick={e.cerrarImagen} disabled={subir.isPending}>Cancelar</button>
+        <button type="button" className="boton chico" onClick={() => subir.mutate()} disabled={!imagenes.length || subir.isPending}>
+          {subir.isPending ? "Subiendo…" : e.visor ? "Enviar al máster" : "Añadir"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function BotonEditar({ e }: { e: ReturnType<typeof useEditar> }) {
@@ -150,6 +189,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
           {p.editada_at && <> · editado</>}
         </span>
         {conSello && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
+        <BotonImagen e={edicion} />
         <BotonEditar e={edicion} />
       </div>
       {respuesta}
@@ -159,6 +199,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
       {edicion.abierto ? <Editor p={p} e={edicion} />
         : (p.texto !== SOLO_IMAGEN || con.length > 0) && <TextoDiscord className="pub-texto" texto={conQuienEnTexto(p, con)} />}
       <ImagenesPub p={p} />
+      {edicion.imagen && <AnadirImagen p={p} e={edicion} />}
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (
         <blockquote className="respuesta-dm">
           <span className="etiqueta">El máster{p.resultado && ` · ${nombreResultado(p.resultado)}`}</span>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
@@ -236,13 +236,14 @@ function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void
 
 /** Resultado, respuesta y efectos (oro, objetos, traspasos) para los participantes.
     «Continuar» lo deja en el hilo y sigue abierto; «Resolver» lo cierra (pide confirmación). */
-function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar }: {
+function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar, tirada }: {
   raiz: Publicacion; respuestas: Publicacion[]; jugadores: Jugador[]; participantes: string[]; alCerrar: () => void;
+  tirada?: Publicacion; // abierto desde el botón de una tirada: esa es la de referencia
 }) {
   const qc = useQueryClient();
   const gente = participantes.map((id) => jugadores.find((j) => j.id === id)).filter((j): j is Jugador => !!j);
-  // La última tirada hecha en el hilo: con la CD, sugiere el resultado.
-  const ref = [...respuestas].reverse().find((h) => h.tipo === "peticion" && h.tirada !== null);
+  // La tirada elegida o, si no, la última hecha en el hilo: con la CD, sugiere el resultado.
+  const ref = tirada ?? [...respuestas].reverse().find((h) => h.tipo === "peticion" && h.tirada !== null);
   const [cd, setCd] = useState(ref?.cd != null ? String(ref.cd) : "");
   const cdNum = cd.trim() === "" ? null : Math.max(0, Math.min(100, Number(cd)));
   const [resultado, setResultado] = useState<Resultado | "">(() => (ref ? sugerir(ref.tirada, ref.cd, ref.que, ref.dado, ref.modo) ?? "" : ""));
@@ -275,7 +276,7 @@ function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar }: {
 
   return (
     <div className="form-master">
-      {ref && <p className="nota">Última tirada: {ref.para_nombre} · {ref.habilidad} = <b>{ref.tirada}</b>{ref.modo === "d20" && ref.dado === 20 && " (20 natural)"}{ref.modo === "d20" && ref.dado === 1 && " (1 natural)"}</p>}
+      {ref && <p className="nota">{tirada ? "Tirada" : "Última tirada"}: {ref.para_nombre} · {ref.habilidad} = <b>{ref.tirada}</b>{ref.modo === "d20" && ref.dado === 20 && " (20 natural)"}{ref.modo === "d20" && ref.dado === 1 && " (1 natural)"}</p>}
       <div className="escribir-fila">
         {ref && (
           <label>
@@ -365,6 +366,8 @@ export function MasterHilo() {
   usePedirFondo(escena(canal?.escena)?.id);
   usePedirMusica(canal?.musica);
   const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado">(null);
+  // «Resultado» abierto desde una tirada concreta: el formulario sale debajo de ella.
+  const [deTirada, setDeTirada] = useState<number | null>(null);
   const vista = useMutation({ mutationFn: () => resolverPublicacion(raizId, "vista", null, "", [], null), onSuccess: () => refrescarMaster(qc) });
   const borrar = useMutation({ mutationFn: (id: number) => borrarPublicacion(id), onSuccess: () => refrescarMaster(qc) });
 
@@ -378,9 +381,15 @@ export function MasterHilo() {
   const { raiz, respuestas } = datos.data;
   const participantes = (raiz.participantes ?? []).map((x) => x.id);
   const abierto = raiz.estado === "libre" || raiz.estado === "pendiente" || raiz.estado === "espera";
-  const cerrar = () => setModo(null);
-  const borrarUna = (p: Publicacion) => (
+  const cerrar = () => { setModo(null); setDeTirada(null); };
+  // Las tiradas hechas después del último resultado llevan su botón «Resultado», a la vista.
+  const ultimoResultado = respuestas.reduce((n, p, i) => (p.resultado ? i : n), -1);
+  const conBoton = (p: Publicacion, i: number) => abierto && p.tipo === "peticion" && p.tirada !== null && i > ultimoResultado && deTirada === null;
+  const borrarUna = (p: Publicacion, i = -1) => (
     <div className="pub-pie fila">
+      {conBoton(p, i) && (
+        <button type="button" className="boton chico" onClick={() => { setModo(null); setDeTirada(p.id); }}>Resultado</button>
+      )}
       <button className="quitar derecha" title="Borrar (también de Discord si salió de aquí)" disabled={borrar.isPending}
         onClick={() => confirm(p.id === raiz.id ? "¿Borrar el hilo entero?" : "¿Borrar esta respuesta?") && borrar.mutate(p.id)}>×</button>
     </div>
@@ -404,11 +413,20 @@ export function MasterHilo() {
       <TarjetaPublicacion p={decorar(raiz, js)} enHilo pie={borrarUna(raiz)} />
       {respuestas.length > 0 && (
         <div ref={respuestasRef} className="hilo-respuestas">
-          {respuestas.map((p) => <TarjetaPublicacion key={p.id} p={decorar(p, js)} enHilo pie={borrarUna(p)} />)}
+          {respuestas.map((p, i) => (
+            <Fragment key={p.id}>
+              <TarjetaPublicacion p={decorar(p, js)} enHilo pie={borrarUna(p, i)} />
+              {abierto && deTirada === p.id && (
+                <section className="pagina resultado-tirada">
+                  <Resultado_ raiz={raiz} respuestas={respuestas} jugadores={js} participantes={participantes} alCerrar={cerrar} tirada={decorar(p, js)} />
+                </section>
+              )}
+            </Fragment>
+          ))}
         </div>
       )}
 
-      {abierto && (
+      {abierto && deTirada === null && (
         <section className="pagina">
           {modo === "tirada" && <PedirTirada raiz={raiz} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
           {modo === "contestar" && <Contestar raiz={raiz} alCerrar={cerrar} />}

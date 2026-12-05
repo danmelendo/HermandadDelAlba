@@ -45,6 +45,7 @@ const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "tablon", component: Tablon }),
   createRoute({ getParentRoute: () => jugador, path: "diario", component: Diario }),
   createRoute({ getParentRoute: () => jugador, path: "registro", component: Cuestionario }),
+  createRoute({ getParentRoute: () => jugador, path: "reglas", component: lazyRouteComponent(() => import("./views/Reglas"), "Reglas") }),
   // El Codex (lector, Font Awesome) solo se descarga al abrir un documento.
   createRoute({ getParentRoute: () => jugador, path: "codex/$docId", component: lazyRouteComponent(() => import("./views/CodexJugador"), "CodexJugador") }),
   createRoute({ getParentRoute: () => jugador, path: "lectura/$lecturaId", component: lazyRouteComponent(() => import("./views/CodexJugador"), "LecturaJugador") }),
@@ -60,6 +61,7 @@ const rutas = [
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: MasterHilo }),
   createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon }),
   createRoute({ getParentRoute: () => raiz, path: "/master/conexiones", component: MasterConexiones }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/reglas", component: lazyRouteComponent(() => import("./views/Reglas"), "MasterReglas") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/codex", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodex") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/codex/$docId", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodexLector") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/$jugadorId", component: MasterJugador }),

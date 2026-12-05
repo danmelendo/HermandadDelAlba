@@ -1135,3 +1135,30 @@ details.entrada > .entrada-texto { margin: 6px 0 4px; padding: 2px 0 2px 10px; b
 details.entrada > .entrada-texto p { margin: 0 0 0.55em; }
 details.entrada > .entrada-texto p:last-child { margin-bottom: 0; }
 details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
+/* Añadir imagen y editar, juntos a la derecha de la cabecera de la publicación. */
+.pub-editar + .pub-editar { margin-left: 0; }
+/* «Resultado» en la propia tirada (despacho): a la izquierda del pie. */
+.pub-pie .boton { margin-right: auto; }
+.resultado-tirada { box-shadow: 0 0 0 2px var(--alba), 0 8px 18px rgba(0, 0, 0, 0.55); }
+.resultado-tirada .form-master { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Reglas. */
+.cabecera-botones { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.cabecera-botones .boton { text-decoration: none; text-align: center; }
+.reglas-indice ol { margin: 8px 0 0; padding-left: 22px; }
+.reglas-indice li { margin: 3px 0; }
+.reglas-indice .enlace { padding: 0; border: 0; background: none; color: var(--rubrica); font: inherit; text-align: left; cursor: pointer; }
+.reglas-indice .campo { width: 100%; }
+.regla summary { cursor: pointer; list-style: none; }
+.regla summary::-webkit-details-marker { display: none; }
+.regla summary h2 { margin: 0; }
+.regla summary h2::before { content: "▸ "; font-size: 0.8em; }
+.regla[open] summary h2::before { content: "▾ "; }
+.regla { scroll-margin-top: 10px; }
+.regla-texto { margin-top: 8px; }
+.regla-meta { margin: 8px 0 0; text-align: right; }
+.reglas-botones { justify-content: space-between; margin-bottom: 10px; }
+.regla-cabeza { align-items: center; gap: 8px; }
+.regla-titulo { flex: 1; }
+.regla-master.oculta > .regla-cabeza, .regla-master.oculta > .nota { opacity: 0.7; }
+.regla-master .form-master, .reglas-nueva .form-master { margin-top: 0; padding-top: 0; border-top: 0; }
+.regla-master .nota { margin: 6px 0 0; }

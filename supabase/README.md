@@ -35,6 +35,8 @@
   29. [20261231000000_codex_sin_permisos_foundry.sql](migrations/20261231000000_codex_sin_permisos_foundry.sql): los permisos del diario en Foundry ya no dan lectura en la app (un duplicado salía a todos).
   30. [20270101000000_codex_permiso_foundry.sql](migrations/20270101000000_codex_permiso_foundry.sql): vuelven a dar lectura, ahora que `lectores_foundry` solo trae los permisos dados a cada jugador (módulo 1.4.1).
   31. [20270102000000_pnj_hablan.sql](migrations/20270102000000_pnj_hablan.sql): PNJ con ficha en los canales (`pnjs.jugador_id`) y el máster hablando como ellos. Redefine `participantes`, `publicacion_avisos` y `contestar_publicacion` (con `p_pnj`).
+  32. [20270103000000_imagenes_despues.sql](migrations/20270103000000_imagenes_despues.sql): el jugador puede añadir imágenes a lo que ya publicó (sin el límite de media hora; las rechazadas no cuentan para las 4). Redefine `adjuntar_imagen`.
+  33. [20270104000000_reglas.sql](migrations/20270104000000_reglas.sql): apartados de reglas de la campaña (`reglas`) y `get_reglas`.
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -69,6 +71,8 @@ npm run sql -- supabase/migrations/20261230000000_codex_lectura.sql
 npm run sql -- supabase/migrations/20261231000000_codex_sin_permisos_foundry.sql
 npm run sql -- supabase/migrations/20270101000000_codex_permiso_foundry.sql
 npm run sql -- supabase/migrations/20270102000000_pnj_hablan.sql
+npm run sql -- supabase/migrations/20270103000000_imagenes_despues.sql
+npm run sql -- supabase/migrations/20270104000000_reglas.sql
 ```
 
 ## Máster de la campaña

@@ -620,3 +620,34 @@ export async function nuevaClaveFoundry(campanaId: string): Promise<string> {
 export async function pendientesCronica(): Promise<{ jugador_id: string | null; canal_id: number }[]> {
   return ok(await supabase.from("publicaciones").select("jugador_id, canal_id").eq("estado", "pendiente"));
 }
+
+/* -------------------------------------------------------------- reglas -- */
+
+/** Un apartado de las reglas de la campaña (texto con el formato de Discord). */
+export type Regla = { id: number; titulo: string; texto: string; updated_at: string };
+export type ReglaMaster = Regla & { orden: number; visible: boolean };
+
+/** Lo que lee el jugador: los apartados visibles, en orden. */
+export async function reglasJugador(jugadorId: string): Promise<Regla[]> {
+  return ok(await supabase.rpc("get_reglas", { p_jugador: jugadorId })) ?? [];
+}
+
+export async function reglasMaster(): Promise<ReglaMaster[]> {
+  return ok(await supabase.from("reglas").select("id, titulo, texto, orden, visible, updated_at")
+    .eq("campana_id", CAMPANA).order("orden").order("id")) ?? [];
+}
+
+export async function guardarRegla(r: { id?: number; titulo: string; texto: string; orden: number; visible: boolean }): Promise<void> {
+  const fila = { campana_id: CAMPANA, titulo: r.titulo, texto: r.texto, orden: r.orden, visible: r.visible };
+  if (r.id) ok(await supabase.from("reglas").update(fila).eq("id", r.id));
+  else ok(await supabase.from("reglas").insert(fila));
+}
+
+/** Cambia el orden de varios apartados a la vez (subir o bajar uno). */
+export async function ordenarReglas(orden: { id: number; orden: number }[]): Promise<void> {
+  for (const r of orden) ok(await supabase.from("reglas").update({ orden: r.orden }).eq("id", r.id));
+}
+
+export async function borrarRegla(id: number): Promise<void> {
+  ok(await supabase.from("reglas").delete().eq("id", id));
+}

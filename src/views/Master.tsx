@@ -156,6 +156,14 @@ export function Master() {
             </span>
           </Link>
 
+          <Link to="/master/reglas" className="pagina contador">
+            <span className="contador-num">⚖</span>
+            <span>
+              <span className="jugador-nombre">Reglas</span>
+              <span className="jugador-meta">Los apartados de reglas que leen los jugadores</span>
+            </span>
+          </Link>
+
           <Link to="/master/conexiones" className="pagina contador">
             <span className="contador-num">⚙</span>
             <span>
