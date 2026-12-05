@@ -33,8 +33,9 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Magia · lanzar-conjuros (310): componentes, alcances, toques, concentración
 - [x] Magia · salvaciones-y-rc (320): CD, salvación, RC, contraconjuros, disipar
 - [x] Magia · conjuros-del-dia (330): preparar, espontáneos, duraciones, St/Sb/Ex
-- [ ] Magia · areas-y-escuelas (340): áreas (explosión, cono, línea, emanación), descriptores, escuelas, ilusiones y encantamientos
+- [x] Magia · areas-de-conjuros (340)
+- [ ] Magia · escuelas-y-descriptores (350): escuelas, subescuelas, descriptores, ilusiones (incredulidad), encantamientos (enajenador)
 - [x] Estados · estados-combate (410), estados-otros (420)
-- [ ] Habilidades · usar-habilidades (510): ayudar a otro, sin entrenar, penalizador de armadura
-- [ ] Habilidades · sigilo-y-percepcion (520)
+- [x] Habilidades · usar-habilidades (510)
+- [x] Habilidades · sigilo-y-percepcion (520)
 - [ ] Aventura · carga (610), descanso-y-curacion (620), vision-y-luz (630), caidas-y-peligros (640), venenos-y-enfermedades (650), clima (660)
