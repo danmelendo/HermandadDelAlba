@@ -29,7 +29,7 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Combate · posicion (270)
 - [x] Combate · maniobras (280)
 - [x] Combate · acciones-especiales (290)
-- [ ] Combate · heridas-y-muerte (295): PG, incapacitado, moribundo, estabilizarse, muerte, daño no letal, curación
+- [x] Combate · heridas-y-muerte (295)
 - [ ] Magia · lanzar-conjuros (310): componentes, tiempo de lanzamiento, concentración, lanzar a la defensiva
 - [ ] Magia · salvaciones-y-rc (320): CD de conjuros, resistencia a conjuros
 - [ ] Magia · areas-y-objetivos (330): áreas, líneas de efecto, rayos
