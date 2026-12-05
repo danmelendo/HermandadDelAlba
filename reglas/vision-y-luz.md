@@ -28,6 +28,5 @@ visible: true
 ## Dudas frecuentes
 - **¿La luz de mi antorcha me delata?** Sí: quien está en la oscuridad te ve a ti mucho antes de que tú le veas a él.
 - **¿Con visión en la oscuridad veo colores?** No: se ve en blanco y negro (no se pueden leer colores ni ciertos detalles).
-- **¿La oscuridad normal estorba al conjuro *Oscuridad* de un drow?** Son cosas distintas: *Oscuridad* baja un paso el nivel de luz en su radio, y la visión en la oscuridad sí ve a través de ella (no de la *Oscuridad profunda*).
 
 -# Fuentes: [Vision and Light](https://aonprd.com/Rules.aspx?ID=124), en Archives of Nethys.

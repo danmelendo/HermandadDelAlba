@@ -21,13 +21,13 @@ También se puede atacar el objeto (con la maniobra *romper* si alguien lo lleva
 - Puerta de hierro: dureza 10, 60 PG.
 - Muro de mampostería (1 pie): dureza 8, 90 PG.
 - Arma o escudo de metal de una mano: dureza 10, 20 PG.
-La CA de un objeto quieto es baja (10 + tamaño, con Destreza 0 y −2 más), y los objetos atendidos o mágicos se defienden mejor.
+La CA de un objeto quieto es baja (10 + tamaño − 5, porque su Destreza cuenta como 0); si alguien lo lleva, usa la defensa de su portador.
 
 ## Cerraduras
 **Inutilizar mecanismo** (solo entrenado, y con herramientas de ladrón o −2): sencilla **CD 20**, normal **25**, buena **30**, superior **40**. Si el grupo tiene tiempo y nada le amenaza, se puede tomar 20.
 
 ## Dudas frecuentes
 - **¿Romper una puerta hace ruido?** Sí, y mucho: lo normal es que los de dentro se enteren.
-- **¿El fuego o el ácido dañan los objetos?** Sí, pero la energía hace la mitad de daño a los objetos (salvo que el máster diga otra cosa) antes de restar la dureza; el frío, la cuarta parte.
+- **¿El fuego o el ácido dañan los objetos?** Sí, pero la energía hace la mitad de daño a los objetos (salvo que el máster diga otra cosa) antes de restar la dureza.
 
 -# Fuentes: [Breaking and Entering](https://aonprd.com/Rules.aspx?ID=125) y [Breaking Items](https://aonprd.com/Rules.aspx?ID=127), en Archives of Nethys; la habilidad Inutilizar mecanismo del Manual básico.
