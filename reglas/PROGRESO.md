@@ -38,4 +38,9 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Estados · estados-combate (410), estados-otros (420)
 - [x] Habilidades · usar-habilidades (510)
 - [x] Habilidades · sigilo-y-percepcion (520)
-- [ ] Aventura · carga (610), descanso-y-curacion (620), vision-y-luz (630), caidas-y-peligros (640), venenos-y-enfermedades (650), clima (660)
+- [x] Aventura · carga (610), viajar (615), vision-y-luz (630), puertas-y-objetos (640)
+- [ ] Aventura · caidas-y-peligros (650): caídas, ahogarse, hambre y sed, humo, lava, ácido
+- [ ] Aventura · venenos-y-enfermedades (660)
+- [ ] Aventura · clima (670): frío, calor, viento, tormentas
+- [ ] Lo básico · caracteristicas (130): puntuaciones, modificadores, pruebas de característica, daño y consunción
+- [ ] Lo básico · niveles-y-experiencia (140): subir de nivel, PG, rangos, dotes, características cada 4 niveles
