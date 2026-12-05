@@ -8,7 +8,7 @@ visible: true
 Cuando alguien baja la guardia cerca de un enemigo, este puede darle un golpe gratis: un **ataque de oportunidad** (AdO). Es un ataque cuerpo a cuerpo normal, con tu bonificador de ataque completo, que interrumpe lo que esté pasando y se resuelve en el momento, aunque no sea tu turno.
 
 ## Casillas amenazadas
-Amenazas las casillas a las que llegas con un ataque cuerpo a cuerpo: normalmente las 8 que te rodean (5 pies). Con un **arma de alcance** amenazas a 10 pies, pero **no** a las casillas adyacentes. Las criaturas grandes suelen tener 10 pies de alcance natural. Sin arma (y sin *Golpe sin arma mejorado* ni ataques naturales) no amenazas nada.
+Amenazas las casillas a las que llegas con un ataque cuerpo a cuerpo: normalmente las 8 que te rodean (5 pies). Con un **arma de alcance** amenazas a 10 pies, pero **no** a las casillas adyacentes. Las criaturas grandes suelen tener 10 pies de alcance natural. Sin arma (y sin *Impacto sin armas mejorado* ni ataques naturales) no amenazas nada.
 
 ## Qué provoca
 - **Salir de una casilla amenazada** moviéndote. Entrar en ella no provoca; salir, sí. Moverte por varias casillas amenazadas por el mismo enemigo en un asalto solo le da **un** ataque.

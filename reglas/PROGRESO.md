@@ -25,8 +25,8 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Combate · acciones (220)
 - [x] Combate · ataque-y-ca (230)
 - [x] Combate · ataques-de-oportunidad (250)
-- [ ] Combate · ataque-completo (260): ataques iterativos, dos armas, ataques naturales
-- [ ] Combate · posicion (270): flanquear, cobertura, ocultación, terreno difícil, altura, apretujarse
+- [x] Combate · ataque-completo (260)
+- [x] Combate · posicion (270)
 - [ ] Combate · maniobras (280): BMC y DMC, derribo, presa, desarme, embestida, etc.
 - [ ] Combate · acciones-especiales (290): preparar, retrasar, cargar, retirada, combate defensivo, defensa total
 - [ ] Combate · heridas-y-muerte (295): PG, incapacitado, moribundo, estabilizarse, muerte, daño no letal, curación
