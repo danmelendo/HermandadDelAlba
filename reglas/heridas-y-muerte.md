@@ -46,7 +46,7 @@ Se apunta **aparte** (no resta PG).
 Si el máster la usa: quien recibe de un solo golpe **la mitad de sus PG máximos (mínimo 50)** o más y no muere, salva **Fortaleza CD 15** o muere.
 
 ## Dudas frecuentes
-- **Me curan antes de mi turno estando moribundo: ¿actúo?** Sí, en tu turno normal: te despiertas **tumbado** (caíste al quedar inconsciente) y con lo que tenías en las manos en el suelo. Levantarse provoca ataque de oportunidad.
+- **Me curan antes de mi turno estando moribundo: ¿actúo?** Sí, en tu turno normal: te despiertas **tumbado** (caíste al quedar inconsciente). Levantarse provoca ataque de oportunidad.
 - **¿A 0 PG estoy inconsciente?** No: a 0 estás consciente e incapacitado. Inconsciente, a partir de −1.
 - **¿Una poción cura si estoy inconsciente?** Sí, pero tiene que dártela otro (acción estándar que provoca).
 
