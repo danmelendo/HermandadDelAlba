@@ -19,7 +19,7 @@ Del mismo tipo solo vale el mejor: **alquímico, armadura, competencia, desvío,
 Ejemplo: *Bendición* (+1 de moral al ataque) y la *Inspirar valor* del bardo (+1 de moral al ataque) no dan +2: dan +1. Pero *Bendición* y un arma +1 (de mejora) sí dan +2.
 
 ## Penalizadores
-No tienen tipo y **casi siempre se suman**. Lo que no se suma es el mismo efecto repetido: estar *estremecido* dos veces sigue siendo estar estremecido (aunque el miedo sí empeora: ver *Estados*).
+No tienen tipo y **casi siempre se suman**. Lo que no se suma es el mismo efecto repetido: dos *Perdición* no dan −2. El miedo es la excepción: se va agravando (ver *Estados*).
 
 ## El mismo efecto dos veces
 Un mismo conjuro o efecto lanzado dos veces sobre el mismo objetivo no se suma: vale el más fuerte, y la duración de cada uno corre por separado.

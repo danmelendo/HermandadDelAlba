@@ -24,14 +24,14 @@ Las que dicen «en lugar de un ataque» se pueden hacer dentro de un ataque comp
 - **Romper** (en lugar de un ataque): golpeas un objeto que lleve o vista; el daño que pase su dureza le quita puntos de golpe y, a la mitad, queda roto.
 - **Embestida** (acción estándar o al final de una carga): lo empujas **5 pies, y 5 más por cada 5** que superes su DMC. Solo contra criaturas como mucho un tamaño mayor. Si fallas, te quedas delante.
 - **Arrollar** (acción estándar, durante tu movimiento): pasas por su casilla; superando por 5 o más, además lo tumbas. El objetivo puede apartarse y dejarte pasar sin tirar.
-- **Presa** (acción estándar): los dos quedáis **agarrados**. Ver abajo.
+- **Presa** (acción estándar): los dos quedáis **apresados**. Ver abajo.
 - De la *Guía del jugador avanzada*: **truco sucio** (cegarlo, enredarlo, deslumbrarlo… 1 asalto, +1 por cada 5 de diferencia), **arrastrar** (te lo llevas 5 pies contigo), **reposicionar** (lo mueves 5 pies, sin meterlo en un peligro) y **robar** (un objeto que no empuñe ni lleve puesto).
 
 ## La presa
 - Sin las dos manos libres: −4.
-- **Agarrado:** no te puedes mover; −2 al ataque y a la BMC (salvo para la presa o escapar) y −4 a la Destreza; no puedes hacer nada que necesite las dos manos; para lanzar un conjuro, concentración CD 10 + BMC del que te agarra + nivel del conjuro.
-- Quien agarra tiene que **mantener la presa** cada asalto (acción estándar, con +5 si ya la tenía). Si lo consigue, elige: **moverlo** (hasta la mitad de su velocidad), **hacerle daño**, **inmovilizarlo** o **atarlo** (si ya está inmovilizado). Soltar es una acción libre.
-- El agarrado puede intentar **escapar** (acción estándar, BMC o *Escapismo* contra la DMC del otro) o hacerle presa a su vez.
+- **Apresado:** no te puedes mover; −2 al ataque y a la BMC (salvo para la presa o escapar) y −4 a la Destreza; no puedes hacer nada que necesite las dos manos; para lanzar un conjuro, concentración CD 10 + BMC del que te apresa + nivel del conjuro.
+- Quien apresa tiene que **mantener la presa** cada asalto (acción estándar, con +5 si ya la tenía). Si lo consigue, elige: **moverlo** (hasta la mitad de su velocidad), **hacerle daño**, **inmovilizarlo** o **atarlo** (si ya está inmovilizado). Soltar es una acción libre.
+- El apresado puede intentar **escapar** (acción estándar, BMC o *Escapismo* contra la DMC del otro) o hacerle presa a su vez.
 
 ## Dudas frecuentes
 - **¿Las dotes mejoradas suman también a la DMC?** Sí: +2 contra esa maniobra, además del +2 al hacerla.

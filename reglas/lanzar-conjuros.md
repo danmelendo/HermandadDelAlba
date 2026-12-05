@@ -30,7 +30,7 @@ Cuando algo te molesta al lanzar, tiras **1d20 + nivel de lanzador + modificador
 - **Lanzar a la defensiva** (para no provocar ataque de oportunidad): CD **15 + 2 × nivel del conjuro**.
 - **Te hacen daño mientras lanzas** (un ataque de oportunidad, una acción preparada): CD **10 + daño + nivel del conjuro**.
 - **Daño continuo** (sangrado, ácido): 10 + la mitad del último daño + nivel.
-- **Agarrado:** 10 + BMC del que te agarra + nivel. Inmovilizado, solo conjuros sin componente somático.
+- **Apresado:** 10 + BMC del que te apresa + nivel. Inmovilizado, solo conjuros sin componente somático.
 - **Enredado:** 15 + nivel.
 - **Movimiento:** a caballo al trote, 10 + nivel; al galope o en un barco en tormenta, 15 + nivel; en un terremoto, 20 + nivel.
 - **Viento con lluvia:** 5 + nivel; con granizo o polvo, 10 + nivel.
