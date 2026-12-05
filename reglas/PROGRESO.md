@@ -21,8 +21,8 @@ Aventura 600 · Reglas de la casa 900.
 - [x] tiradas (110), bonificadores (120), criticos (240), casa-doble-veinte (910)
 
 ## Pendiente (en este orden)
-- [ ] Combate · asalto-e-iniciativa (210): asalto, iniciativa, sorpresa, desprevenido
-- [ ] Combate · acciones (220): estándar, movimiento, asalto completo, rápida, inmediata, libre, paso de 5 pies
+- [x] Combate · asalto-e-iniciativa (210)
+- [x] Combate · acciones (220)
 - [ ] Combate · ataque-y-ca (230): tirada de ataque, CA, CA de toque, desprevenido, ataques a distancia (incrementos), disparar a un cuerpo a cuerpo
 - [ ] Combate · ataques-de-oportunidad (250): qué provoca, alcance, una por asalto, Reflejos de combate
 - [ ] Combate · ataque-completo (260): ataques iterativos, dos armas, ataques naturales
