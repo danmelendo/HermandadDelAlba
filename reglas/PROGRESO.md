@@ -34,7 +34,7 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Magia · salvaciones-y-rc (320): CD, salvación, RC, contraconjuros, disipar
 - [x] Magia · conjuros-del-dia (330): preparar, espontáneos, duraciones, St/Sb/Ex
 - [x] Magia · areas-de-conjuros (340)
-- [ ] Magia · escuelas-y-descriptores (350): escuelas, subescuelas, descriptores, ilusiones (incredulidad), encantamientos (enajenador)
+- [x] Magia · escuelas-y-descriptores (350)
 - [x] Estados · estados-combate (410), estados-otros (420)
 - [x] Habilidades · usar-habilidades (510)
 - [x] Habilidades · sigilo-y-percepcion (520)
@@ -42,5 +42,5 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Aventura · peligros (650)
 - [x] Aventura · venenos-y-enfermedades (660)
 - [x] Aventura · clima (670)
-- [ ] Lo básico · caracteristicas (130): puntuaciones, modificadores, pruebas de característica, daño y consunción
-- [ ] Lo básico · niveles-y-experiencia (140): subir de nivel, PG, rangos, dotes, características cada 4 niveles
+- [x] Lo básico · caracteristicas (130)
+- [x] Lo básico · subir-de-nivel (140)
