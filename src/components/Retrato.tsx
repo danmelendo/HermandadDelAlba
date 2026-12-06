@@ -5,7 +5,7 @@ import { nubeConfigurada } from "../lib/supabase";
 
 /* Las fotos del móvil pesan megas: se reducen aquí (lado mayor 640 px, JPEG)
    y se guardan como data URL. El servidor rechaza más de ~400 KB. */
-async function reducir(file: File): Promise<string> {
+export async function reducir(file: File, lados: readonly (readonly [number, number])[] = [[640, 0.82], [480, 0.7], [360, 0.6]]): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, mal) => {
@@ -14,7 +14,7 @@ async function reducir(file: File): Promise<string> {
       i.onerror = () => mal(new Error("No se pudo abrir la imagen"));
       i.src = url;
     });
-    for (const [lado, calidad] of [[640, 0.82], [480, 0.7], [360, 0.6]] as const) {
+    for (const [lado, calidad] of lados) {
       const escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement("canvas");
       c.width = Math.round(img.naturalWidth * escala);
@@ -30,7 +30,7 @@ async function reducir(file: File): Promise<string> {
 }
 
 /** La foto del retrato (data URL), una consulta por jugador y compartida por toda la app. */
-const useFoto = (jugadorId: string | null) =>
+export const useFoto = (jugadorId: string | null) =>
   useQuery({ queryKey: ["retrato", jugadorId], queryFn: () => retrato(jugadorId!), enabled: nubeConfigurada && !!jugadorId, staleTime: 15 * 60_000 });
 
 /** El retrato del personaje junto a lo que dice en la crónica. Sin retrato, nada. */

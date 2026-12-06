@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useVerUltima } from "../lib/verUltima";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { adjuntarImagen, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, retirarPublicacion, type ImagenNueva, type Publicacion } from "../lib/api";
+import { adjuntarImagen, estadoHilo, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, retirarPublicacion, type ImagenNueva, type Publicacion } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
@@ -13,7 +13,8 @@ import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { BotonTirar, useCanales } from "./Cronica";
 import { marcarCronicaVista } from "./Jugador";
-import { marcarHiloVisto } from "../lib/vistos";
+import { marcarHiloVisto, vistoHasta } from "../lib/vistos";
+import { EscenaVista } from "../components/EscenaHilo";
 import { EsperaJugador } from "../components/Espera";
 import { SaltarAlFinal } from "../components/FilaHilo";
 
@@ -112,6 +113,10 @@ export function HiloJugador() {
   const { jugadorId, hiloId } = useParams({ from: "/j/$jugadorId/cronica/$hiloId" });
   const qc = useQueryClient();
   const raiz = Number(hiloId);
+  // Hasta dónde lo había leído este móvil ANTES de abrirlo (la consulta lo marca enseguida).
+  const antes = useRef<{ raiz: number; visto: string | null } | null>(null);
+  if (antes.current?.raiz !== raiz) antes.current = { raiz, visto: vistoHasta(jugadorId, raiz) };
+  const estado = useQuery({ queryKey: ["estado-hilo", jugadorId, raiz], queryFn: () => estadoHilo(jugadorId, raiz), enabled: nubeConfigurada, refetchInterval: 60_000 });
   const datos = useQuery({
     queryKey: ["hilo", jugadorId, raiz],
     queryFn: async () => {
@@ -138,8 +143,23 @@ export function HiloJugador() {
   // Lo que te toca tirar en este hilo va abajo, junto a responder, siempre a la vista.
   // Al entrar (o cuando llega una petición nueva) se baja hasta ahí.
   const porTirar = (datos.data?.respuestas ?? []).filter((p) => p.tipo === "peticion" && p.para === jugadorId && p.tirada === null);
-  // Al entrar, desde la última respuesta (si hay que tirar, manda «Te toca tirar»).
-  const respuestasRef = useVerUltima(datos.data?.raiz.id ?? "", !!datos.data && porTirar.length === 0);
+  // Lo que no ha visto: lo de otros posterior a su última visita (o a lo último que escribió él).
+  const nuevas = (() => {
+    const d = datos.data;
+    if (!d) return { primera: null as number | null, n: 0, todo: false };
+    const mio = (p: Publicacion) => p.jugador_id === jugadorId && p.origen !== "master";
+    const propias = [d.raiz, ...d.respuestas].filter(mio).map((p) => Date.parse(p.created_at));
+    const desde = Math.max(Date.parse(antes.current?.visto ?? "") || 0, ...propias, 0);
+    if (!desde) return { primera: null, n: 0, todo: true }; // nunca lo había abierto: desde el principio
+    const otras = d.respuestas.filter((p) => !mio(p) && Date.parse(p.created_at) > desde);
+    return { primera: otras[0]?.id ?? null, n: otras.length, todo: false };
+  })();
+  // Te has perdido mucho y hay resumen: arriba, con el resumen abierto.
+  const conResumen = !!estado.data?.resumen && nuevas.n >= 8;
+  const irANuevo = () => document.getElementById("hilo-nuevo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Al entrar: lo primero que no has visto; si no hay nada nuevo, la última respuesta (si hay que tirar, manda «Te toca tirar»).
+  const respuestasRef = useVerUltima(datos.data?.raiz.id ?? "", !!datos.data && estado.isFetched && porTirar.length === 0,
+    () => (nuevas.todo || conResumen ? "arriba" : nuevas.primera !== null ? document.getElementById("hilo-nuevo") : null));
   const caja = useRef<HTMLDivElement>(null);
   const fin = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -176,6 +196,7 @@ export function HiloJugador() {
           {r.privado && " · privado"}
         </p>
       )}
+      {estado.data && <EscenaVista e={estado.data} perdidos={conResumen ? nuevas.n : 0} seguir={conResumen ? irANuevo : undefined} />}
       <TarjetaPublicacion p={r} enHilo pie={r.jugador_id === jugadorId && (r.estado === "libre" || r.estado === "pendiente") && respuestas.length === 0 ? (
         <div className="pub-pie fila">
           <button className="boton chico secundario pub-retirar" disabled={retirar.isPending}
@@ -186,7 +207,12 @@ export function HiloJugador() {
       {respuestas.length > 0 && (
         <div ref={respuestasRef} className="hilo-respuestas">
           {respuestas.map((p) => (
-            <TarjetaPublicacion key={p.id} p={p} enHilo />
+            <Fragment key={p.id}>
+              {p.id === nuevas.primera && (
+                <div id="hilo-nuevo" className="hilo-nuevo"><span>Nuevo desde tu última visita · {nuevas.n}</span></div>
+              )}
+              <TarjetaPublicacion p={p} enHilo />
+            </Fragment>
           ))}
         </div>
       )}

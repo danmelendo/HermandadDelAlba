@@ -40,6 +40,7 @@
   34. [20270105000000_reglas_compendio.sql](migrations/20270105000000_reglas_compendio.sql): `reglas.categoria` y `reglas.clave` (el compendio de PF1e de `reglas/`, que sube `scripts/reglas-subir.mjs`). Redefine `get_reglas`.
   35. [20270106000000_ritmo.sql](migrations/20270106000000_ritmo.sql): el ritmo. `campanas.plazo_horas`, `espera_hilo` (a quién espera un hilo), `jugadores_visto`, `ordenes` (órdenes permanentes), `tirar_por_jugador`, `ritmo()` y `recordar_plazos()` con su tarea de pg_cron `hermandad-plazos` (cada hora). Redefine `get_hilo`, `mis_hilos` y `publicacion_json`.
   36. [20270107000000_tiempo_libre.sql](migrations/20270107000000_tiempo_libre.sql): tiempo libre entre misiones. `tiempo_libre` (el periodo), `tiempo_libre_semanas`, `proyectos` y `tiempo_libre_listos`; el jugador reparte (`get_tiempo_libre`, `poner_semana`, `crear_proyecto`…) y el máster abre, aprueba y tira (`abrir_tiempo_libre`, `resolver_semanas`, `devolver_semana`, `ajustar_proyecto`…).
+  37. [20270108000000_memoria.sql](migrations/20270108000000_memoria.sql): memoria de la campaña. `hilos_estado` (escena y resumen de cada hilo: `get_estado_hilo`, `estado_hilo_master`, `poner_estado_hilo`) y Quién es quién: `conocidos`, `conocidos_retratos` y `conocidos_notas` (el jugador: `get_conocidos`, `get_retrato_conocido`, `poner_nota_conocido`; el máster: `conocidos_master`, `guardar_conocido`, `borrar_conocido`, `poner_retrato_conocido`).
 - La primera **redefine `get_ficha_revelada`** (en campañas asíncronas devuelve la ficha entera). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -79,6 +80,7 @@ npm run sql -- supabase/migrations/20270104000000_reglas.sql
 npm run sql -- supabase/migrations/20270105000000_reglas_compendio.sql
 npm run sql -- supabase/migrations/20270106000000_ritmo.sql
 npm run sql -- supabase/migrations/20270107000000_tiempo_libre.sql
+npm run sql -- supabase/migrations/20270108000000_memoria.sql
 ```
 
 ## Máster de la campaña

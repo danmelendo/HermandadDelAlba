@@ -21,6 +21,11 @@ export function marcarHiloVisto(jugador: string, raiz: number, hasta: string) {
   } catch { /* sin almacenamiento */ }
 }
 
+/** Hasta cuándo había leído este móvil el hilo (o null si nunca lo abrió). */
+export function vistoHasta(jugador: string, raiz: number): string | null {
+  return leer(jugador)[raiz] ?? null;
+}
+
 /** ¿Hay en el hilo algo de otro que este móvil aún no ha visto? */
 export function hiloNuevo(jugador: string, h: Pick<MiHilo, "id" | "novedad_at">): boolean {
   if (!h.novedad_at) return false;

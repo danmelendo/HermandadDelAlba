@@ -814,3 +814,79 @@ export async function ajustarProyecto(id: number, d: Partial<{ nombre: string; q
     p_avance: d.avance ?? null, p_estado: d.estado ?? null,
   }));
 }
+
+/* ------------------------------------------------- memoria de la campaña ---- */
+
+/** La escena de un hilo: dónde, cuándo, quién está, tiempo y luz, y «Hasta ahora…». */
+export type EstadoHilo = {
+  raiz_id: number; lugar: string; momento: string; presentes: string; ambiente: string;
+  resumen: string; resumen_at: string | null; resumen_hasta: number | null; updated_at: string;
+};
+export type EstadoHiloMaster = { estado: EstadoHilo | null; anterior: EstadoHilo | null; respuestas: number; desde_resumen: number };
+export type DatosEstadoHilo = Pick<EstadoHilo, "lugar" | "momento" | "presentes" | "ambiente" | "resumen">;
+
+export async function estadoHilo(jugadorId: string, raiz: number): Promise<EstadoHilo | null> {
+  return ok(await supabase.rpc("get_estado_hilo", { p_jugador: jugadorId, p_raiz: raiz })) ?? null;
+}
+
+export async function estadoHiloMaster(raiz: number): Promise<EstadoHiloMaster> {
+  return ok(await supabase.rpc("estado_hilo_master", { p_raiz: raiz }));
+}
+
+export async function ponerEstadoHilo(raiz: number, d: DatosEstadoHilo): Promise<void> {
+  ok(await supabase.rpc("poner_estado_hilo", {
+    p_raiz: raiz, p_lugar: d.lugar, p_momento: d.momento, p_presentes: d.presentes, p_ambiente: d.ambiente, p_resumen: d.resumen,
+  }));
+}
+
+export type NotaConocido = { jugador_id: string; nombre: string; color: string | null; texto: string; updated_at: string };
+/** Un PNJ de «Quién es quién». retrato: si tiene uno propio (se pide aparte); jugador_id: PNJ con ficha (su retrato). */
+export type Conocido = {
+  id: number; nombre: string; quien: string; descripcion: string; donde: string; grupo: string; orden: number;
+  jugador_id: string | null; retrato: boolean; solo?: boolean; created_at: string; updated_at: string; notas: NotaConocido[];
+};
+export type ConocidoMaster = Conocido & { campana_id: string; visible: boolean; para: string[]; pnj_id: number | null };
+export type ConocidosMaster = {
+  conocidos: ConocidoMaster[];
+  pnjs: { id: number; nombre: string; descripcion: string | null; canal: string; jugador_id: string | null }[];
+  fichas: { id: string; nombre: string }[];
+};
+export type DatosConocido = {
+  id?: number; nombre: string; quien: string; descripcion: string; donde: string; grupo: string;
+  visible: boolean; para: string[]; orden?: number; pnj_id?: number | null; jugador_id?: string | null;
+};
+
+export async function conocidos(jugadorId: string): Promise<Conocido[]> {
+  return ok(await supabase.rpc("get_conocidos", { p_jugador: jugadorId })) ?? [];
+}
+
+export async function retratoConocido(jugadorId: string, id: number): Promise<string | null> {
+  return ok(await supabase.rpc("get_retrato_conocido", { p_jugador: jugadorId, p_id: id })) ?? null;
+}
+
+/** Texto vacío: borra la nota. */
+export async function ponerNotaConocido(jugadorId: string, id: number, texto: string): Promise<void> {
+  ok(await supabase.rpc("poner_nota_conocido", { p_jugador: jugadorId, p_id: id, p_texto: texto }));
+}
+
+export async function conocidosMaster(): Promise<ConocidosMaster> {
+  return ok(await supabase.rpc("conocidos_master", { p_campana: CAMPANA }));
+}
+
+export async function retratoConocidoMaster(id: number): Promise<string | null> {
+  const r = ok(await supabase.from("conocidos_retratos").select("imagen").eq("conocido_id", id).maybeSingle()) as { imagen: string } | null;
+  return r?.imagen ?? null;
+}
+
+export async function guardarConocido(d: DatosConocido): Promise<number> {
+  return ok(await supabase.rpc("guardar_conocido", { p_campana: CAMPANA, p: d }));
+}
+
+export async function borrarConocido(id: number): Promise<void> {
+  ok(await supabase.rpc("borrar_conocido", { p_id: id }));
+}
+
+/** Imagen vacía: quita el retrato. */
+export async function ponerRetratoConocido(id: number, imagen: string | null): Promise<void> {
+  ok(await supabase.rpc("poner_retrato_conocido", { p_id: id, p_imagen: imagen ?? "" }));
+}

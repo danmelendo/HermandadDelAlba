@@ -176,9 +176,10 @@ a.pagina { color: var(--tinta); text-decoration: none; }
 }
 .pestana {
   position: relative;
-  flex: 1 1 0;
+  /* Al ancho de su nombre (con seis pestañas, «Crónica» no cabía en un sexto). */
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 9px 1px 8px;
+  padding: 9px 2px 8px;
   color: var(--claro-tenue);
   text-align: center;
   text-decoration: none;
@@ -1279,3 +1280,37 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .tl-pasado-pj { margin-top: 8px; }
 .tl-form input[type="checkbox"], .tl-form input[type="radio"] { color-scheme: light; accent-color: var(--rubrica); width: 16px; height: 16px; margin: 0; }
 .tl-jugador > .hueco { margin-top: 4px; }
+
+/* ------------------------------------------------- memoria de la campaña -- */
+.escena-hilo { padding-top: 10px; }
+.escena-datos { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 0.95rem; }
+.escena-datos li { min-width: 0; }
+.escena-resumen { margin-top: 8px; }
+.escena-datos + .escena-resumen { padding-top: 8px; border-top: 1px dashed var(--borde-suave); }
+.escena-resumen summary { cursor: pointer; font: 600 0.8rem var(--titulo); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rubrica); }
+.escena-resumen[open] summary { margin-bottom: 6px; }
+.escena-resumen .boton { margin-top: 8px; }
+.escena-poner { margin: 0 0 8px; padding: 6px 10px; border: 1px dashed rgba(233, 220, 192, 0.35); border-radius: 3px; }
+.escena-poner .nota { color: var(--claro-tenue); }
+.escena-aviso { color: var(--rubrica); font-style: italic; }
+.escena-poner .escena-aviso { color: #e6907f; }
+.hilo-nuevo { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--alba-claro); font: 600 0.72rem var(--titulo); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 3px #000; scroll-margin-top: 12px; }
+.hilo-nuevo::before, .hilo-nuevo::after { content: ""; flex: 1; height: 1px; background: var(--alba); opacity: 0.7; }
+.gente { display: flex; flex-direction: column; gap: 10px; }
+.gente-grupo { display: flex; flex-direction: column; gap: 8px; }
+.gente .pagina > .campo { width: 100%; }
+.conocido-cabeza { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+.conocido.abierto .conocido-cabeza { flex-direction: column; }
+.conocido-quien { flex: 1; min-width: 0; }
+.conocido-quien h3 { margin: 0; font: 600 1.02rem var(--titulo); letter-spacing: 0.03em; color: var(--tinta); }
+.conocido-oficio { margin: 0; font-style: italic; }
+.conocido-quien .jugador-meta { margin: 2px 0 0; }
+.conocido-nuevo { font: 600 0.7rem var(--titulo); letter-spacing: 0.06em; color: var(--rubrica); }
+.conocido.oculto { opacity: 0.72; }
+.cara-conocido { flex: 0 0 64px; width: 64px; height: 64px; padding: 0; border: 2px solid var(--oro-oscuro, #8d6233); border-radius: 50%; overflow: hidden; background: rgba(110, 72, 30, 0.12); cursor: pointer; }
+.cara-conocido img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cara-conocido.sin { display: grid; place-items: center; font: 600 1.6rem var(--titulo); color: var(--rubrica); cursor: default; }
+.cara-conocido.grande { flex-basis: auto; width: 100%; height: auto; max-height: 70vh; border-radius: 4px; }
+.cara-conocido.grande img { height: auto; max-height: 70vh; object-fit: contain; }
+.conocido-notas { margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--borde-suave); list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; }
+.gente-traer li { gap: 8px; }

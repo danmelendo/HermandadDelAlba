@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, ritmo, tiempoLibreMaster, type Jugador } from "../lib/api";
+import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, type Jugador } from "../lib/api";
 import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
 import { oro } from "../lib/formato";
@@ -78,6 +78,10 @@ export function Master() {
   // El tiempo libre: si hay uno abierto, cuántas semanas esperan a que las apruebes.
   const tiempoQ = useQuery({ queryKey: ["tiempo-master"], queryFn: tiempoLibreMaster, enabled: esMaster, refetchInterval: 120_000 });
   const tl = tiempoQ.data;
+  // Quién es quién: cuántos PNJ y las notas de los jugadores de la última semana.
+  const genteQ = useQuery({ queryKey: ["conocidos-master"], queryFn: conocidosMaster, enabled: esMaster, refetchInterval: 300_000 });
+  const nConocidos = genteQ.data?.conocidos.length ?? 0;
+  const notasRecientes = (genteQ.data?.conocidos ?? []).reduce((t, c) => t + c.notas.filter((n) => Date.now() - Date.parse(n.updated_at) < 7 * 86_400_000).length, 0);
   const tlPendientes = tl?.semanas.filter((s) => s.estado === "pendiente").length ?? 0;
   const tlSinRepartir = tl?.periodo ? tl.jugadores.reduce((t, j) => t + tl.periodo!.semanas - tl.semanas.filter((s) => s.jugador_id === j.id).length, 0) : 0;
   const esperas = (rd?.hilos ?? []).flatMap((h) => h.espera.pj.filter(() => h.master_dentro || h.espera.pj.some((x) => x.por === "tirada")));
@@ -174,6 +178,17 @@ export function Master() {
                 {tl?.periodo
                   ? [tl.periodo.titulo, tlPendientes ? `${tlPendientes} ${tlPendientes === 1 ? "semana" : "semanas"} por aprobar` : "nada por aprobar", tlSinRepartir ? `${tlSinRepartir} sin repartir` : ""].filter(Boolean).join(" · ")
                   : "Entre misiones: fabricar, trabajar, investigar…"}
+              </span>
+            </span>
+          </Link>
+
+          <Link to="/master/gente" className="pagina contador">
+            <span className="contador-num">👥</span>
+            <span>
+              <span className="jugador-nombre">Quién es quién</span>
+              <span className="jugador-meta">
+                {nConocidos ? `${nConocidos} ${nConocidos === 1 ? "personaje" : "personajes"}` : "Los PNJ que conoce el grupo"}
+                {notasRecientes ? ` · ${notasRecientes} ${notasRecientes === 1 ? "nota" : "notas"} de los jugadores esta semana` : ""}
               </span>
             </span>
           </Link>

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { fichaRevelada, listarJugadores, listarPreguntas, marcarVisto, misAvisos, misHilos, misRespuestas } from "../lib/api";
+import { conocidos, fichaRevelada, listarJugadores, listarPreguntas, marcarVisto, misAvisos, misHilos, misRespuestas } from "../lib/api";
 import { hiloNuevo } from "../lib/vistos";
+import { gentePorVer } from "../lib/gente";
 import { CapaTirada } from "../components/TiradaAnimada";
 import { CAMPANA } from "../lib/campana";
 import { guardarJugador } from "../lib/jugador";
@@ -52,6 +53,9 @@ export function JugadorLayout() {
     staleTime: 0,
   });
 
+  // Quién es quién: punto en «Gente» si hay alguien nuevo o una nota de otro sin ver.
+  const gente = useQuery({ queryKey: ["conocidos", jugadorId], queryFn: () => conocidos(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
+
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
 
   // Que el máster sepa cuándo entró por última vez (al abrir y al volver a la app).
@@ -97,6 +101,7 @@ export function JugadorLayout() {
     { to: "/j/$jugadorId/equipo", nombre: "Equipo" },
     { to: "/j/$jugadorId/cronica", nombre: "Crónica", punto: contestado },
     { to: "/j/$jugadorId/tablon", nombre: "Tablón" },
+    { to: "/j/$jugadorId/gente", nombre: "Gente", punto: !pathname.endsWith("/gente") && gentePorVer(jugadorId, gente.data ?? []) },
     { to: "/j/$jugadorId/diario", nombre: "Diario" },
     { to: "/j/$jugadorId/registro", nombre: "Registro" },
   ] as const;
@@ -144,7 +149,7 @@ export function JugadorLayout() {
                 activeOptions={{ exact: "exacta" in p && p.exacta }}
               >
                 {p.nombre}
-                {"punto" in p && p.punto && <span className="punto" aria-label={porTirar ? "el máster te pide una tirada" : "respuesta nueva"} />}
+                {"punto" in p && p.punto && <span className="punto" aria-label={p.to.endsWith("/gente") ? "novedades en Quién es quién" : porTirar ? "el máster te pide una tirada" : "respuesta nueva"} />}
               </Link>
             ))}
           </nav>

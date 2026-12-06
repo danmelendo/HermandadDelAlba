@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio, ritmo, tiempo_libre): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio, ritmo, tiempo_libre, memoria): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -21,7 +21,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
 
 ```
 src/
-  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, equipo, crónica, tablón, diario, registro)  ·  /master (despacho)  ·  /master/cronica  ·  /master/tablon  ·  /master/conexiones  ·  /master/$id
+  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, equipo, crónica, tablón, gente, diario, registro, tiempo)  ·  /master (despacho)  ·  /master/cronica  ·  /master/tablon  ·  /master/conexiones  ·  /master/ritmo  ·  /master/tiempo  ·  /master/gente  ·  /master/$id
   lib/api.ts            TODAS las llamadas a Supabase, tipadas
   lib/campana.ts        CAMPANA: la de esta app
   lib/cronica.ts        tipos de publicación (quién pide máster y si llevan tirada), resultados, estados de misión
@@ -29,8 +29,8 @@ src/
   lib/foundry/pf1.ts    actor de Foundry (pf1) → ficha + oro + objetos del petate
   lib/ficha.ts          ESQUEMA de la ficha, HABILIDADES, conTotales()
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
-  components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
-  views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario, TiempoLibre · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones, MasterRitmo, MasterTiempo
+  components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo, EscenaHilo…
+  views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario, TiempoLibre, Gente · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones, MasterRitmo, MasterTiempo, MasterGente
   views/MasterCodex, views/CodexJugador, components/codex/  Codex HDA: catálogo del máster, lector (lazy: solo se descargan al abrirlos) y su CSS
   lib/codex.ts          Codex HDA: tipos, llamadas, geometría de las láminas y saneado del HTML de Foundry
 supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push (el esquema base está en Roleros)
@@ -190,6 +190,13 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
     - **Objeto mágico:** paga la mitad del precio base; 7.000 po de precio base por semana (deprisa, el doble y +5 a la CD); al acabar, una prueba: si falla, se pierde; por 5 o más, «maldito» (no va al equipo: decide el máster).
     - **Trabajar:** la mitad del resultado en po (Profesión, Artesanía); Interpretar, por tramos, cada día de la semana.
     - Sin oro para los materiales, esa semana no avanza. Empezado, el precio, la CD y la habilidad solo los cambia el máster (`ajustar_proyecto`, que no toca el equipo).
+- **Memoria de la campaña** ([20270108000000_memoria.sql](supabase/migrations/20270108000000_memoria.sql)): que quien vuelve tras días sin entrar sepa dónde está y con quién habla.
+  - **Escena del hilo** (`hilos_estado`, una fila por raíz; `components/EscenaHilo.tsx`): 📍 dónde, 🕰️ cuándo (día y hora de juego), 👥 quién está y 🌦️ tiempo y luz, arriba del hilo. El máster la pone en su hilo («✎ Escena»; «👥 Los del hilo» y «Como el último hilo del canal» la rellenan) con `poner_estado_hilo`; el jugador la lee con `get_estado_hilo` (solo si ve el hilo).
+  - **«Hasta ahora…»** (`hilos_estado.resumen`): el resumen que fija el máster. Al cambiarlo se apunta `resumen_at` y `resumen_hasta` (la última respuesta). El máster ve «Van N respuestas desde el resumen» (≥ 10) o «… y no tiene resumen» (≥ 15).
+  - **Lo que te perdiste:** el hilo del jugador pone «Nuevo desde tu última visita · N» antes de lo primero que no ha visto (lo de otros posterior a su última visita, `vistoHasta` de `lib/vistos.ts`, o a lo último que escribió él) y baja hasta ahí. Con 8 o más sin ver y resumen, se queda arriba con el resumen abierto («Lo que te perdiste») y «↓ Seguir donde lo dejaste». Si nunca lo había abierto, empieza arriba.
+  - **Quién es quién** (`conocidos`, `conocidos_retratos`, `conocidos_notas`; `views/Gente.tsx` y `views/MasterGente.tsx`, en diferido; `lib/gente.ts`): los PNJ que conoce el grupo, por grupos, con retrato (el suyo o el de su ficha de PNJ), quién es, dónde lo conocieron y descripción. Pestaña «Gente» del jugador (con punto si hay algo nuevo) y `/master/gente` (tarjeta «Quién es quién» del despacho).
+    - El máster los crea, oculta (`visible`) o los limita a algunos PJ (`para`; vacío: todos). «Traer» los rellena desde los PNJ de los canales y las fichas de PNJ.
+    - Cada jugador deja **una nota** por personaje (`poner_nota_conocido`; vacía la borra), que ve todo el grupo. Lo privado, al Diario.
 - **Listas de hilos** (`components/FilaHilo.tsx`): «Tus hilos», los del canal y los archivados son filas compactas (quién, de qué va, cuándo se movió, quién está y qué te toca), por actividad: lo último que se movió, arriba. Retirar lo propio sin respuestas se hace dentro del hilo. En el hilo (jugador y máster), «↓ Saltar al más reciente» flota abajo a la derecha mientras lo último queda por debajo.
 - **Notificaciones push** ([20261210000000_push.sql](supabase/migrations/20261210000000_push.sql), [functions/push](supabase/functions/push/index.ts)):
   - Los triggers llenan `avisos_push` y la Edge Function `push` los manda, con web-push y VAPID.

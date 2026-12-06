@@ -37,6 +37,7 @@ import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { QuienHabla } from "../components/QuienHabla";
 import { useVerUltima } from "../lib/verUltima";
 import { EsperaMaster } from "../components/Espera";
+import { EscenaMaster } from "../components/EscenaHilo";
 import { SaltarAlFinal } from "../components/FilaHilo";
 import { ultimaRespuesta } from "./HiloJugador";
 
@@ -414,6 +415,7 @@ export function MasterHilo() {
       </header>
 
       <Implicados raiz={raiz} jugadores={js} participantes={participantes} />
+      <EscenaMaster raiz={raiz.id} presentes={participantes.map((id) => { const j = js.find((x) => x.id === id); return j ? nombrePj(j) : id; })} />
       <TarjetaPublicacion p={decorar(raiz, js)} enHilo pie={borrarUna(raiz)} />
       {respuestas.length > 0 && (
         <div ref={respuestasRef} className="hilo-respuestas">
