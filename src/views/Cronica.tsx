@@ -1,25 +1,24 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, retirarPublicacion, adjuntarImagen, type Canal, type ImagenNueva, type Publicacion } from "../lib/api";
+import { cronica, listaY, listarCanales, listarJugadores, listarPnjs, misHilos, misTiradas, nombrePj, publicar, adjuntarImagen, type Canal, type ImagenNueva, type Publicacion } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { defTipo, TIPOS_PUB, type TipoPub } from "../lib/cronica";
 import { nubeConfigurada } from "../lib/supabase";
 import { TarjetaPublicacion } from "../components/Publicacion";
-import { ResumenHilo } from "../components/ResumenHilo";
+import { FilaHilo, masReciente } from "../components/FilaHilo";
 import { Avisos } from "../components/Avisos";
 import { abrirTirada } from "../components/TiradaAnimada";
 import { CampoTexto } from "../components/TextoDiscord";
 import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
-import { sinFormato } from "../lib/discordmd";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
 import { usePedirMusica } from "../lib/musica";
 import { marcarCronicaVista } from "./Jugador";
-import { hiloNuevo } from "../lib/vistos";
 
-/* La crónica: en cada canal, las publicaciones que abren un hilo (con su
-   resumen). Cada hilo se abre aparte (HiloJugador), con todo en orden. */
+/* La crónica: en cada canal, los hilos abiertos en filas, por actividad (lo
+   que se movió último, arriba). Cada hilo se abre aparte (HiloJugador), con
+   todo en orden. Retirar lo propio sin respuestas se hace dentro del hilo. */
 
 const CLAVE_CANAL = "hermandad:canal";
 const canalGuardado = () => {
@@ -235,33 +234,24 @@ function TePidenTirar({ jugadorId }: { jugadorId: string }) {
   );
 }
 
-/** Los hilos abiertos en los que participas (de todos los canales): lo que te toca, a mano. */
+/** Los hilos abiertos en los que participas (de todos los canales), por actividad: lo que te toca, a mano. */
 function MisHilos({ jugadorId, canales }: { jugadorId: string; canales: Canal[] }) {
-  const mios = useQuery({ queryKey: ["mis-hilos", jugadorId], queryFn: () => misHilos(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000, staleTime: 0 });
+  const mios = useMisHilos(jugadorId);
   const lista = mios.data ?? [];
   if (!lista.length) return null;
   const nombreCanal = (id: number) => canales.find((c) => c.id === id)?.nombre ?? "?";
   return (
     <section className="pagina">
       <h2>Tus hilos</h2>
-      <div className="mis-hilos">
-        {lista.map((h) => (
-          <Link key={h.id} to="/j/$jugadorId/cronica/$hiloId" params={{ jugadorId, hiloId: String(h.id) }}>
-            <span className="tenue-inline">#{nombreCanal(h.canal_id)}</span>
-            <span>{(h.texto === SOLO_IMAGEN ? "📷 Imagen" : sinFormato(h.texto))}</span>
-            {h.me_toca ? (
-              <span className="toca">🎲 Te toca</span>
-            ) : hiloNuevo(jugadorId, h) ? (
-              <span className="toca nuevo">● Nuevo</span>
-            ) : (
-              <span className="toca">{h.estado === "espera" ? "Esperando tiradas" : h.estado === "pendiente" && (h.master_dentro || !h.varios) ? "Espera al máster" : "Conversación"}</span>
-            )}
-          </Link>
-        ))}
+      <div className="hilo-filas">
+        {lista.slice().sort(masReciente).map((h) => <FilaHilo key={h.id} h={h} mio={h} yo={jugadorId} canal={nombreCanal(h.canal_id)} />)}
       </div>
     </section>
   );
 }
+
+const useMisHilos = (jugadorId: string) =>
+  useQuery({ queryKey: ["mis-hilos", jugadorId], queryFn: () => misHilos(jugadorId), enabled: nubeConfigurada, refetchInterval: 30_000, staleTime: 0 });
 
 /** Los hilos ya cerrados del canal: aparte y plegados, para que no se mezclen con los abiertos. */
 function Archivados({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
@@ -271,7 +261,7 @@ function Archivados({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
     queryFn: () => cronica(jugadorId, canal.id, undefined, true),
     enabled: nubeConfigurada && abierto,
   });
-  const lista = (hilos.data ?? []).slice().reverse(); // lo último cerrado, arriba
+  const lista = (hilos.data ?? []).slice().sort(masReciente); // lo último que se movió, arriba
   return (
     <details className="pagina plegable archivados" onToggle={(e) => setAbierto((e.target as HTMLDetailsElement).open)}>
       <summary>
@@ -280,22 +270,15 @@ function Archivados({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
       </summary>
       {hilos.isLoading && <p className="tenue">Cargando…</p>}
       {hilos.data?.length === 0 && <p className="tenue">Aún no se ha cerrado ningún hilo en #{canal.nombre}.</p>}
-      <div className="lista">
-        {lista.map((p) => (
-          <TarjetaPublicacion
-            key={p.id}
-            p={p}
-            pie={<ResumenHilo p={p} yo={jugadorId} a={{ to: "/j/$jugadorId/cronica/$hiloId", params: { jugadorId, hiloId: String(p.id) } }} />}
-          />
-        ))}
+      <div className="hilo-filas">
+        {lista.map((p) => <FilaHilo key={p.id} h={p} yo={jugadorId} />)}
       </div>
     </details>
   );
 }
 
-/** El canal: solo los hilos abiertos, cada uno con su resumen. */
+/** El canal: solo los hilos abiertos, en filas, lo que se movió último arriba. */
 function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
-  const qc = useQueryClient();
   const recientes = useQuery({
     queryKey: ["cronica", jugadorId, canal.id],
     queryFn: () => cronica(jugadorId, canal.id),
@@ -315,13 +298,9 @@ function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
       setAntiguas((a) => [...mas, ...a]);
     },
   });
-  const retirar = useMutation({
-    mutationFn: (id: number) => retirarPublicacion(jugadorId, id),
-    onSuccess: (_r, id) => {
-      setAntiguas((a) => a.filter((p) => p.id !== id));
-      qc.invalidateQueries({ queryKey: ["cronica", jugadorId, canal.id] });
-    },
-  });
+  // Lo tuyo trae de mis_hilos si hay algo nuevo o te esperan.
+  const mios = useMisHilos(jugadorId);
+  const mio = (id: number) => mios.data?.find((h) => h.id === id);
 
   useEffect(() => {
     if (recientes.isSuccess) marcarCronicaVista(jugadorId);
@@ -337,28 +316,15 @@ function ListaHilos({ jugadorId, canal }: { jugadorId: string; canal: Canal }) {
           {anteriores.isPending ? "Cargando…" : "Ver anteriores"}
         </button>
       )}
-      {todas.length === 0 && <p className="tenue-claro">No hay hilos abiertos en #{canal.nombre}.</p>}
-      {todas.map((p) => (
-        <TarjetaPublicacion
-          key={p.id}
-          p={p}
-          pie={
-            <>
-              <ResumenHilo p={p} yo={jugadorId} a={{ to: "/j/$jugadorId/cronica/$hiloId", params: { jugadorId, hiloId: String(p.id) } }} />
-              {p.jugador_id === jugadorId && (p.estado === "libre" || p.estado === "pendiente") && !p.respuestas && (
-                <button
-                  className="boton chico secundario pub-retirar"
-                  disabled={retirar.isPending}
-                  onClick={() => confirm("¿Retirar esta publicación? También se borra de Discord.") && retirar.mutate(p.id)}
-                >
-                  Retirar
-                </button>
-              )}
-            </>
-          }
-        />
-      ))}
-      {retirar.error && <p className="error-claro">{retirar.error.message}</p>}
+      {todas.length === 0 ? (
+        <p className="tenue-claro">No hay hilos abiertos en #{canal.nombre}.</p>
+      ) : (
+        <section className="pagina">
+          <div className="hilo-filas">
+            {todas.slice().sort(masReciente).map((p) => <FilaHilo key={p.id} h={p} mio={mio(p.id)} yo={jugadorId} />)}
+          </div>
+        </section>
+      )}
     </>
   );
 }

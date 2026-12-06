@@ -266,12 +266,20 @@ export type Publicacion = {
   ultima_at?: string | null;
   participantes?: { id: string; nombre: string }[];
   me_toca?: boolean;
+  espera?: Espera | null;       // en la raíz de get_hilo: a quién espera el hilo
+  tirada_por?: "master" | null; // la tiró el máster por el PJ (plazo vencido)
 };
 /** Un hilo: la publicación que lo abre y lo que cuelga de ella, en orden. */
 export type Hilo = { raiz: Publicacion; respuestas: Publicacion[] };
 /** Hilo abierto en el que participa el jugador (para «te toca» y «tus hilos»). */
 /** novedad_at: lo último que ha escrito otro (jugador o máster) en el hilo. */
-export type MiHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; me_toca: boolean; ultima_at: string; novedad_at: string | null; master_dentro?: boolean; varios?: boolean };
+/** te_esperan_desde: el hilo espera a este jugador (que conteste) desde entonces. */
+export type MiHilo = {
+  id: number; canal_id: number; autor: string; texto: string; estado: Publicacion["estado"]; me_toca: boolean; ultima_at: string; novedad_at: string | null;
+  master_dentro?: boolean; varios?: boolean; te_esperan_desde?: string | null;
+  // para pintarlo como fila
+  tipo?: string; privado?: boolean; created_at?: string; color?: string | null; respuestas?: number; participantes?: { id: string; nombre: string }[];
+};
 /** El jugador solo dice lo que quiere hacer: qué se tira y si interviene el máster lo decide el máster. */
 export type NuevaPublicacion = {
   canal: number;
@@ -651,4 +659,57 @@ export async function ordenarReglas(orden: { id: number; orden: number }[]): Pro
 
 export async function borrarRegla(id: number): Promise<void> {
   ok(await supabase.from("reglas").delete().eq("id", id));
+}
+
+/* --------------------------------------------------------------- ritmo -- */
+
+/** A quién espera un hilo abierto y desde cuándo (lo calcula el servidor: espera_hilo). */
+export type EsperaPj = { id: string; nombre: string; desde: string; por: "tirada" | "respuesta"; peticion?: number };
+export type Espera = { master: { desde: string } | null; pj: EsperaPj[]; plazo_horas: number };
+export type RitmoHilo = { id: number; canal_id: number; autor: string; texto: string; estado: string; privado: boolean; master_dentro: boolean; espera: Espera };
+export type RitmoJugador = {
+  id: string; nombre: string; jugador: string;
+  visto_at: string | null;   // la última vez que abrió la app
+  escrito_at: string | null; // lo último que escribió
+  avisos: boolean;           // tiene las notificaciones activadas en algún móvil
+  ordenes: string | null; ordenes_at: string | null;
+};
+export type Ritmo = { plazo_horas: number; hilos: RitmoHilo[]; jugadores: RitmoJugador[] };
+export type Ordenes = { texto: string; updated_at: string };
+
+/** El jugador ha abierto la app (el servidor lo apunta como mucho cada 5 minutos). */
+export async function marcarVisto(jugadorId: string): Promise<void> {
+  ok(await supabase.rpc("marcar_visto", { p_jugador: jugadorId }));
+}
+
+export async function misOrdenes(jugadorId: string): Promise<Ordenes | null> {
+  return ok(await supabase.rpc("get_mis_ordenes", { p_jugador: jugadorId })) ?? null;
+}
+
+export async function ponerOrdenes(jugadorId: string, texto: string): Promise<void> {
+  ok(await supabase.rpc("poner_ordenes", { p_jugador: jugadorId, p_texto: texto }));
+}
+
+/** (Máster) Las órdenes permanentes de varios jugadores. */
+export async function ordenesDe(ids: string[]): Promise<(Ordenes & { jugador_id: string })[]> {
+  if (!ids.length) return [];
+  return ok(await supabase.from("ordenes").select("jugador_id, texto, updated_at").in("jugador_id", ids)) ?? [];
+}
+
+/** (Máster) Hilos que esperan a alguien, y cómo anda cada jugador. */
+export async function ritmo(): Promise<Ritmo> {
+  return ok(await supabase.rpc("ritmo", { p_campana: CAMPANA }));
+}
+
+export async function ponerPlazo(horas: number): Promise<void> {
+  ok(await supabase.rpc("poner_plazo", { p_campana: CAMPANA, p_horas: horas }));
+}
+
+export async function esperaHiloMaster(raiz: number): Promise<Espera | null> {
+  return ok(await supabase.rpc("espera_hilo_master", { p_raiz: raiz })) ?? null;
+}
+
+/** (Máster) Tira una petición por el PJ que no llega, con su ficha. */
+export async function tirarPorJugador(peticion: number): Promise<void> {
+  ok(await supabase.rpc("tirar_por_jugador", { p_id: peticion }));
 }

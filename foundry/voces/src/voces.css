@@ -1,0 +1,112 @@
+/* Los aros de quien habla, a la derecha, junto a la barra lateral de Foundry. */
+#hermandad-voces {
+  position: fixed;
+  top: 50%;
+  right: var(--hv-derecha, 316px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.hv-tarjeta {
+  width: calc(var(--hv-alto, 200px) * 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: hv-entra 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hv-tarjeta.hv-sale { animation: hv-sale 260ms ease-in both; }
+
+/* El aro: una elipse dorada, como el anillo de los tokens. */
+.hv-aro {
+  position: relative;
+  width: 100%;
+  height: var(--hv-alto, 200px);
+  border-radius: 50%;
+  padding: 5px;
+  box-sizing: border-box;
+  background: linear-gradient(160deg, #f4dc9a, #9c7a35 35%, #f0d48a 55%, #6d5220 80%, #c9a55a);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: box-shadow 200ms ease-out;
+}
+.hv-tarjeta.hv-habla .hv-aro {
+  box-shadow:
+    0 0 0 2px rgba(255, 236, 170, 0.9),
+    0 0 22px 6px rgba(255, 200, 90, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.6);
+}
+/* Con marco propio (una imagen), el marco hace de aro. */
+.hv-con-marco .hv-aro { background: none; padding: 0; box-shadow: none; }
+.hv-con-marco.hv-habla .hv-aro { box-shadow: 0 0 24px 6px rgba(255, 200, 90, 0.5); }
+
+.hv-cara {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #111;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+}
+.hv-cara video,
+.hv-cara img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  border: 0;
+}
+/* La propia cámara, en espejo, como en cualquier videollamada. */
+.hv-propia .hv-cara video { transform: scaleX(-1); }
+
+.hv-marco {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: fill;
+  border: 0;
+  pointer-events: none;
+}
+
+.hv-nombre {
+  position: relative;
+  margin-top: -12px;
+  max-width: 140%;
+  padding: 2px 12px;
+  background: rgba(20, 14, 8, 0.88);
+  border: 1px solid #9c7a35;
+  border-radius: 4px;
+  color: #f3e6c4;
+  font-family: "Modesto Condensed", "Signika", serif;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+
+@keyframes hv-entra {
+  from { opacity: 0; transform: translateX(24px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hv-sale {
+  to { opacity: 0; transform: translateX(24px) scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hv-tarjeta, .hv-tarjeta.hv-sale { animation-duration: 1ms; }
+}
+
+/* Las cámaras de Foundry (la tira de abajo o de un lado) sobran: salen aquí. */
+body.hv-sin-camaras #camera-views { display: none !important; }
+
+/* Ventana de «quién es quién». */
+.hv-mapa table { width: 100%; }
+.hv-mapa td { padding: 3px 4px; }
+.hv-mapa select { width: 100%; }
+.hv-mapa .hv-estado { margin: 0 0 8px; font-style: italic; }

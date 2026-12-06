@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useVerUltima } from "../lib/verUltima";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { adjuntarImagen, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, type ImagenNueva, type Publicacion } from "../lib/api";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { adjuntarImagen, hilo, listaY, listarJugadores, listarPnjs, nombrePj, responderHilo, retirarPublicacion, type ImagenNueva, type Publicacion } from "../lib/api";
 import { TIPOS_PUB, defTipo, type TipoPub } from "../lib/cronica";
 import { escena } from "../lib/escenas";
 import { usePedirFondo } from "../lib/fondo";
@@ -14,6 +14,8 @@ import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Image
 import { BotonTirar, useCanales } from "./Cronica";
 import { marcarCronicaVista } from "./Jugador";
 import { marcarHiloVisto } from "../lib/vistos";
+import { EsperaJugador } from "../components/Espera";
+import { SaltarAlFinal } from "../components/FilaHilo";
 
 /* Un hilo, entero y en orden: la publicación que lo abre y todo lo que ha
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
@@ -102,6 +104,10 @@ function Responder({ jugadorId, raiz, alResponder }: { jugadorId: string; raiz: 
   );
 }
 
+/** Lo último del hilo: la última respuesta (o, si no hay, la que lo abre). */
+export const ultimaRespuesta = () =>
+  (document.querySelector(".hilo-respuestas > :last-child") as HTMLElement | null) ?? (document.querySelector(".hilo-pantalla > .pub, main > .pub") as HTMLElement | null);
+
 export function HiloJugador() {
   const { jugadorId, hiloId } = useParams({ from: "/j/$jugadorId/cronica/$hiloId" });
   const qc = useQueryClient();
@@ -135,6 +141,13 @@ export function HiloJugador() {
   // Al entrar, desde la última respuesta (si hay que tirar, manda «Te toca tirar»).
   const respuestasRef = useVerUltima(datos.data?.raiz.id ?? "", !!datos.data && porTirar.length === 0);
   const caja = useRef<HTMLDivElement>(null);
+  const fin = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  // Lo tuyo sin respuestas aún se puede retirar (también de Discord).
+  const retirar = useMutation({
+    mutationFn: () => retirarPublicacion(jugadorId, raiz),
+    onSuccess: async () => { await refrescar(); navigate({ to: "/j/$jugadorId/cronica", params: { jugadorId } }); },
+  });
   const vistas = useRef(new Set<number>());
   useEffect(() => {
     const nuevas = porTirar.filter((p) => !vistas.current.has(p.id));
@@ -163,7 +176,13 @@ export function HiloJugador() {
           {r.privado && " · privado"}
         </p>
       )}
-      <TarjetaPublicacion p={r} enHilo />
+      <TarjetaPublicacion p={r} enHilo pie={r.jugador_id === jugadorId && (r.estado === "libre" || r.estado === "pendiente") && respuestas.length === 0 ? (
+        <div className="pub-pie fila">
+          <button className="boton chico secundario pub-retirar" disabled={retirar.isPending}
+            onClick={() => confirm("¿Retirar esta publicación? También se borra de Discord.") && retirar.mutate()}>Retirar</button>
+          {retirar.error && <span className="error">{retirar.error.message}</span>}
+        </div>
+      ) : undefined} />
       {respuestas.length > 0 && (
         <div ref={respuestasRef} className="hilo-respuestas">
           {respuestas.map((p) => (
@@ -183,11 +202,15 @@ export function HiloJugador() {
           <p className="nota">La tirada la hace la app con tu ficha. El resultado sale aquí mismo, en el hilo.</p>
         </div>
       )}
-      {abierto ? (
-        <Responder jugadorId={jugadorId} raiz={r} alResponder={refrescar} />
-      ) : (
-        <p className="tenue-claro">Este hilo está cerrado. Para seguir, abre uno nuevo en el canal.</p>
-      )}
+      <div ref={fin} className="hilo-fin">
+        {abierto && <EsperaJugador espera={r.espera} jugadorId={jugadorId} />}
+        {abierto ? (
+          <Responder jugadorId={jugadorId} raiz={r} alResponder={refrescar} />
+        ) : (
+          <p className="tenue-claro">Este hilo está cerrado. Para seguir, abre uno nuevo en el canal.</p>
+        )}
+      </div>
+      <SaltarAlFinal fin={fin} ultima={ultimaRespuesta} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
@@ -36,6 +36,9 @@ import { useCanales } from "./Cronica";
 import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { QuienHabla } from "../components/QuienHabla";
 import { useVerUltima } from "../lib/verUltima";
+import { EsperaMaster } from "../components/Espera";
+import { SaltarAlFinal } from "../components/FilaHilo";
+import { ultimaRespuesta } from "./HiloJugador";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -47,7 +50,7 @@ const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => 
 
 /** Todo lo que cambia al tocar un hilo. */
 export const refrescarMaster = (qc: ReturnType<typeof useQueryClient>) =>
-  ["cronica-master", "pendientes-cronica", "resumen-master", "jugadores", "inventario", "hilo-master"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  ["cronica-master", "pendientes-cronica", "resumen-master", "jugadores", "inventario", "hilo-master", "espera-hilo", "ritmo"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
 const nombreDe = (js: Jugador[], id: string) => { const j = js.find((x) => x.id === id); return j ? nombrePj(j) : id; };
 
@@ -368,6 +371,7 @@ export function MasterHilo() {
   const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado">(null);
   // «Resultado» abierto desde una tirada concreta: el formulario sale debajo de ella.
   const [deTirada, setDeTirada] = useState<number | null>(null);
+  const fin = useRef<HTMLDivElement>(null);
   const vista = useMutation({ mutationFn: () => resolverPublicacion(raizId, "vista", null, "", [], null), onSuccess: () => refrescarMaster(qc) });
   const borrar = useMutation({ mutationFn: (id: number) => borrarPublicacion(id), onSuccess: () => refrescarMaster(qc) });
 
@@ -426,6 +430,9 @@ export function MasterHilo() {
         </div>
       )}
 
+      <div ref={fin} />
+      {abierto && <EsperaMaster raiz={raiz.id} alCambiar={() => refrescarMaster(qc)} />}
+
       {abierto && deTirada === null && (
         <section className="pagina">
           {modo === "tirada" && <PedirTirada raiz={raiz} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
@@ -443,6 +450,7 @@ export function MasterHilo() {
           {(vista.error ?? borrar.error) && <p className="error">{(vista.error ?? borrar.error)!.message}</p>}
         </section>
       )}
+      <SaltarAlFinal fin={fin} ultima={ultimaRespuesta} />
     </main>
   );
 }

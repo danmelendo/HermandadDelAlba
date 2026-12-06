@@ -13,3 +13,8 @@ master/
 
 supabase/.temp/
 .playwright-mcp/
+
+# Bot de voces: el token y el HTTPS son del PC del máster
+bot-voces/config.json
+bot-voces/Caddyfile
+bot-voces/caddy.exe

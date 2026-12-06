@@ -42,6 +42,12 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - run: cd dist/foundry && zip -r hermandad-sync.zip hermandad-sync
+      # El módulo de voces (…/foundry/hermandad-voces.json) y el paquete del bot
+      # para el PC del máster (…/foundry/hermandad-voces-bot.zip), sin config.json
+      # ni node_modules: el token lo pone él.
+      - run: npm run build:voces
+      - run: cd dist/foundry && zip -r hermandad-voces.zip hermandad-voces
+      - run: cd bot-voces && zip -r ../dist/foundry/hermandad-voces-bot.zip . -x "node_modules/*" "config.json" "Caddyfile" "caddy.exe"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

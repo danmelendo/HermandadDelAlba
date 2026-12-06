@@ -1,0 +1,9 @@
+{
+  "token": "EL TOKEN DEL BOT (Discord Developer Portal → Bot → Reset Token)",
+  "servidor": "ID DEL SERVIDOR DE DISCORD",
+  "canal": "",
+  "seguir": "ID DE DISCORD DEL MÁSTER",
+  "puerto": 30333,
+  "pausa_ms": 700,
+  "duckdns": ""
+}

@@ -867,11 +867,31 @@ button.retrato { cursor: pointer; }
 .hilo-respuestas > * { scroll-margin-top: 10px; }
 .hilo-respuestas { display: flex; flex-direction: column; gap: 8px; margin-left: 12px; padding-left: 10px; border-left: 2px solid rgba(212, 162, 76, 0.45); }
 .volver-canal { align-self: flex-start; }
-.mis-hilos { display: flex; flex-direction: column; gap: 4px; }
-.mis-hilos a { display: flex; gap: 8px; align-items: baseline; color: var(--tinta); text-decoration: none; padding: 4px 0; border-bottom: 1px dotted var(--borde); }
-.mis-hilos a:last-child { border-bottom: 0; }
-.mis-hilos .toca { margin-left: auto; font: 700 0.76rem var(--titulo); color: var(--oro-oscuro); white-space: nowrap; }
-.mis-hilos .toca.nuevo { color: var(--rubrica); }
+/* Hilos en filas («Tus hilos», los del canal y los archivados): por actividad. */
+.hilo-filas { display: flex; flex-direction: column; }
+.hilo-fila { display: grid; gap: 2px; padding: 8px 2px; color: var(--tinta); text-decoration: none; border-bottom: 1px dotted var(--borde); }
+.hilo-fila:first-child { padding-top: 2px; }
+.hilo-fila:last-child { border-bottom: 0; padding-bottom: 0; }
+.hilo-fila-cabeza { display: flex; align-items: baseline; gap: 8px; font-size: 0.9rem; }
+.hilo-fila-quien { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hilo-fila-quien b { font: 700 0.86rem var(--titulo); letter-spacing: 0.03em; color: var(--rubrica); }
+.hilo-fila-canal { color: var(--tinta-tenue); }
+.hilo-fila-cuando { flex: none; font-size: 0.82rem; font-style: italic; color: var(--tinta-tenue); }
+.hilo-fila-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+.hilo-fila-pie { display: flex; align-items: baseline; gap: 8px; font-size: 0.84rem; color: var(--tinta-tenue); }
+.hilo-fila-gente { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hilo-fila-marca { flex: none; font: 700 0.74rem var(--titulo); letter-spacing: 0.03em; color: var(--oro-oscuro); }
+.hilo-fila-marca.nuevo, .hilo-fila-marca.toca { color: var(--rubrica); }
+.hilo-fila-marca.cerrado { color: var(--tinta-tenue); font-weight: 600; }
+.hilo-fila.cerrado .hilo-fila-texto { color: var(--tinta-tenue); }
+/* «Saltar al más reciente», flotando abajo a la derecha (la música va a la izquierda). */
+.saltar-final {
+  position: fixed; right: calc(var(--sr) + 12px); bottom: calc(var(--sb) + 14px); z-index: 9;
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  font: 700 0.78rem var(--titulo); letter-spacing: 0.05em; color: #f6e7c4;
+  background: rgba(20, 13, 8, 0.85); border: 1px solid rgba(212, 162, 76, 0.6); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.hilo-fin { display: flex; flex-direction: column; gap: 10px; }
 .implicados { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .paras { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .grupo-cola { display: flex; flex-direction: column; gap: 8px; }
@@ -1194,3 +1214,22 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .regla-master.oculta > .regla-cabeza, .regla-master.oculta > .nota { opacity: 0.7; }
 .regla-master .form-master, .reglas-nueva .form-master { margin-top: 0; padding-top: 0; border-top: 0; }
 .regla-master .nota { margin: 6px 0 0; }
+/* Ritmo: a quién se espera. */
+.espera-hilo { display: grid; gap: 4px; }
+.espera-yo { margin: 0; padding: 8px 11px; border-radius: 3px; background: rgba(236, 223, 194, 0.92); color: var(--tinta); font-size: 0.95rem; box-shadow: 0 0 0 1px #6f5432; }
+.espera-yo.vencido { box-shadow: 0 0 0 2px var(--rubrica); }
+.espera-otros { margin: 0; }
+.espera-master h3 { margin: 0 0 6px; }
+.espera-fila { padding: 6px 0; border-top: 1px dotted var(--borde); display: grid; gap: 6px; }
+.espera-fila:first-of-type { border-top: 0; }
+.espera-fila .boton { justify-self: start; }
+.sello.vencido { color: var(--rubrica); border-color: var(--rubrica); }
+.espera-ordenes summary { cursor: pointer; font: 600 0.8rem var(--titulo); letter-spacing: 0.05em; color: var(--tinta-tenue); }
+.espera-ordenes .texto-md { margin-top: 4px; }
+.ritmo-hilo { display: grid; gap: 3px; }
+.ritmo-hilo-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ritmo-quien { font-size: 0.92rem; color: var(--tinta-tenue); }
+.ritmo-quien.vencido { color: var(--rubrica); }
+.ritmo-jugador .jugador-meta { margin: 4px 0 0; }
+.ritmo-jugador .nota { margin: 4px 0 0; }
+.ordenes .texto-md { margin-top: 6px; }

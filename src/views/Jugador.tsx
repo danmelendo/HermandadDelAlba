@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { fichaRevelada, listarJugadores, listarPreguntas, misAvisos, misHilos, misRespuestas } from "../lib/api";
+import { fichaRevelada, listarJugadores, listarPreguntas, marcarVisto, misAvisos, misHilos, misRespuestas } from "../lib/api";
 import { hiloNuevo } from "../lib/vistos";
 import { CapaTirada } from "../components/TiradaAnimada";
 import { CAMPANA } from "../lib/campana";
@@ -52,6 +52,15 @@ export function JugadorLayout() {
   });
 
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
+
+  // Que el máster sepa cuándo entró por última vez (al abrir y al volver a la app).
+  useEffect(() => {
+    if (!nubeConfigurada) return;
+    const visto = () => { if (document.visibilityState === "visible") marcarVisto(jugadorId).catch(() => {}); };
+    visto();
+    document.addEventListener("visibilitychange", visto);
+    return () => document.removeEventListener("visibilitychange", visto);
+  }, [jugadorId]);
 
   /* Si la campaña tiene registro de ingreso (cuestionario), hasta acabarlo no hay nada más. */
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: nubeConfigurada });

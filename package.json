@@ -13,6 +13,7 @@
     "discord": "node --env-file=.env scripts/discord-activar.mjs",
     "push": "node --env-file=.env scripts/push-activar.mjs",
     "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs",
+    "build:voces": "tsc --noEmit -p foundry/voces && vite build -c vite.voces.config.ts && node scripts/empaquetar-voces.mjs",
     "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs",
     "codex:desplegar": "node --env-file=.env scripts/codex-desplegar.mjs"
   },

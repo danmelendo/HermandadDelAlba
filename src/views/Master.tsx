@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, type Jugador } from "../lib/api";
+import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, ritmo, type Jugador } from "../lib/api";
+import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
@@ -71,6 +72,12 @@ export function Master() {
     return acc;
   }, {}));
   const preguntas = useQuery({ queryKey: ["preguntas", CAMPANA], queryFn: () => listarPreguntas(CAMPANA), enabled: esMaster });
+  // El ritmo: hilos que esperan a jugadores (y cuántos con el plazo vencido) y quién no tiene avisos.
+  const ritmoQ = useQuery({ queryKey: ["ritmo"], queryFn: ritmo, enabled: esMaster, refetchInterval: 120_000 });
+  const rd = ritmoQ.data;
+  const esperas = (rd?.hilos ?? []).flatMap((h) => h.espera.pj.filter(() => h.master_dentro || h.espera.pj.some((x) => x.por === "tirada")));
+  const nVencidos = esperas.filter((x) => vencido(x.desde, rd!.plazo_horas)).length;
+  const sinAvisos = (rd?.jugadores ?? []).filter((j) => !j.avisos).map((j) => j.nombre);
 
   // Tarjeta de un jugador (o de una ficha de PNJ) en el despacho.
   const tarjeta = (j: Jugador) => {
@@ -136,6 +143,20 @@ export function Master() {
                       privadas.length ? `Privadas: ${privadas.map(([q, n]) => `${q} ${n}`).join(", ")}` : "",
                       nImagenes ? `📷 ${nImagenes} ${nImagenes === 1 ? "imagen" : "imágenes"} por aprobar` : "",
                     ].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </Link>
+
+          <Link to="/master/ritmo" className={`pagina contador ${nVencidos ? "hay" : ""}`}>
+            <span className="contador-num">{nVencidos || "⏳"}</span>
+            <span>
+              <span className="jugador-nombre">Ritmo</span>
+              <span className="jugador-meta">
+                {[
+                  esperas.length ? `${esperas.length} ${esperas.length === 1 ? "espera" : "esperas"} a jugadores` : "Nadie se ha quedado atrás",
+                  nVencidos ? `⌛ ${nVencidos} con el plazo vencido` : "",
+                  sinAvisos.length ? `🔕 sin avisos: ${sinAvisos.join(", ")}` : "",
+                ].filter(Boolean).join(" · ")}
               </span>
             </span>
           </Link>

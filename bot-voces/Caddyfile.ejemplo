@@ -1,0 +1,18 @@
+# HTTPS para Foundry con Caddy (lee LEEME.md, paso 4).
+# Copia este fichero como «Caddyfile» (sin extensión), en esta misma carpeta,
+# y cambia MI-MESA y EL_TOKEN_DE_DUCKDNS.
+#
+# Caddy escucha en el 30000 (el puerto que ya está abierto en el router) con
+# HTTPS y le pasa todo a Foundry, que se mueve al 30001. El certificado se pide
+# a Let's Encrypt por DNS (DuckDNS): no hace falta abrir los puertos 80 ni 443.
+
+{
+	auto_https disable_redirects
+}
+
+MI-MESA.duckdns.org:30000 {
+	tls {
+		dns duckdns EL_TOKEN_DE_DUCKDNS
+	}
+	reverse_proxy localhost:30001
+}

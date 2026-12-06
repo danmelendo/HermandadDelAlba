@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio, ritmo): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -37,6 +37,8 @@ supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Fo
 supabase/functions/discord/  Edge Function: el puente con Discord
 supabase/functions/codex/    Edge Function: recibe las imágenes del Codex que sube el módulo (npm run codex:desplegar)
 scripts/                sql.mjs, discord-activar.mjs (npm run discord)
+foundry/voces/          módulo de Foundry hermandad-voces (aros de quien habla)
+bot-voces/              bot de Discord que dice quién habla; corre en el PC del máster (LEEME.md para él)
 ```
 
 ## Reglas que no se rompen
@@ -116,6 +118,18 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
       - En el despacho, los que vienen de Foundry no se editan: se cambian allí.
     - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
     - **Sin probar dentro de Foundry:** la lógica de la base de datos y el conversor sí están probados.
+- **Voces** ([foundry/voces/src/main.ts](foundry/voces/src/main.ts), módulo `hermandad-voces` 1.0.0, aparte de `hermandad-sync` y sin Supabase): en Foundry sale a la derecha, en un aro, quien habla en el canal de voz de Discord.
+  - **Qué sale:**
+    - un jugador: su cámara si marcó «Enseñar mi cámara cuando hable» (marca de usuario `camara`) y le llega; si no, el retrato de su personaje;
+    - el máster: el PNJ que tenga seleccionado (un solo token, no oculto); si no, nada.
+    - Se va a los `espera` s de callarse, sale tras `retraso` ms (una tos no saca a nadie) y hay como mucho `maximo` a la vez.
+  - **Quién habla:** [bot-voces/bot.mjs](bot-voces/bot.mjs) (discord.js + @discordjs/voice 0.19, con DAVE) en el PC del máster. Entra silenciado pero **sin ensordecer** (ensordecido no recibe paquetes) en el canal donde esté `seguir`.
+    - **No graba ni oye:** `speaking` salta al llegar un paquete, antes de descifrar, y solo se descifra si alguien se suscribe. **Nunca** llames a `receiver.subscribe`.
+    - Lo cuenta por WebSocket en `127.0.0.1:30333` (`hola` / `miembros` / `habla`). Un silencio de menos de `pausa_ms` es la misma frase.
+  - **El puente:** el navegador del GM activo se conecta al bot, traduce el id de Discord a usuario de Foundry (ajuste de mundo `mapa`; se asigna solo por nombre de usuario o de personaje) y lo reparte por `module.hermandad-voces`. El PNJ va en el aviso, porque solo el máster sabe qué tiene seleccionado.
+  - **Cámaras:** las del audio/vídeo de Foundry, en modo «Solo vídeo» (el sonido va por Discord; el módulo avisa si tiene audio). Su tira (`#camera-views`) se oculta. Necesitan **HTTPS**: el Foundry del máster va por http, y el LEEME del bot explica cómo ponerlo (DuckDNS + Caddy en el 30000, Foundry al 30001 con `proxySSL`).
+  - **Publicación:** `npm run build:voces`. El workflow publica `…/foundry/hermandad-voces.json` (el manifiesto), `hermandad-voces.zip` y `hermandad-voces-bot.zip` (el bot sin `config.json` ni `node_modules`, para el máster).
+  - **Pruebas:** probado en Chrome sin ventana, con Foundry y el bot imitados. Falta probarlo dentro de Foundry y con Discord de verdad.
 - **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.
   - El canal (`get_cronica`) solo da raíces, con su resumen: las abiertas o, con `p_archivados`, las cerradas (resuelta, rechazada, vista), que van aparte en «Hilos archivados», plegado y cargado al abrirlo. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
   - **Participantes** (`participantes()`): el autor, los de `con` (y el `destinatario` de lo viejo), quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**.
@@ -157,8 +171,15 @@ scripts/                sql.mjs, discord-activar.mjs (npm run discord)
   - Si el máster ya lleva un hilo, cualquier respuesta del jugador se lo devuelve (`pendiente`).
   - **Decide el máster** ([20261217000000_decide_el_master.sql](supabase/migrations/20261217000000_decide_el_master.sql)): todo lo que no es hablar o pensar le llega, también lo de entre jugadores. Los jugadores no le «llaman»: decide él si interviene.
     - Al jugador no se le pone «Espera al máster» en una conversación (con otros) mientras el máster no haya intervenido. Lo marca `master_dentro`, en la raíz y en `mis_hilos`.
-    - Pendiente para más adelante: un tiempo de espera por PJ, para que nadie se quede fuera por no estar conectado o porque el máster no lo lea a tiempo.
+    - **Plazo para contestar** (el «tiempo de espera por PJ»): mira «Ritmo».
   - El despacho no pone puntos por jugador. La cola de la crónica va agrupada: 🌐 En público, y un bloque 🔒 por PJ o pareja.
+- **Ritmo** ([20270106000000_ritmo.sql](supabase/migrations/20270106000000_ritmo.sql), `components/Espera.tsx`, `views/MasterRitmo.tsx`): que ningún hilo se quede parado esperando a alguien. **Nada avanza solo: decide el máster.**
+  - `espera_hilo(raiz)`: a quién espera un hilo abierto y desde cuándo. Al máster si está `pendiente`; al PJ con una tirada sin tirar; en un hilo `libre`, a cada participante que no ha escrito desde que otro (o el máster) le escribió tras su último mensaje (a quien sumaron, desde que lo sumaron). Los pensamientos no cuentan. La dan `get_hilo` (`raiz.espera`) y `mis_hilos` (`te_esperan_desde`).
+  - **Plazo** (`campanas.plazo_horas`, 48 h; lo cambia el máster en `/master/ritmo`). `recordar_plazos()` (pg_cron `hermandad-plazos`, cada hora; tabla `recordatorios`, una vez por espera; ignora esperas de más de 14 días): a mitad de plazo, push al PJ («⏳ Te esperan…»); vencido, push al máster, solo si lleva el hilo o es una tirada.
+  - Vencido el plazo, el máster sigue sin él (con sus **órdenes permanentes**: tabla `ordenes`, las escribe el jugador al final de su Ficha) o tira por él (`tirar_por_jugador`: con su ficha, `tirada_por = master`, «Tirada por el máster: se pasó el plazo»).
+  - El jugador ve en el hilo «⏳ Te esperan desde… Te quedan unas 20 horas» y a quién más se espera; en «Tus hilos», «⏳ Te esperan».
+  - `/master/ritmo` (tarjeta «Ritmo» del despacho): hilos que esperan a jugadores (aparte, las conversaciones entre PJ en las que no ha entrado), los que le esperan a él y cada jugador con cuándo entró (`jugadores_visto`, `marcar_visto` al abrir la app), cuándo escribió, si tiene avisos push y sus órdenes.
+- **Listas de hilos** (`components/FilaHilo.tsx`): «Tus hilos», los del canal y los archivados son filas compactas (quién, de qué va, cuándo se movió, quién está y qué te toca), por actividad: lo último que se movió, arriba. Retirar lo propio sin respuestas se hace dentro del hilo. En el hilo (jugador y máster), «↓ Saltar al más reciente» flota abajo a la derecha mientras lo último queda por debajo.
 - **Notificaciones push** ([20261210000000_push.sql](supabase/migrations/20261210000000_push.sql), [functions/push](supabase/functions/push/index.ts)):
   - Los triggers llenan `avisos_push` y la Edge Function `push` los manda, con web-push y VAPID.
   - **Las claves VAPID están en el `.env`:** la pública también en [lib/push.ts](src/lib/push.ts); la privada, solo en los secretos de la función.
@@ -243,4 +264,5 @@ npm run push      # despliega la función de avisos push (claves VAPID del .env)
 npm run foundry:resincronizar             # vuelve a traer de Foundry las fichas vinculadas con el conversor actual
 npm run foundry:resincronizar -- --prueba # lo mismo, sin guardar: solo el resumen
 npm run codex:desplegar   # despliega la función que recibe las imágenes del Codex
+npm run build:voces       # módulo de voces de Foundry (dist/foundry/hermandad-voces*)
 ```

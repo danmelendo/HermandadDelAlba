@@ -164,6 +164,7 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
         </p>
         {edicion.abierto ? <Editor p={p} e={edicion} /> : p.texto && p.texto !== "Tira." && <TextoDiscord className="pub-texto" texto={p.texto} />}
         <Dados p={p} />
+        {p.tirada_por === "master" && <p className="nota">Tirada por el máster: se pasó el plazo.</p>}
         {pie}
       </article>
     );

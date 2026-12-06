@@ -13,6 +13,7 @@ import { TextoPlegable } from "../components/TextoPlegable";
 import { QuienHabla, usePnjsConFicha } from "../components/QuienHabla";
 import { sinFormato } from "../lib/discordmd";
 import { ResumenHilo } from "../components/ResumenHilo";
+import { masReciente } from "../components/FilaHilo";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
 import { decorar } from "./MasterHilo";
 
@@ -104,7 +105,7 @@ function Archivados({ canal, js }: { canal: number; js: Jugador[] }) {
       {hilos.isLoading && <p className="tenue">Cargando…</p>}
       {hilos.data?.length === 0 && <p className="tenue">Aún no se ha cerrado ningún hilo aquí.</p>}
       <div className="lista">
-        {hilos.data?.slice().reverse().map((p) => <EnLista key={p.id} p={p} js={js} />)}
+        {hilos.data?.slice().sort(masReciente).map((p) => <EnLista key={p.id} p={p} js={js} />)}
       </div>
     </details>
   );
@@ -205,7 +206,7 @@ export function MasterCronica() {
           <CabeceraCanal canal={canal} />
           {hilos.isLoading && <p className="tenue-claro">Cargando…</p>}
           {hilos.data?.length === 0 && <p className="tenue-claro">No hay hilos abiertos aquí.</p>}
-          {hilos.data?.map((p) => <EnLista key={p.id} p={p} js={js} />)}
+          {hilos.data?.slice().sort(masReciente).map((p) => <EnLista key={p.id} p={p} js={js} />)}
           <EscribirMaster canal={canal.id} />
           <Archivados key={canal.id} canal={canal.id} js={js} />
         </>

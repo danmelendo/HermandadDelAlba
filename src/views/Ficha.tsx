@@ -4,6 +4,7 @@ import { useParams } from "@tanstack/react-router";
 import { fichaRevelada, type FichaDatos } from "../lib/api";
 import { Retrato } from "../components/Retrato";
 import { ImportarFoundry } from "../components/ImportarFoundry";
+import { OrdenesPermanentes } from "../components/Ordenes";
 import { copiasDe, defHabilidad, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
 
@@ -256,6 +257,7 @@ export function Ficha() {
     <>
       <Cabeza f={ficha.data} jugadorId={jugadorId} />
       <Cuerpo f={ficha.data} fuera={["pg", "atributos"]} />
+      <OrdenesPermanentes jugadorId={jugadorId} />
       <ImportarFoundry jugadorId={jugadorId} />
     </>
   ) : (

@@ -62,6 +62,7 @@ const rutas = [
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: MasterHilo }),
   createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon }),
   createRoute({ getParentRoute: () => raiz, path: "/master/conexiones", component: MasterConexiones }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/ritmo", component: lazyRouteComponent(() => import("./views/MasterRitmo"), "MasterRitmo") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/reglas", component: lazyRouteComponent(() => import("./views/Reglas"), "MasterReglas") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/codex", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodex") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/codex/$docId", component: lazyRouteComponent(() => import("./views/MasterCodex"), "MasterCodexLector") }),

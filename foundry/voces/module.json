@@ -1,0 +1,13 @@
+{
+  "id": "hermandad-voces",
+  "title": "La Hermandad del Alba · voces",
+  "description": "Saca a la derecha de la pantalla, en un aro como el de los tokens, a quien está hablando en el canal de voz de Discord: la cámara del jugador (si quiere ponerla) o el retrato de su personaje, y, cuando habla el máster, el PNJ que tenga seleccionado. Se va unos segundos después de callarse. Necesita el bot de voces encendido en el PC del máster: dice quién habla, sin grabar ni oír nada. Las cámaras van por el audio/vídeo de Foundry, en modo «solo vídeo».",
+  "version": "1.0.0",
+  "authors": [{ "name": "danmelendo" }],
+  "compatibility": { "minimum": "12", "verified": "12.343", "maximum": "13" },
+  "esmodules": ["scripts/hermandad-voces.js"],
+  "socket": true,
+  "url": "https://github.com/danmelendo/HermandadDelAlba",
+  "manifest": "https://danmelendo.github.io/HermandadDelAlba/foundry/hermandad-voces.json",
+  "download": "https://danmelendo.github.io/HermandadDelAlba/foundry/hermandad-voces.zip"
+}

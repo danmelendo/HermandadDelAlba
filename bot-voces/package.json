@@ -1,0 +1,16 @@
+{
+  "name": "hermandad-voces-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bot de Discord que dice quién habla en el canal de voz (sin grabar) al módulo de Foundry hermandad-voces.",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.28.1",
+    "ws": "^8.23.1"
+  }
+}
