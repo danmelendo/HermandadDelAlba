@@ -1363,3 +1363,27 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .trasfondo-sin { display: block; padding: 18px; border: 1px dashed var(--borde-suave); border-radius: 3px; color: var(--tinta-tenue); font-style: italic; }
 .md-imagen { display: inline-grid; place-items: center; cursor: pointer; }
 .md-imagen.ocupado { opacity: 0.6; cursor: progress; }
+
+/* ---- Informes de misión (tablón): el grupo entrega el encargo; el máster lo aprueba o lo devuelve ---- */
+.pestana-globo { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; font-size: 0.7rem; line-height: 1.5; vertical-align: 1px; }
+.nota-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.nota-boton.informe-pendiente { color: #7a5a14; border-color: #b8983f; }
+.nota-boton.informe-devuelto { color: #8b2a1e; border-color: #b0644f; }
+.nota-boton.informe-aprobado { color: #355e27; border-color: #6f9a5a; }
+.informe { display: flex; flex-direction: column; gap: 8px; }
+.informe-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.informe-cabeza h2 { margin: 0; font-size: 1.05rem; }
+.informe-sello { flex: 0 0 auto; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font: 600 0.7rem var(--titulo); letter-spacing: 0.06em; text-transform: uppercase; color: #8a6a1e; }
+.informe-devuelto .informe-sello { color: var(--rubrica); }
+.informe-aprobado .informe-sello { color: #3f6b2e; }
+.informe-meta { margin: -4px 0 0; font-size: 0.9rem; }
+.informe-nota { padding: 6px 10px; border-left: 3px solid var(--rubrica); background: rgba(155, 40, 30, 0.06); }
+.informe-aprobado .informe-nota { border-left-color: #3f6b2e; background: rgba(63, 107, 46, 0.07); }
+.informe-nota-quien { margin: 0 0 2px; font: 600 0.78rem var(--titulo); letter-spacing: 0.04em; color: var(--tinta-tenue); }
+.informe-plegado > summary { cursor: pointer; font: 600 0.8rem var(--titulo); letter-spacing: 0.05em; color: var(--rubrica); }
+.informe-plegado[open] > summary { margin-bottom: 6px; }
+.informe-editor, .informe-revisar { display: flex; flex-direction: column; gap: 8px; }
+.informe-revisar { padding-top: 8px; border-top: 1px dashed var(--borde-suave); }
+.informe-oro { display: flex; flex-direction: column; gap: 4px; }
+.informe-oro .campo { width: 7em; }
+.informe-oro .fila { justify-content: flex-start; gap: 8px; }

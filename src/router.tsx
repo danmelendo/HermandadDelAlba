@@ -62,7 +62,8 @@ const rutas = [
   // Estáticas: ganan a /master/$jugadorId.
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica", component: MasterCronica }),
   createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: MasterHilo }),
-  createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon }),
+  // ?ver=informes: entra en los informes de misión (desde el aviso y la tarjeta del despacho).
+  createRoute({ getParentRoute: () => raiz, path: "/master/tablon", component: MasterTablon, validateSearch: (s: Record<string, unknown>): { ver?: "informes" } => (s.ver === "informes" ? { ver: "informes" } : {}) }),
   createRoute({ getParentRoute: () => raiz, path: "/master/conexiones", component: MasterConexiones }),
   createRoute({ getParentRoute: () => raiz, path: "/master/ritmo", component: lazyRouteComponent(() => import("./views/MasterRitmo"), "MasterRitmo") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/gente", component: lazyRouteComponent(() => import("./views/MasterGente"), "MasterGente") }),

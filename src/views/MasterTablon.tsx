@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate } from "@tanstack/react-router";
-import { borrarMision, guardarMision, listarJugadores, misionesMaster, nombrePj, type Mision, type MisionMaster } from "../lib/api";
+import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
+import { borrarMision, guardarMision, informesMisionMaster, listarJugadores, misionesMaster, nombrePj, type Mision, type MisionMaster } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { ESTADOS_MISION, type EstadoMision } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
 import { Corcho, Nota } from "./Tablon";
+import { InformeMaster, SELLO_INFORME } from "../components/Informe";
 
 /* El tablón de la Hermandad, desde el despacho: el corcho tal como lo ven los
-   jugadores y, en «Gestionar», las misiones para editarlas. Una misión oculta no
-   la ve nadie (ni sale a Discord) hasta marcarla como visible. */
+   jugadores; en «Informes», los que entrega el grupo para aprobarlos o
+   devolverlos; y en «Gestionar», las misiones para editarlas. Una misión oculta
+   no la ve nadie (ni sale a Discord) hasta marcarla como visible. */
 
 type Borrador = { id?: number; titulo: string; descripcion: string; recompensa: string; nivel: string; plazas: string; estado: EstadoMision; visible: boolean; orden: string };
 
@@ -96,7 +98,17 @@ export function MasterTablon() {
   const misiones = useQuery({ queryKey: ["misiones-master"], queryFn: () => misionesMaster(CAMPANA), enabled: esMaster, refetchInterval: 60_000 });
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
 
-  const [vista, setVista] = useState<"tablon" | "gestionar">("tablon");
+  const informes = useQuery({ queryKey: ["informes-mision-master"], queryFn: informesMisionMaster, enabled: esMaster, refetchInterval: 60_000 });
+  const nPend = (informes.data ?? []).filter((x) => x.estado === "pendiente").length;
+
+  // La pestaña va en la dirección (?ver=informes): así el aviso y el despacho entran directos.
+  const { ver } = useSearch({ from: "/master/tablon" });
+  const navegar = useNavigate({ from: "/master/tablon" });
+  const [vista, setVistaLocal] = useState<"tablon" | "informes" | "gestionar">(ver ?? "tablon");
+  const setVista = (v: "tablon" | "informes" | "gestionar") => {
+    setVistaLocal(v);
+    navegar({ search: v === "informes" ? { ver: "informes" } : {}, replace: true });
+  };
 
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
   if (!sesion || !esMaster) return <Navigate to="/master" />;
@@ -124,6 +136,9 @@ export function MasterTablon() {
 
       <nav className="pestanas" aria-label="Tablón">
         <button type="button" className={`pestana ${vista === "tablon" ? "activa" : ""}`} aria-pressed={vista === "tablon"} onClick={() => setVista("tablon")}>Tablón</button>
+        <button type="button" className={`pestana ${vista === "informes" ? "activa" : ""}`} aria-pressed={vista === "informes"} onClick={() => setVista("informes")}>
+          Informes{nPend ? <span className="globo pestana-globo">{nPend}</span> : null}
+        </button>
         <button type="button" className={`pestana ${vista === "gestionar" ? "activa" : ""}`} aria-pressed={vista === "gestionar"} onClick={() => setVista("gestionar")}>Gestionar</button>
       </nav>
 
@@ -132,8 +147,23 @@ export function MasterTablon() {
           misiones={{ ...misiones, data: clavadas }}
           sub={<p>Así lo ven los jugadores{ocultas > 0 ? ` · ${ocultas} ${ocultas === 1 ? "oculta" : "ocultas"}, solo en Gestionar` : ""}</p>}
         >
-          {clavadas.map((m, i) => <Nota key={m.id} m={m} i={i} />)}
+          {clavadas.map((m, i) => {
+            const inf = informes.data?.find((x) => x.mision_id === m.id);
+            return (
+              <Nota key={m.id} m={m} i={i}
+                pie={inf && <button className={`nota-boton voy informe-${inf.estado}`} onClick={() => setVista("informes")}>{SELLO_INFORME[inf.estado]}</button>} />
+            );
+          })}
         </Corcho>
+      ) : vista === "informes" ? (
+        <>
+          {informes.isLoading && <p className="tenue-claro">Cargando…</p>}
+          {informes.error && <p className="error-claro">{informes.error.message}</p>}
+          {informes.isSuccess && !informes.data.length && (
+            <p className="tenue-claro">Aún no han entregado ningún encargo. Lo entregan desde el tablón quienes se apuntaron, con un informe; aquí lo apruebas o lo devuelves.</p>
+          )}
+          {informes.data?.map((inf) => <InformeMaster key={inf.id} inf={inf} />)}
+        </>
       ) : (
         <>
           <details className="pagina plegable">

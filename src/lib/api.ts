@@ -949,3 +949,37 @@ export async function imagenFichaMaster(id: number): Promise<string | null> {
   const r = ok(await supabase.from("fichas_imagenes").select("imagen").eq("id", id).maybeSingle()) as { imagen: string } | null;
   return r?.imagen ?? null;
 }
+
+/* ------------------------------------------------- informes de misión -- */
+export type EstadoInforme = "pendiente" | "aprobado" | "devuelto";
+/** El informe con el que el grupo entrega un encargo del tablón (uno por encargo). */
+export type InformeMision = {
+  id: number;
+  mision_id: number;
+  titulo: string;
+  mision_estado: Mision["estado"];
+  visible: boolean;
+  texto: string;
+  estado: EstadoInforme;
+  nota: string;           // la del máster al devolverlo o aprobarlo
+  oro: number | null;     // el que dio a cada uno al aprobar
+  devoluciones: number;
+  autor: string | null;
+  entregado_at: string;
+  revisado_at: string | null;
+};
+export type InformeMisionMaster = InformeMision & { foundry: boolean; recompensa: string | null; apuntados: { id: string; nombre: string }[] };
+
+export async function misInformes(jugadorId: string): Promise<InformeMision[]> {
+  return ok(await supabase.rpc("get_mis_informes", { p_jugador: jugadorId })) ?? [];
+}
+export async function entregarInforme(jugadorId: string, mision: number, texto: string): Promise<void> {
+  ok(await supabase.rpc("entregar_informe", { p_jugador: jugadorId, p_mision: mision, p_texto: texto }));
+}
+export async function informesMisionMaster(): Promise<InformeMisionMaster[]> {
+  return ok(await supabase.rpc("informes_mision_master", { p_campana: CAMPANA })) ?? [];
+}
+/** oro: para cada uno de los que fueron (solo al aprobar). */
+export async function revisarInforme(id: number, aprobar: boolean, nota: string, oro: number | null): Promise<void> {
+  ok(await supabase.rpc("revisar_informe", { p_informe: id, p_aprobar: aprobar, p_nota: nota, p_oro: oro }));
+}

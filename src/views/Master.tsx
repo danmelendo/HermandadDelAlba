@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, votacionesAbiertas, type Jugador } from "../lib/api";
+import { imagenesPorAprobar, informesMisionMaster, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, votacionesAbiertas, type Jugador } from "../lib/api";
 import { quedan } from "../components/Votacion";
 import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
@@ -83,6 +83,9 @@ export function Master() {
   const nConocidos = genteQ.data?.conocidos.length ?? 0;
   // Las votaciones sin cerrar: una tarjeta cada una, hasta que el máster la cierre.
   const votQ = useQuery({ queryKey: ["votaciones-abiertas"], queryFn: votacionesAbiertas, enabled: esMaster, refetchInterval: 120_000 });
+  // Los encargos entregados que esperan tu visto bueno.
+  const infQ = useQuery({ queryKey: ["informes-mision-master"], queryFn: informesMisionMaster, enabled: esMaster, refetchInterval: 120_000 });
+  const infPend = (infQ.data ?? []).filter((x) => x.estado === "pendiente");
   const notasRecientes = (genteQ.data?.conocidos ?? []).reduce((t, c) => t + c.notas.filter((n) => Date.now() - Date.parse(n.updated_at) < 7 * 86_400_000).length, 0);
   const tlPendientes = tl?.semanas.filter((s) => s.estado === "pendiente").length ?? 0;
   const tlSinRepartir = tl?.periodo ? tl.jugadores.reduce((t, j) => t + tl.periodo!.semanas - tl.semanas.filter((s) => s.jugador_id === j.id).length, 0) : 0;
@@ -148,7 +151,7 @@ export function Master() {
       {esMaster && (
         <>
           <Avisos master />
-          {/* Arriba, solo lo que pide algo: la crónica siempre; el ritmo, el tiempo libre y las votaciones, si tienen. */}
+          {/* Arriba, solo lo que pide algo: la crónica siempre; el ritmo, el tiempo libre, los informes y las votaciones, si tienen. */}
           <Link to="/master/cronica" className={`pagina contador ${nPend ? "hay" : ""}`}>
             <span className="contador-num">{nPend}</span>
             <span>
@@ -183,6 +186,16 @@ export function Master() {
                 <span className="jugador-meta">
                   {[tl.periodo.titulo, tlPendientes ? `${tlPendientes} ${tlPendientes === 1 ? "semana" : "semanas"} por aprobar` : "nada por aprobar", tlSinRepartir ? `${tlSinRepartir} sin repartir` : ""].filter(Boolean).join(" · ")}
                 </span>
+              </span>
+            </Link>
+          )}
+
+          {infPend.length > 0 && (
+            <Link to="/master/tablon" search={{ ver: "informes" }} className="pagina contador hay">
+              <span className="contador-num">{infPend.length}</span>
+              <span>
+                <span className="jugador-nombre">📜 {infPend.length === 1 ? "Informe de misión" : "Informes de misión"}</span>
+                <span className="jugador-meta">Por revisar: {infPend.map((x) => x.titulo).join(" · ")}</span>
               </span>
             </Link>
           )}
