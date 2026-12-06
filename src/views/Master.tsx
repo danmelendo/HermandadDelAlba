@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, type Jugador } from "../lib/api";
+import { imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, votacionesAbiertas, type Jugador } from "../lib/api";
+import { quedan } from "../components/Votacion";
 import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
 import { oro } from "../lib/formato";
@@ -10,7 +11,6 @@ import { supabase } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
 import { Emblema } from "../components/Emblema";
 import { Avisos } from "../components/Avisos";
-import { Colores, COLORES } from "../components/Colores";
 
 /* Supabase Auth exige correo. El máster entra con un nombre corto ("Dan")
    que se traduce a <nombre>@roleros.local; un correo completo también vale. */
@@ -81,12 +81,20 @@ export function Master() {
   // Quién es quién: cuántos PNJ y las notas de los jugadores de la última semana.
   const genteQ = useQuery({ queryKey: ["conocidos-master"], queryFn: conocidosMaster, enabled: esMaster, refetchInterval: 300_000 });
   const nConocidos = genteQ.data?.conocidos.length ?? 0;
+  // Las votaciones sin cerrar: una tarjeta cada una, hasta que el máster la cierre.
+  const votQ = useQuery({ queryKey: ["votaciones-abiertas"], queryFn: votacionesAbiertas, enabled: esMaster, refetchInterval: 120_000 });
   const notasRecientes = (genteQ.data?.conocidos ?? []).reduce((t, c) => t + c.notas.filter((n) => Date.now() - Date.parse(n.updated_at) < 7 * 86_400_000).length, 0);
   const tlPendientes = tl?.semanas.filter((s) => s.estado === "pendiente").length ?? 0;
   const tlSinRepartir = tl?.periodo ? tl.jugadores.reduce((t, j) => t + tl.periodo!.semanas - tl.semanas.filter((s) => s.jugador_id === j.id).length, 0) : 0;
   const esperas = (rd?.hilos ?? []).flatMap((h) => h.espera.pj.filter(() => h.master_dentro || h.espera.pj.some((x) => x.por === "tirada")));
   const nVencidos = esperas.filter((x) => vencido(x.desde, rd!.plazo_horas)).length;
   const sinAvisos = (rd?.jugadores ?? []).filter((j) => !j.avisos).map((j) => j.nombre);
+  const metaRitmo = [
+    esperas.length ? `${esperas.length} ${esperas.length === 1 ? "espera" : "esperas"} a jugadores` : "Nadie se ha quedado atrás",
+    nVencidos ? `⌛ ${nVencidos} con el plazo vencido` : "",
+    sinAvisos.length ? `🔕 sin avisos: ${sinAvisos.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
+  const nDeBaja = (deCampana ?? []).filter((j) => !j.activo).length;
 
   // Tarjeta de un jugador (o de una ficha de PNJ) en el despacho.
   const tarjeta = (j: Jugador) => {
@@ -140,6 +148,7 @@ export function Master() {
       {esMaster && (
         <>
           <Avisos master />
+          {/* Arriba, solo lo que pide algo: la crónica siempre; el ritmo, el tiempo libre y las votaciones, si tienen. */}
           <Link to="/master/cronica" className={`pagina contador ${nPend ? "hay" : ""}`}>
             <span className="contador-num">{nPend}</span>
             <span>
@@ -156,75 +165,42 @@ export function Master() {
             </span>
           </Link>
 
-          <Link to="/master/ritmo" className={`pagina contador ${nVencidos ? "hay" : ""}`}>
-            <span className="contador-num">{nVencidos || "⏳"}</span>
-            <span>
-              <span className="jugador-nombre">Ritmo</span>
-              <span className="jugador-meta">
-                {[
-                  esperas.length ? `${esperas.length} ${esperas.length === 1 ? "espera" : "esperas"} a jugadores` : "Nadie se ha quedado atrás",
-                  nVencidos ? `⌛ ${nVencidos} con el plazo vencido` : "",
-                  sinAvisos.length ? `🔕 sin avisos: ${sinAvisos.join(", ")}` : "",
-                ].filter(Boolean).join(" · ")}
+          {nVencidos > 0 && (
+            <Link to="/master/ritmo" className="pagina contador hay">
+              <span className="contador-num">{nVencidos}</span>
+              <span>
+                <span className="jugador-nombre">Ritmo</span>
+                <span className="jugador-meta">{metaRitmo}</span>
               </span>
-            </span>
-          </Link>
+            </Link>
+          )}
 
-          <Link to="/master/tiempo" className={`pagina contador ${tlPendientes ? "hay" : ""}`}>
-            <span className="contador-num">{tlPendientes || "🕯️"}</span>
-            <span>
-              <span className="jugador-nombre">Tiempo libre</span>
-              <span className="jugador-meta">
-                {tl?.periodo
-                  ? [tl.periodo.titulo, tlPendientes ? `${tlPendientes} ${tlPendientes === 1 ? "semana" : "semanas"} por aprobar` : "nada por aprobar", tlSinRepartir ? `${tlSinRepartir} sin repartir` : ""].filter(Boolean).join(" · ")
-                  : "Entre misiones: fabricar, trabajar, investigar…"}
+          {tl?.periodo && (
+            <Link to="/master/tiempo" className={`pagina contador ${tlPendientes ? "hay" : ""}`}>
+              <span className="contador-num">{tlPendientes || "🕯️"}</span>
+              <span>
+                <span className="jugador-nombre">Tiempo libre</span>
+                <span className="jugador-meta">
+                  {[tl.periodo.titulo, tlPendientes ? `${tlPendientes} ${tlPendientes === 1 ? "semana" : "semanas"} por aprobar` : "nada por aprobar", tlSinRepartir ? `${tlSinRepartir} sin repartir` : ""].filter(Boolean).join(" · ")}
+                </span>
               </span>
-            </span>
-          </Link>
+            </Link>
+          )}
 
-          <Link to="/master/gente" className="pagina contador">
-            <span className="contador-num">👥</span>
-            <span>
-              <span className="jugador-nombre">Quién es quién</span>
-              <span className="jugador-meta">
-                {nConocidos ? `${nConocidos} ${nConocidos === 1 ? "personaje" : "personajes"}` : "Los PNJ que conoce el grupo"}
-                {notasRecientes ? ` · ${notasRecientes} ${notasRecientes === 1 ? "nota" : "notas"} de los jugadores esta semana` : ""}
-              </span>
-            </span>
-          </Link>
+          {(votQ.data ?? []).map((v) => {
+            const vencida = Date.parse(v.cierra_at) <= Date.now();
+            return (
+              <Link key={v.id} to="/master/cronica/$hiloId" params={{ hiloId: String(v.raiz_id) }} className={`pagina contador ${vencida || v.votos === v.votantes ? "hay" : ""}`}>
+                <span className="contador-num">{v.votos}/{v.votantes}</span>
+                <span>
+                  <span className="jugador-nombre">🗳️ {v.pregunta}</span>
+                  <span className="jugador-meta">{vencida ? "Plazo cumplido: ciérrala" : v.votos === v.votantes ? `Han votado todos · ${quedan(v.cierra_at)}` : `Votación · ${quedan(v.cierra_at)}`}</span>
+                </span>
+              </Link>
+            );
+          })}
 
-          <Link to="/master/tablon" className="pagina contador">
-            <span className="contador-num">✦</span>
-            <span>
-              <span className="jugador-nombre">Tablón de encargos</span>
-              <span className="jugador-meta">Misiones de la Hermandad</span>
-            </span>
-          </Link>
-
-          <Link to="/master/codex" className="pagina contador">
-            <span className="contador-num">📜</span>
-            <span>
-              <span className="jugador-nombre">Codex HDA</span>
-              <span className="jugador-meta">Libros, cartas, pergaminos y mapas de Foundry, y quién puede leerlos</span>
-            </span>
-          </Link>
-
-          <Link to="/master/reglas" className="pagina contador">
-            <span className="contador-num">⚖</span>
-            <span>
-              <span className="jugador-nombre">Reglas</span>
-              <span className="jugador-meta">Los apartados de reglas que leen los jugadores</span>
-            </span>
-          </Link>
-
-          <Link to="/master/conexiones" className="pagina contador">
-            <span className="contador-num">⚙</span>
-            <span>
-              <span className="jugador-nombre">Canales, Discord y Foundry</span>
-              <span className="jugador-meta">Qué canal va con cuál, quién es quién y la cola de Foundry</span>
-            </span>
-          </Link>
-
+          <h2 className="reglas-campo-titulo">Fichas</h2>
           <div className="lista">
             {deCampana?.filter((j) => j.activo && !j.pnj).map(tarjeta)}
           </div>
@@ -242,67 +218,38 @@ export function Master() {
               {verPnjs && <div className="lista">{pnjs.map(tarjeta)}</div>}
             </>
           )}
-          {todos.data && <NuevoJugador existentes={todos.data} />}
 
-          {!!deCampana?.some((j) => !j.activo) && (
-            <details className="pagina plegable">
-              <summary>
-                <h2>De baja</h2>
-                <span className="tenue">{deCampana.filter((j) => !j.activo).length}</span>
-              </summary>
-              <p className="nota">No aparecen en la portada ni pueden usar la app. Sus datos se conservan: entra para darles de alta otra vez.</p>
-              {deCampana.filter((j) => !j.activo).map((j) => (
-                <p key={j.id} className="fila">
-                  <span>{j.nombre}</span>
-                  <Link to="/master/$jugadorId" params={{ jugadorId: j.id }} className="boton chico secundario">Abrir</Link>
-                </p>
-              ))}
-            </details>
-          )}
+          {/* El resto, en baldosas: se entra cuando hace falta. */}
+          <h2 className="reglas-campo-titulo">La campaña</h2>
+          <nav className="despacho-rejilla" aria-label="La campaña">
+            {nVencidos === 0 && <Baldosa to="/master/ritmo" icono="⏳" nombre="Ritmo" meta={metaRitmo} />}
+            {!tl?.periodo && <Baldosa to="/master/tiempo" icono="🕯️" nombre="Tiempo libre" meta="Entre misiones" />}
+            <Baldosa to="/master/gente" icono="👥" nombre="Quién es quién"
+              meta={[nConocidos ? `${nConocidos} ${nConocidos === 1 ? "personaje" : "personajes"}` : "Los PNJ del grupo", notasRecientes ? `${notasRecientes} ${notasRecientes === 1 ? "nota nueva" : "notas nuevas"}` : ""].filter(Boolean).join(" · ")} />
+            <Baldosa to="/master/tablon" icono="✦" nombre="Tablón" meta="Misiones de la Hermandad" />
+            <Baldosa to="/master/codex" icono="📜" nombre="Codex HDA" meta="Libros, cartas y mapas" />
+            <Baldosa to="/master/reglas" icono="⚖" nombre="Reglas" meta="Lo que leen los jugadores" />
+          </nav>
+
+          <Link to="/master/ajustes" className="pagina contador ajustes-enlace">
+            <span className="contador-num">⚙</span>
+            <span>
+              <span className="jugador-nombre">Configuración</span>
+              <span className="jugador-meta">Canales, Discord y Foundry · añadir jugadores · de baja{nDeBaja ? ` (${nDeBaja})` : ""}</span>
+            </span>
+          </Link>
         </>
       )}
     </main>
   );
 }
 
-function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
-  const qc = useQueryClient();
-  const campana = { id: CAMPANA, nombre: "la Hermandad" };
-  const mios = existentes;
-  const libre = COLORES.find((c) => !mios.some((j) => j.color?.toLowerCase() === c.toLowerCase())) ?? COLORES[0];
-  const [nombre, setNombre] = useState("");
-  const [color, setColor] = useState(libre);
-  const [hecho, setHecho] = useState<string | null>(null);
-  const crear = useMutation({
-    mutationFn: () => crearJugador(nombre, color, campana.id, existentes),
-    onSuccess: (j) => {
-      setHecho(j.nombre);
-      setNombre("");
-      qc.invalidateQueries({ queryKey: ["jugadores"] });
-    },
-  });
-  useEffect(() => setColor(libre), [libre]);
-
+type Destino = "/master/ritmo" | "/master/tiempo" | "/master/gente" | "/master/tablon" | "/master/codex" | "/master/reglas";
+function Baldosa({ to, icono, nombre, meta }: { to: Destino; icono: string; nombre: string; meta: string }) {
   return (
-    <details className="pagina plegable">
-      <summary>
-        <h2>Añadir jugador</h2>
-        <span className="tenue">{campana.nombre}</span>
-      </summary>
-      <form
-        className="nuevo-jugador"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setHecho(null);
-          if (nombre.trim()) crear.mutate();
-        }}
-      >
-        <input className="campo" placeholder="Nombre del jugador" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-        <Colores valor={color} onCambio={setColor} />
-        <button className="boton" disabled={!nombre.trim() || crear.isPending}>{crear.isPending ? "Añadiendo…" : "Añadir"}</button>
-        {crear.error && <p className="error">{crear.error.message}</p>}
-        {hecho && <p className="ok">{hecho} ya puede elegirse en la portada, dentro de {campana.nombre}.</p>}
-      </form>
-    </details>
+    <Link to={to} className="pagina baldosa">
+      <span className="baldosa-cabeza"><span aria-hidden="true">{icono}</span> {nombre}</span>
+      <span className="jugador-meta">{meta}</span>
+    </Link>
   );
 }

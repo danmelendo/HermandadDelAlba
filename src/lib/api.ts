@@ -890,3 +890,49 @@ export async function borrarConocido(id: number): Promise<void> {
 export async function ponerRetratoConocido(id: number, imagen: string | null): Promise<void> {
   ok(await supabase.rpc("poner_retrato_conocido", { p_id: id, p_imagen: imagen ?? "" }));
 }
+
+/* --------------------------------------------------------- votaciones --- */
+/** Una votación con plazo (cuelga de una narración del máster). votos: null mientras es secreta y abierta. */
+export type VotoVisto = { jugador_id: string; nombre: string; color: string | null; opcion: number; nota: string; updated_at: string };
+export type Votacion = {
+  id: number; publicacion_id: number; raiz_id: number; intro: string; pregunta: string; opciones: string[];
+  secreta: boolean; cierra_at: string; cerrada_at: string | null; ganadora: number | null; created_at: string;
+  votantes: { id: string; nombre: string; color: string | null; ha_votado: boolean }[];
+  votos: VotoVisto[] | null;
+  mi_voto: { opcion: number; nota: string } | null;
+  puedo: boolean;
+};
+export type MiVotacion = { id: number; raiz_id: number; pregunta: string; cierra_at: string; votado: boolean };
+export type VotacionAbierta = { id: number; raiz_id: number; pregunta: string; cierra_at: string; votos: number; votantes: number };
+export type NuevaVotacion = { intro: string; pregunta: string; opciones: string[]; cierra: string; votantes: string[]; secreta: boolean };
+
+export async function votacionesHilo(jugadorId: string, raiz: number): Promise<Votacion[]> {
+  return ok(await supabase.rpc("get_votaciones", { p_jugador: jugadorId, p_raiz: raiz })) ?? [];
+}
+export async function misVotaciones(jugadorId: string): Promise<MiVotacion[]> {
+  return ok(await supabase.rpc("mis_votaciones", { p_jugador: jugadorId })) ?? [];
+}
+/** opcion null: quita el voto. */
+export async function votar(jugadorId: string, id: number, opcion: number | null, nota = ""): Promise<void> {
+  ok(await supabase.rpc("votar", { p_jugador: jugadorId, p_votacion: id, p_opcion: opcion, p_nota: nota }));
+}
+/** En un hilo (raiz) o abriendo uno en el canal. Devuelve la publicación. */
+export async function crearVotacion(canal: number | null, raiz: number | null, v: NuevaVotacion): Promise<number> {
+  return ok(await supabase.rpc("crear_votacion", {
+    p_canal: canal, p_raiz: raiz, p_intro: v.intro, p_pregunta: v.pregunta, p_opciones: v.opciones,
+    p_cierra: v.cierra, p_votantes: v.votantes, p_secreta: v.secreta,
+  }));
+}
+export async function votacionesHiloMaster(raiz: number): Promise<Votacion[]> {
+  return ok(await supabase.rpc("votaciones_hilo_master", { p_raiz: raiz })) ?? [];
+}
+export async function votacionesAbiertas(): Promise<VotacionAbierta[]> {
+  return ok(await supabase.rpc("votaciones_abiertas", { p_campana: CAMPANA })) ?? [];
+}
+export async function cambiarPlazoVotacion(id: number, cierra: string): Promise<void> {
+  ok(await supabase.rpc("cambiar_plazo_votacion", { p_votacion: id, p_cierra: cierra }));
+}
+/** ganadora: número de la opción (desde 1) o null (sin decidir). publicar: el resultado, como narración en el hilo. */
+export async function cerrarVotacion(id: number, ganadora: number | null, publicar: boolean, texto: string): Promise<void> {
+  ok(await supabase.rpc("cerrar_votacion", { p_votacion: id, p_ganadora: ganadora, p_publicar: publicar, p_texto: texto }));
+}

@@ -1314,3 +1314,43 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .cara-conocido.grande img { height: auto; max-height: 70vh; object-fit: contain; }
 .conocido-notas { margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--borde-suave); list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; }
 .gente-traer li { gap: 8px; }
+
+/* ---------------------------------------------------------- votaciones -- */
+.votacion { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borde-suave); }
+.vot-pregunta { margin: 0 0 6px; font: 600 1rem var(--titulo); letter-spacing: 0.03em; color: var(--rubrica); }
+.vot-opciones { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.vot-opcion > button, .vot-opcion > div {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px;
+  overflow: hidden; text-align: left; font: inherit; color: var(--tinta);
+  background: rgba(255, 250, 235, 0.55); border: 1px solid var(--borde-suave); border-radius: 4px;
+}
+.vot-opcion > button { cursor: pointer; }
+.vot-opcion > button:hover:not(:disabled) { border-color: var(--rubrica); }
+.vot-opcion.mia > button, .vot-opcion.mia > div { border: 2px solid var(--rubrica); padding: 5px 9px; }
+.vot-opcion.gana > div, .vot-opcion.gana > button { border: 2px solid #3f6b2e; padding: 5px 9px; }
+.vot-barra { position: absolute; inset: 0 auto 0 0; background: rgba(155, 40, 30, 0.13); transition: width 0.3s ease-out; }
+.vot-opcion.gana .vot-barra { background: rgba(63, 107, 46, 0.18); }
+.vot-num, .vot-texto, .vot-cuenta { position: relative; }
+.vot-num { flex: 0 0 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font: 600 0.8rem var(--titulo); color: #f1e4c6; background: var(--tinta); }
+.vot-opcion.mia .vot-num { background: var(--rubrica); }
+.vot-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vot-quienes { font-size: 0.85rem; font-style: italic; color: var(--tinta-tenue); }
+.vot-gana { font: 600 0.72rem var(--titulo); letter-spacing: 0.06em; color: #3f6b2e; text-transform: uppercase; }
+.vot-cuenta { font: 600 1rem var(--titulo); color: var(--rubrica); }
+.vot-notas { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 0.95rem; }
+.vot-pie { margin: 8px 0 0; }
+.votacion .fila-botones { margin-top: 8px; }
+.vot-porque { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.vot-porque .fila { justify-content: flex-end; }
+.vot-cerrar { margin-top: 8px; }
+.vot-campos { display: flex; flex-direction: column; gap: 10px; }
+.vot-editar-opciones { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.vot-editar-opciones .campo { flex: 1; }
+.vot-campos input[type="datetime-local"] { margin-top: 6px; }
+
+/* Despacho: lo de vez en cuando, en baldosas (dos por fila), para que no tape las fichas. */
+.despacho-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.baldosa { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; text-decoration: none; color: var(--tinta); }
+.baldosa-cabeza { font: 600 0.92rem var(--titulo); letter-spacing: 0.03em; color: var(--tinta); }
+.baldosa .jugador-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 640px) { .despacho-rejilla { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

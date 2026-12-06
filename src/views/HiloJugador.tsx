@@ -17,6 +17,7 @@ import { marcarHiloVisto, vistoHasta } from "../lib/vistos";
 import { EscenaVista } from "../components/EscenaHilo";
 import { EsperaJugador } from "../components/Espera";
 import { SaltarAlFinal } from "../components/FilaHilo";
+import { useVotacionesJugador, VotacionesCtx } from "../components/Votacion";
 
 /* Un hilo, entero y en orden: la publicación que lo abre y todo lo que ha
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
@@ -116,6 +117,7 @@ export function HiloJugador() {
   // Hasta dónde lo había leído este móvil ANTES de abrirlo (la consulta lo marca enseguida).
   const antes = useRef<{ raiz: number; visto: string | null } | null>(null);
   if (antes.current?.raiz !== raiz) antes.current = { raiz, visto: vistoHasta(jugadorId, raiz) };
+  const verVotacion = useVotacionesJugador(jugadorId, raiz);
   const estado = useQuery({ queryKey: ["estado-hilo", jugadorId, raiz], queryFn: () => estadoHilo(jugadorId, raiz), enabled: nubeConfigurada, refetchInterval: 60_000 });
   const datos = useQuery({
     queryKey: ["hilo", jugadorId, raiz],
@@ -188,6 +190,7 @@ export function HiloJugador() {
   const abierto = r.estado === "libre" || r.estado === "pendiente" || r.estado === "espera";
   const gente = r.participantes ?? [];
   return (
+    <VotacionesCtx.Provider value={verVotacion}>
     <div className="hilo-pantalla">
       {volver}
       {gente.length > 0 && (
@@ -238,5 +241,6 @@ export function HiloJugador() {
       </div>
       <SaltarAlFinal fin={fin} ultima={ultimaRespuesta} />
     </div>
+    </VotacionesCtx.Provider>
   );
 }

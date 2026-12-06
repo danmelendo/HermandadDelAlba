@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
   borrarPublicacion,
   contestarPublicacion,
+  crearVotacion,
   adjuntarImagenMaster,
   type ImagenNueva,
   continuarHilo,
@@ -40,6 +41,7 @@ import { EsperaMaster } from "../components/Espera";
 import { EscenaMaster } from "../components/EscenaHilo";
 import { SaltarAlFinal } from "../components/FilaHilo";
 import { ultimaRespuesta } from "./HiloJugador";
+import { aNueva, CamposVotacion, useVotacionesMaster, VotacionesCtx, votacionLista, votacionVacia, type CamposVot } from "../components/Votacion";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -238,6 +240,33 @@ function Contestar({ raiz, alCerrar }: { raiz: Publicacion; alCerrar: () => void
   );
 }
 
+/** Una votación dentro del hilo: una narración con la pregunta y las opciones (también a Discord). */
+function VotacionEnHilo({ raiz, jugadores, participantes, alCerrar }: { raiz: Publicacion; jugadores: Jugador[]; participantes: string[]; alCerrar: () => void }) {
+  const qc = useQueryClient();
+  const [intro, setIntro] = useState("");
+  const [c, setC] = useState<CamposVot>(votacionVacia);
+  // En un hilo privado solo pueden votar los que lo ven.
+  const pjs = jugadores.filter((j) => j.activo && !j.pnj && (!raiz.privado || participantes.includes(j.id)));
+  const crear = useMutation({
+    mutationFn: () => crearVotacion(null, raiz.id, aNueva(c, intro)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["votaciones-master"] }); qc.invalidateQueries({ queryKey: ["votaciones-abiertas"] }); alCerrar(); },
+    onSettled: () => refrescarMaster(qc),
+  });
+  return (
+    <div className="form-master">
+      <CampoTexto placeholder="Lo que pasa antes de votar (opcional)" valor={intro} cambiar={setIntro} rows={3} maxLength={2000} />
+      <CamposVotacion valor={c} cambiar={setC} pjs={pjs} notaVotantes={raiz.privado ? "ninguno marcado: los del hilo" : "ninguno marcado: todos"} />
+      <div className="fila">
+        <button type="button" className="boton chico secundario" onClick={alCerrar}>Cancelar</button>
+        <button type="button" className="boton chico" disabled={!votacionLista(c) || crear.isPending} onClick={() => crear.mutate()}>
+          {crear.isPending ? "Abriendo…" : "Abrir la votación"}
+        </button>
+      </div>
+      {crear.error && <p className="error">{crear.error.message}</p>}
+    </div>
+  );
+}
+
 /** Resultado, respuesta y efectos (oro, objetos, traspasos) para los participantes.
     «Continuar» lo deja en el hilo y sigue abierto; «Resolver» lo cierra (pide confirmación). */
 function Resultado_({ raiz, respuestas, jugadores, participantes, alCerrar, tirada }: {
@@ -364,12 +393,13 @@ export function MasterHilo() {
   const datos = useQuery({ queryKey: ["hilo-master", raizId], queryFn: () => hiloMaster(raizId), enabled: esMaster, refetchInterval: 8_000, staleTime: 0 });
   // Al entrar, desde la última respuesta: lo de contestar queda justo debajo.
   const respuestasRef = useVerUltima(raizId, !!datos.data);
+  const verVotacion = useVotacionesMaster(raizId, esMaster);
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   const { activos } = useCanales();
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
   usePedirFondo(escena(canal?.escena)?.id);
   usePedirMusica(canal?.musica);
-  const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado">(null);
+  const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado" | "votacion">(null);
   // «Resultado» abierto desde una tirada concreta: el formulario sale debajo de ella.
   const [deTirada, setDeTirada] = useState<number | null>(null);
   const fin = useRef<HTMLDivElement>(null);
@@ -401,6 +431,7 @@ export function MasterHilo() {
   );
 
   return (
+    <VotacionesCtx.Provider value={verVotacion}>
     <main className="pantalla">
       <header className="cabecera">
         {volver}
@@ -439,11 +470,13 @@ export function MasterHilo() {
         <section className="pagina">
           {modo === "tirada" && <PedirTirada raiz={raiz} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
           {modo === "contestar" && <Contestar raiz={raiz} alCerrar={cerrar} />}
+          {modo === "votacion" && <VotacionEnHilo raiz={raiz} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
           {modo === "resultado" && <Resultado_ raiz={raiz} respuestas={respuestas} jugadores={js} participantes={participantes} alCerrar={cerrar} />}
           {modo === null && (
             <div className="acciones-master">
               <button className="boton chico" onClick={() => setModo("tirada")}>🎲 Pedir tirada</button>
               <button className="boton chico secundario" onClick={() => setModo("contestar")}>Contestar</button>
+              <button className="boton chico secundario" onClick={() => setModo("votacion")}>🗳️ Votación</button>
               <button className="boton chico secundario" onClick={() => setModo("resultado")}>Resultado…</button>
               <button className="boton chico secundario" disabled={vista.isPending} title="Cerrar sin sello ni mensaje"
                 onClick={() => confirm("¿Cerrar el hilo sin más?") && vista.mutate()}>Sin más</button>
@@ -454,5 +487,6 @@ export function MasterHilo() {
       )}
       <SaltarAlFinal fin={fin} ultima={ultimaRespuesta} />
     </main>
+    </VotacionesCtx.Provider>
   );
 }

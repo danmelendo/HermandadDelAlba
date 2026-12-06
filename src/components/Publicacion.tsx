@@ -1,6 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adjuntarImagen, adjuntarImagenMaster, editarPublicacion, editarPublicacionMaster, listaY, type ImagenNueva, type Publicacion } from "../lib/api";
+import { useVerVotacion } from "./Votacion";
 import { ESTADOS_PUB, nombreResultado, nombreTipoPub } from "../lib/cronica";
 import { haceCuanto, oroConSigno } from "../lib/formato";
 import { cuenta, cuentaDados, signo, sugerir } from "../lib/tiradas";
@@ -126,6 +127,8 @@ function Editor({ p, e }: { p: Publicacion; e: ReturnType<typeof useEditar> }) {
     `enHilo`: dentro de la pantalla del hilo (no hace falta decir a qué contesta). */
 export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: ReactNode; enHilo?: boolean }) {
   const edicion = useEditar(p);
+  // Si lleva votación: su introducción (el texto con las opciones es el de Discord) y la votación debajo.
+  const vot = useVerVotacion(p.id);
   // Con quién va: personajes y PNJ (lo viejo solo tenía destinatario).
   const con = p.con_quien?.length ? p.con_quien.map((x) => x.nombre) : p.destinatario_nombre ? [p.destinatario_nombre] : [];
   // «Espera al máster» no se le dice al jugador en una conversación (con otros) en la que el
@@ -191,14 +194,16 @@ export function TarjetaPublicacion({ p, pie, enHilo }: { p: Publicacion; pie?: R
         </span>
         {conSello && <span className={`sello ${p.estado}`}>{ESTADOS_PUB[p.estado]}</span>}
         <BotonImagen e={edicion} />
-        <BotonEditar e={edicion} />
+        {!vot && <BotonEditar e={edicion} />}
       </div>
       {respuesta}
       <Dados p={p} />
       {/* «Continuar» del máster: una respuesta con resultado (y quizá efectos). */}
       {p.tipo === "narracion" && p.resultado && <p className="pub-resultado">{nombreResultado(p.resultado)}</p>}
       {edicion.abierto ? <Editor p={p} e={edicion} />
+        : vot ? vot.intro && <TextoDiscord className="pub-texto" texto={vot.intro} />
         : (p.texto !== SOLO_IMAGEN || con.length > 0) && <TextoDiscord className="pub-texto" texto={conQuienEnTexto(p, con)} />}
+      {vot?.nodo}
       <ImagenesPub p={p} />
       {edicion.imagen && <AnadirImagen p={p} e={edicion} />}
       {(p.respuesta_dm || (p.resultado && p.tipo !== "narracion")) && (

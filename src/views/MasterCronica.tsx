@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { adjuntarImagenMaster, cronicaMaster, imagenesPorAprobar, listarJugadores, nombrePj, publicacionesPendientes, publicarComoMaster, type ImagenNueva, type Jugador, type Publicacion } from "../lib/api";
+import { adjuntarImagenMaster, crearVotacion, cronicaMaster, imagenesPorAprobar, listarJugadores, nombrePj, publicacionesPendientes, publicarComoMaster, type ImagenNueva, type Jugador, type Publicacion } from "../lib/api";
 import { TIPOS_PUB } from "../lib/cronica";
 import { useSesion } from "../lib/sesion";
 import { SIN_FICHA } from "../lib/tiradas";
@@ -16,6 +16,7 @@ import { ResumenHilo } from "../components/ResumenHilo";
 import { masReciente } from "../components/FilaHilo";
 import { CabeceraCanal, ChipsCanales, useCanales } from "./Cronica";
 import { decorar } from "./MasterHilo";
+import { aNueva, CamposVotacion, votacionLista, votacionVacia, type CamposVot } from "../components/Votacion";
 
 /* La crónica desde el despacho: arriba, los hilos abiertos (los que te
    esperan y los que esperan tiradas); debajo, los hilos de cada canal. Cada
@@ -32,36 +33,47 @@ function EscribirMaster({ canal }: { canal: number }) {
   const [privado, setPrivado] = useState(false);
   const [tirada, setTirada] = useState<Eleccion>(sinTirada);
   const [imagenes, setImagenes] = useState<ImagenNueva[]>([]);
+  // «🗳️ Votación»: la narración lleva la pregunta y las opciones (el texto es la introducción).
+  const votacion = tipo === "votacion";
+  const [vot, setVot] = useState<CamposVot>(votacionVacia);
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores });
   const enviar = useMutation({
     mutationFn: async () => {
-      const id = await publicarComoMaster(canal, autor, tipo, texto.trim() || SOLO_IMAGEN, privado, tirada.que || null, extraNum(tirada), pnj);
+      const id = votacion
+        ? await crearVotacion(canal, null, aNueva(vot, texto))
+        : await publicarComoMaster(canal, autor, tipo, texto.trim() || SOLO_IMAGEN, privado, tirada.que || null, extraNum(tirada), pnj);
       setTexto("");
       setTirada(sinTirada);
+      if (votacion) { setVot(votacionVacia()); setTipo("narracion"); }
       for (const im of imagenes) await adjuntarImagenMaster(id, im);
     },
     onSuccess: () => setImagenes([]),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["cronica-master", canal] }),
+    onSettled: () => { qc.invalidateQueries({ queryKey: ["cronica-master", canal] }); qc.invalidateQueries({ queryKey: ["votaciones-abiertas"] }); },
   });
-  const falta = !texto.trim() && !imagenes.length;
+  const falta = votacion ? !votacionLista(vot) : !texto.trim() && !imagenes.length;
   return (
     <form className="pagina escribir" onSubmit={(e) => { e.preventDefault(); if (!falta) enviar.mutate(); }}>
       <span className="etiqueta">Abrir un hilo nuevo</span>
       <div className="escribir-fila">
-        <QuienHabla valor={pnj} cambiar={(x) => { setPnj(x); setTipo(x ? "charla" : "narracion"); }} />
+        {!votacion && <QuienHabla valor={pnj} cambiar={(x) => { setPnj(x); setTipo(x ? "charla" : "narracion"); }} />}
         <label>
           <span className="etiqueta">Qué es</span>
           <select className="campo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
             {TIPOS_PUB.filter((t) => ["narracion", "charla", "pensamiento", "accion"].includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+            {!pnj && <option value="votacion">🗳️ Votación</option>}
           </select>
         </label>
       </div>
-      <ElegirTirada opciones={SIN_FICHA} valor={tirada} cambiar={setTirada} />
-      <CampoTexto placeholder="Lo que pasa…" valor={texto} cambiar={setTexto} />
+      {!votacion && <ElegirTirada opciones={SIN_FICHA} valor={tirada} cambiar={setTirada} />}
+      <CampoTexto placeholder={votacion ? "Lo que pasa antes de votar (opcional)" : "Lo que pasa…"} valor={texto} cambiar={setTexto} maxLength={votacion ? 2000 : undefined} />
+      {votacion && <CamposVotacion valor={vot} cambiar={setVot} pjs={(jugadores.data ?? []).filter((j) => j.activo && !j.pnj)} notaVotantes="ninguno marcado: todos" />}
       <ElegirImagenes valor={imagenes} cambiar={setImagenes} />
-      <label className="casilla-linea">
-        <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)
-      </label>
-      <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Publicando…" : "Publicar"}</button>
+      {!votacion && (
+        <label className="casilla-linea">
+          <input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} /> Oculto (solo en el despacho, no sale a Discord)
+        </label>
+      )}
+      <button className="boton" disabled={falta || enviar.isPending}>{enviar.isPending ? "Publicando…" : votacion ? "Abrir la votación" : "Publicar"}</button>
       {enviar.error && <p className="error">{enviar.error.message}</p>}
     </form>
   );
