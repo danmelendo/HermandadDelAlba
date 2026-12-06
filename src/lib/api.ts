@@ -936,3 +936,16 @@ export async function cambiarPlazoVotacion(id: number, cierra: string): Promise<
 export async function cerrarVotacion(id: number, ganadora: number | null, publicar: boolean, texto: string): Promise<void> {
   ok(await supabase.rpc("cerrar_votacion", { p_votacion: id, p_ganadora: ganadora, p_publicar: publicar, p_texto: texto }));
 }
+
+/* ------------------------------------------------ imágenes del trasfondo -- */
+/** El máster sube una imagen para la ficha (va en el texto como `![pie](imagen:id)`). */
+export async function subirImagenFicha(jugadorId: string, im: ImagenNueva): Promise<number> {
+  return ok(await supabase.rpc("subir_imagen_ficha", { p_jugador: jugadorId, p_imagen: im.datos, p_ancho: im.ancho, p_alto: im.alto }));
+}
+export async function imagenFichaJugador(jugadorId: string, id: number): Promise<string | null> {
+  return ok(await supabase.rpc("get_imagen_ficha", { p_jugador: jugadorId, p_id: id })) ?? null;
+}
+export async function imagenFichaMaster(id: number): Promise<string | null> {
+  const r = ok(await supabase.from("fichas_imagenes").select("imagen").eq("id", id).maybeSingle()) as { imagen: string } | null;
+  return r?.imagen ?? null;
+}

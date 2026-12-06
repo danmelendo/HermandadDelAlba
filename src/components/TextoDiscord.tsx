@@ -89,12 +89,27 @@ const MARCAS: Marca[] = [
   { titulo: "Lista", icono: "•", linea: "- " },
 ];
 
-/** Un textarea con la barra de formato de Discord y la vista previa. */
+/** Un textarea con la barra de formato de Discord y la vista previa.
+    `extra`: más botones en la barra (reciben cómo meter una línea donde está el cursor);
+    `vista`: otra vista previa (el trasfondo, con sus imágenes). */
 export function CampoTexto({
-  valor, cambiar, placeholder, rows = 3, maxLength = 4000, etiqueta,
-}: { valor: string; cambiar: (v: string) => void; placeholder?: string; rows?: number; maxLength?: number; etiqueta?: string }) {
+  valor, cambiar, placeholder, rows = 3, maxLength = 4000, etiqueta, extra, vista,
+}: {
+  valor: string; cambiar: (v: string) => void; placeholder?: string; rows?: number; maxLength?: number; etiqueta?: string;
+  extra?: (meterLinea: (linea: string) => void) => ReactNode; vista?: (texto: string) => ReactNode;
+}) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [previa, setPrevia] = useState(false);
+
+  // Una línea entera donde está el cursor (o al final, si no hay cursor).
+  const meterLinea = (linea: string) => {
+    const pos = ref.current ? ref.current.selectionStart : valor.length;
+    const antes = valor.slice(0, pos);
+    const despues = valor.slice(pos);
+    const salto = "\n";
+    const nuevo = antes + (antes && !antes.endsWith(salto) ? salto : "") + linea + (despues.startsWith(salto) ? "" : salto) + despues;
+    if (nuevo.length <= maxLength) cambiar(nuevo);
+  };
 
   const aplicar = (m: Marca) => {
     const el = ref.current;
@@ -160,12 +175,13 @@ export function CampoTexto({
             {m.icono}
           </button>
         ))}
+        {extra?.(meterLinea)}
         <button type="button" className={`md-boton md-previa ${previa ? "activo" : ""}`} aria-pressed={previa} onClick={() => setPrevia((v) => !v)} disabled={!valor.trim()}>
           {previa ? "Editar" : "Vista previa"}
         </button>
       </div>
       {previa && valor.trim() ? (
-        <TextoDiscord texto={valor} className="md-vista-previa pub-texto" />
+        vista ? <div className="md-vista-previa pub-texto">{vista(valor)}</div> : <TextoDiscord texto={valor} className="md-vista-previa pub-texto" />
       ) : (
         <textarea
           ref={ref}

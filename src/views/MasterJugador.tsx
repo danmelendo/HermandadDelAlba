@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import {
+  imagenFichaMaster,
+  subirImagenFicha,
   anadirItem,
   asignarFicha,
   cambiarItem,
@@ -31,6 +33,9 @@ import { Ojo } from "../components/Ojo";
 import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
+import { CampoTexto } from "../components/TextoDiscord";
+import { TextoConImagenes } from "../components/Trasfondo";
+import { reducirImagen } from "../components/Imagenes";
 
 /* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el despacho. */
 const Asistente = lazy(() => import("../components/Asistente"));
@@ -88,6 +93,31 @@ function Celda({ etiqueta, titulo, children }: { etiqueta: string; titulo?: stri
 }
 
 /* -------------------------------------------------------------- página ---- */
+
+/** «🖼 Imagen» en la barra del trasfondo: la reduce, la sube y mete su línea donde está el cursor. */
+function BotonImagenFicha({ jugadorId, meter }: { jugadorId: string; meter: (linea: string) => void }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const elegir = async (f: File) => {
+    setSubiendo(true);
+    setError(null);
+    try {
+      const id = await subirImagenFicha(jugadorId, await reducirImagen(f));
+      meter(`![](imagen:${id})`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubiendo(false);
+    }
+  };
+  return (
+    <label className={`md-boton md-imagen ${subiendo ? "ocupado" : ""}`} title={error ?? "Añadir una imagen (entre los corchetes puedes poner un pie)"} aria-label="Añadir una imagen"
+      onMouseDown={(e) => e.preventDefault()}>
+      {subiendo ? "…" : error ? "⚠" : "🖼"}
+      <input type="file" accept="image/*" hidden disabled={subiendo} onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); e.target.value = ""; }} />
+    </label>
+  );
+}
 
 export function MasterJugador() {
   const { jugadorId } = useParams({ from: "/master/$jugadorId" });
@@ -392,7 +422,10 @@ function Editor({
               <h2>{s.titulo}</h2>
               {ojo(s.clave, s.titulo.toLowerCase())}
             </div>
-            <textarea className="campo" rows={4} aria-label={s.titulo} value={typeof datos[s.clave] === "string" ? (datos[s.clave] as string) : ""} onChange={(e) => poner([s.clave], e.target.value)} />
+            {/* Con la barra de formato de Discord, imágenes y vista previa: el jugador lo ve igual. */}
+            <CampoTexto rows={6} maxLength={8000} valor={typeof datos[s.clave] === "string" ? (datos[s.clave] as string) : ""} cambiar={(v) => poner([s.clave], v)}
+              extra={(meter) => <BotonImagenFicha jugadorId={jugadorId} meter={meter} />}
+              vista={(t) => <TextoConImagenes texto={t} cargar={imagenFichaMaster} />} />
           </section>
         );
       })}

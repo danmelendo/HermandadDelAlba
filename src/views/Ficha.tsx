@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { fichaRevelada, type FichaDatos } from "../lib/api";
+import { fichaRevelada, type FichaDatos, imagenFichaJugador } from "../lib/api";
 import { Retrato } from "../components/Retrato";
+import { TextoConImagenes } from "../components/Trasfondo";
 import { ImportarFoundry } from "../components/ImportarFoundry";
 import { OrdenesPermanentes } from "../components/Ordenes";
 import { copiasDe, defHabilidad, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
@@ -102,7 +103,7 @@ function Descripcion({ texto }: { texto: string }) {
   );
 }
 
-function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
+function Cuerpo({ f, fuera = [], jugadorId }: { f: FichaDatos; fuera?: string[]; jugadorId?: string }) {
   return (
     <>
       {ESQUEMA.filter((s) => !("clave" in s) || !fuera.includes(s.clave)).map((s) => {
@@ -217,7 +218,10 @@ function Cuerpo({ f, fuera = [] }: { f: FichaDatos; fuera?: string[] }) {
         const t = f[s.clave];
         return (
           <Seccion key={s.clave} titulo={s.titulo} vacia={typeof t !== "string" || !t}>
-            {typeof t === "string" && t ? <p className="prosa">{t}</p> : <p className="hueco">Nada apuntado.</p>}
+            {/* Con el formato de Discord (negrita, cursiva, títulos, listas…), como en la crónica, y sus imágenes. */}
+            {typeof t === "string" && t
+              ? <TextoConImagenes texto={t} capitular cargar={(id) => (jugadorId ? imagenFichaJugador(jugadorId, id) : Promise.resolve(null))} />
+              : <p className="hueco">Nada apuntado.</p>}
           </Seccion>
         );
       })}
@@ -256,7 +260,7 @@ export function Ficha() {
   return ficha.data ? (
     <>
       <Cabeza f={ficha.data} jugadorId={jugadorId} />
-      <Cuerpo f={ficha.data} fuera={["pg", "atributos"]} />
+      <Cuerpo f={ficha.data} fuera={["pg", "atributos"]} jugadorId={jugadorId} />
       <OrdenesPermanentes jugadorId={jugadorId} />
       <ImportarFoundry jugadorId={jugadorId} />
     </>

@@ -98,6 +98,38 @@ export function limpiarEnlaces(s: string): string {
     .replace(/\[\[\/?(?:r|roll|gmr|br)?\s*([^\]#]*?)\s*(?:#[^\]]*)?\]\]/g, "$1");
 }
 
+/** Envuelve en una marca de Discord sin meter los espacios del borde («** hola**» no vale). */
+function envolver(x: string, marca: string): string {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(x)!;
+  return m[2] ? `${m[1]}${marca}${m[2]}${marca}${m[3]}` : x;
+}
+
+/** Como textoPlano, pero conserva el formato con las marcas de Discord (lo que pinta TextoDiscord):
+    negrita, cursiva, subrayado, tachado, títulos, listas y citas. Para la biografía (el trasfondo). */
+export function textoConFormato(html: unknown, max = 8000): string {
+  const h = txt(html)
+    // Imágenes con dirección pública: una línea `![pie](https://…)` (TextoConImagenes la pinta).
+    // Las que están en el servidor de Foundry no se ven desde fuera: se quitan.
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      const src = /\bsrc\s*=\s*["'](https:\/\/[^"'\s]+)["']/i.exec(tag)?.[1];
+      const alt = /\balt\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
+      return src ? `\n![${alt.replace(/[[\]]/g, "")}](${src})\n` : "";
+    })
+    .replace(/<(strong|b)(\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi, (_m, _t, _a, x: string) => envolver(x, "**"))
+    .replace(/<(em|i)(\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi, (_m, _t, _a, x: string) => envolver(x, "*"))
+    .replace(/<u(\s[^>]*)?>([\s\S]*?)<\/u\s*>/gi, (_m, _a, x: string) => envolver(x, "__"))
+    .replace(/<(s|del|strike)(\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi, (_m, _t, _a, x: string) => envolver(x, "~~"))
+    .replace(/<h1[^>]*>/gi, "\n# ").replace(/<h2[^>]*>/gi, "\n## ").replace(/<h[3-6][^>]*>/gi, "\n### ")
+    .replace(/<li[^>]*>/gi, "- ")
+    // Las citas: se marcan y, ya en texto, cada línea lleva «> ».
+    .replace(/<blockquote[^>]*>/gi, "\n\u0001").replace(/<\/blockquote\s*>/gi, "\u0002\n");
+  return textoPlano(h, max)
+    .replace(/\u0001([\s\S]*?)(\u0002|$)/g, (_m, x: string) => x.trim().split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n") + "\n")
+    .replace(/[\u0001\u0002]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** HTML de Foundry → texto con saltos de línea. Sin DOM: vale en el navegador y en el módulo. */
 export function textoPlano(html: unknown, max = 8000): string {
   const s = limpiarEnlaces(txt(html)
@@ -364,7 +396,7 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     // y fusionar_ficha_foundry deja de conservar las viejas.
     conversor: 2,
   };
-  const bio = textoPlano(o(det.biography).value);
+  const bio = textoConFormato(o(det.biography).value);
   if (bio) ficha.trasfondo = bio;
 
   return { nombre, ficha: conTotales(ficha), oro, objetos, avisos };
