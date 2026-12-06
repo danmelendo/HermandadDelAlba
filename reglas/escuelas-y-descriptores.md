@@ -17,7 +17,7 @@ visible: true
 
 ## Descriptores
 Etiquetas que van entre corchetes: [fuego], [frío], [ácido], [electricidad], [sónico], [fuerza], [miedo], [muerte], [bien], [mal], [legal], [caótico], [luz], [oscuridad], [dependiente del idioma], [enajenador]… No hacen nada solas, pero muchas cosas dependen de ellas:
-- **[enajenador]:** no afecta a criaturas sin Inteligencia (ni a la mayoría de no muertos y constructos).
+- **[enajenador]:** no afecta a criaturas sin Inteligencia, ni a los no muertos ni a los constructos.
 - **[dependiente del idioma]:** falla si el objetivo no te entiende o no te oye.
 - **[miedo]:** los inmunes al miedo (el paladín a partir de nivel 3) no lo sufren.
 - La resistencia o inmunidad a una energía protege de los conjuros con ese descriptor.
@@ -29,6 +29,6 @@ No hay salvación contra una ilusión hasta que **interactúas** con ella (la es
 
 ## Dudas frecuentes
 - **¿Mirar una ilusión ya me da la tirada?** No: solo al interactuar con ella. Verla sin más no basta.
-- **¿Un muerto viviente es inmune a *Dormir* o *Hechizar persona*?** Sí: los no muertos sin mente son inmunes a los efectos enajenadores (y *Hechizar persona* solo afecta a humanoides).
+- **¿Un muerto viviente es inmune a *Dormir* o *Hechizar persona*?** Sí: los no muertos son inmunes a los efectos enajenadores (y *Hechizar persona* solo afecta a humanoides).
 
 -# Fuentes: [Spell Descriptions](https://aonprd.com/Rules.aspx?ID=212) (escuelas, subescuelas, descriptores e incredulidad), en Archives of Nethys.

@@ -22,7 +22,7 @@ Para lanzar un conjuro hace falta **10 + su nivel** en la característica de lan
 1d20 + modificador, cuando no hay una habilidad que valga: romper una puerta (Fuerza), aguantar una marcha (Constitución), recordar algo (Inteligencia). La iniciativa es una prueba de Destreza.
 
 ## Daño, consunción y penalizadores
-- **Daño de característica** (venenos, enfermedades, algunos monstruos): no baja la puntuación, pero **cada 2 puntos dan −1** a todo lo que use esa característica. Se recupera **1 punto por día** de descanso (2 con reposo absoluto). Si el daño **iguala la puntuación**: Fuerza o Destreza, no te puedes mover; Constitución, **mueres**; Inteligencia, Sabiduría o Carisma, inconsciente.
+- **Daño de característica** (venenos, enfermedades, algunos monstruos): no baja la puntuación, pero **cada 2 puntos dan −1** a todo lo que use esa característica. Se recupera **1 punto por día** de descanso (2 con reposo absoluto). Si el daño **iguala o supera la puntuación**, caes **inconsciente** hasta que baje; si es de Constitución, **mueres**.
 - **Consunción** (drenaje): **baja de verdad** la puntuación y **no se cura sola**: hace falta magia (*Restablecimiento*). A 0 de Constitución, mueres.
 - **Penalizador** (un conjuro, un estado): resta al modificador mientras dure, pero nunca baja la puntuación por debajo de 1.
 
