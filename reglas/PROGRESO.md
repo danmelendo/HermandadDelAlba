@@ -15,7 +15,7 @@ Se suben con `node --env-file=.env scripts/reglas-subir.mjs` (crea o actualiza p
 - Las reglas de la casa, en «Reglas de la casa» y con `visible: false`: las activa el máster.
 
 **Categorías y orden**: Lo básico 100 · Combate 200 · Magia 300 · Estados 400 · Habilidades 500 ·
-Aventura 600 · Reglas de la casa 900.
+Aventura 600 · Artesanía 700 · Reglas de la casa 900.
 
 ## Hecho
 - [x] tiradas (110), bonificadores (120), criticos (240), casa-doble-veinte (910)
@@ -44,3 +44,4 @@ Aventura 600 · Reglas de la casa 900.
 - [x] Aventura · clima (670)
 - [x] Lo básico · caracteristicas (130)
 - [x] Lo básico · subir-de-nivel (140)
+- [x] Artesanía · fabricar-objetos (710), reparar (720), objetos-magicos (730), objetos-maravillosos (740), profesiones (750)
