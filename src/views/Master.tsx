@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, ritmo, type Jugador } from "../lib/api";
+import { crearJugador, imagenesPorAprobar, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, resumenMaster, ritmo, tiempoLibreMaster, type Jugador } from "../lib/api";
 import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
 import { oro } from "../lib/formato";
@@ -75,6 +75,11 @@ export function Master() {
   // El ritmo: hilos que esperan a jugadores (y cuántos con el plazo vencido) y quién no tiene avisos.
   const ritmoQ = useQuery({ queryKey: ["ritmo"], queryFn: ritmo, enabled: esMaster, refetchInterval: 120_000 });
   const rd = ritmoQ.data;
+  // El tiempo libre: si hay uno abierto, cuántas semanas esperan a que las apruebes.
+  const tiempoQ = useQuery({ queryKey: ["tiempo-master"], queryFn: tiempoLibreMaster, enabled: esMaster, refetchInterval: 120_000 });
+  const tl = tiempoQ.data;
+  const tlPendientes = tl?.semanas.filter((s) => s.estado === "pendiente").length ?? 0;
+  const tlSinRepartir = tl?.periodo ? tl.jugadores.reduce((t, j) => t + tl.periodo!.semanas - tl.semanas.filter((s) => s.jugador_id === j.id).length, 0) : 0;
   const esperas = (rd?.hilos ?? []).flatMap((h) => h.espera.pj.filter(() => h.master_dentro || h.espera.pj.some((x) => x.por === "tirada")));
   const nVencidos = esperas.filter((x) => vencido(x.desde, rd!.plazo_horas)).length;
   const sinAvisos = (rd?.jugadores ?? []).filter((j) => !j.avisos).map((j) => j.nombre);
@@ -157,6 +162,18 @@ export function Master() {
                   nVencidos ? `⌛ ${nVencidos} con el plazo vencido` : "",
                   sinAvisos.length ? `🔕 sin avisos: ${sinAvisos.join(", ")}` : "",
                 ].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </Link>
+
+          <Link to="/master/tiempo" className={`pagina contador ${tlPendientes ? "hay" : ""}`}>
+            <span className="contador-num">{tlPendientes || "🕯️"}</span>
+            <span>
+              <span className="jugador-nombre">Tiempo libre</span>
+              <span className="jugador-meta">
+                {tl?.periodo
+                  ? [tl.periodo.titulo, tlPendientes ? `${tlPendientes} ${tlPendientes === 1 ? "semana" : "semanas"} por aprobar` : "nada por aprobar", tlSinRepartir ? `${tlSinRepartir} sin repartir` : ""].filter(Boolean).join(" · ")
+                  : "Entre misiones: fabricar, trabajar, investigar…"}
               </span>
             </span>
           </Link>

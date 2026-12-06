@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { miPetate, misCofres, type Cofre, type ItemPetate } from "../lib/api";
+import { miPetate, misCofres, miTiempoLibre, type Cofre, type ItemPetate } from "../lib/api";
 import { categoria, misCodex } from "../lib/codex";
 import { haceCuanto, monedas, oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
@@ -124,8 +124,28 @@ export function Petate() {
       )}
     </section>
     <Documentos jugadorId={jugadorId} />
+    <ProyectosEnMarcha jugadorId={jugadorId} />
     {lista.map((c) => <CofreVista key={c.id} c={c} />)}
     </>
+  );
+}
+
+/** Lo que está fabricando (proyectos del tiempo libre), con enlace a su página. */
+function ProyectosEnMarcha({ jugadorId }: { jugadorId: string }) {
+  const t = useQuery({ queryKey: ["tiempo-libre", jugadorId], queryFn: () => miTiempoLibre(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
+  const enCurso = (t.data?.proyectos ?? []).filter((p) => p.estado === "en_curso");
+  if (!enCurso.length) return null;
+  return (
+    <section className="pagina">
+      <h2>⚒ Fabricando</h2>
+      <ul className="entradas">
+        {enCurso.map((p) => {
+          const total = p.tipo === "mundano" ? p.precio * 10 : p.precio;
+          return <li key={p.id}>{p.nombre}{p.cantidad > 1 ? ` ×${p.cantidad}` : ""} <span className="tenue-inline">· {Math.floor((p.avance / total) * 100)} %</span></li>;
+        })}
+      </ul>
+      <Link to="/j/$jugadorId/tiempo" params={{ jugadorId }} className="boton chico secundario">🕯️ Tiempo libre y proyectos</Link>
+    </section>
   );
 }
 

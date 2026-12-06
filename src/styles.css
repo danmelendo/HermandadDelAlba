@@ -1233,3 +1233,49 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .ritmo-jugador .jugador-meta { margin: 4px 0 0; }
 .ritmo-jugador .nota { margin: 4px 0 0; }
 .ordenes .texto-md { margin-top: 6px; }
+
+/* ----------------------------------------------------------- tiempo libre -- */
+.aviso-tiempo.calmado { box-shadow: 0 0 0 1px #6f5432, 0 8px 18px rgba(0, 0, 0, 0.55); }
+.tl-periodo .texto-md { margin-top: 6px; }
+.tl-semana-cabeza { margin-bottom: 6px; }
+.tl-semana-cabeza h3 { margin: 0; font: 600 0.9rem var(--titulo); letter-spacing: 0.06em; color: var(--rubrica); }
+.tl-semana.resuelta { background-blend-mode: normal; }
+.tl-que { margin: 0; }
+.tl-detalle { margin: 4px 0 0; font-style: italic; color: var(--tinta-tenue); white-space: pre-wrap; }
+.tl-resultado { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--borde-suave); }
+.tl-resultado p { margin: 0 0 4px; }
+.tl-tirada { font-variant-numeric: lining-nums tabular-nums; color: var(--tinta-tenue); font-size: 0.94rem; }
+.tl-oro { font: 600 0.86rem var(--titulo); letter-spacing: 0.04em; }
+.tl-oro.gana { color: var(--musgo); }
+.tl-oro.gasta { color: var(--rubrica); }
+.tl-nota-master { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--rubrica); background: rgba(140, 35, 24, 0.05); }
+.tl-nota-master .etiqueta { margin-bottom: 2px; }
+.tl-form { display: flex; flex-direction: column; gap: 8px; }
+.tl-form .nota { margin: 0; }
+.tl-actividades { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.tl-actividades .boton.opcion { min-height: 34px; padding: 5px 8px; font-size: 0.94rem; gap: 6px; }
+.tl-actividades .boton.opcion.elegida::before { display: none; }
+.tl-modo { justify-content: flex-start; gap: 16px; }
+.tl-regla { white-space: nowrap; color: var(--rubrica); text-decoration: none; font-style: normal; }
+.tl-cuenta { color: var(--tinta); }
+.tl-proyecto { padding: 8px; border: 1px solid var(--borde-suave); border-radius: 3px; background: rgba(255, 250, 235, 0.35); }
+.tl-proyecto .jugador-meta { margin: 4px 0 0; }
+.tl-proyecto.terminado, .tl-proyecto.fallido, .tl-proyecto.maldito, .tl-proyecto.abandonado { opacity: 0.8; }
+.tl-barra { margin-top: 6px; height: 6px; border-radius: 2px; }
+.tl-proyectos .lista { margin-bottom: 8px; }
+.tl-nuevos { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.tl-jugador > .fila { align-items: baseline; }
+.tl-jugador-nombre { flex: 1; }
+.tl-semana-master { padding: 8px 0; border-top: 1px dashed var(--borde-suave); }
+.tl-semana-master:first-of-type { border-top: 0; }
+.tl-semana-master.libre { color: var(--tinta-tenue); }
+.tl-semana-master .jugador-meta { margin: 2px 0 0; }
+.tl-extra { display: grid; grid-template-columns: 1fr 88px; gap: 6px; margin-top: 6px; }
+.tl-extra-oro .etiqueta { margin-bottom: 2px; }
+.tl-sus-proyectos { margin-top: 8px; }
+.tl-sus-proyectos summary { cursor: pointer; font: 600 0.8rem var(--titulo); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rubrica); }
+.tl-sus-proyectos .lista { margin-top: 6px; }
+.tl-pasado summary { cursor: pointer; }
+.tl-pasado-pj { margin-top: 8px; }
+.tl-form input[type="checkbox"], .tl-form input[type="radio"] { color-scheme: light; accent-color: var(--rubrica); width: 16px; height: 16px; margin: 0; }
+.tl-jugador > .hueco { margin-top: 4px; }

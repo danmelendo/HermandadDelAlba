@@ -713,3 +713,104 @@ export async function esperaHiloMaster(raiz: number): Promise<Espera | null> {
 export async function tirarPorJugador(peticion: number): Promise<void> {
   ok(await supabase.rpc("tirar_por_jugador", { p_id: peticion }));
 }
+
+/* ------------------------------------------------------- tiempo libre ---- */
+
+export type Actividad = "fabricar" | "magico" | "trabajar" | "investigar" | "descansar" | "otra";
+export type Periodo = { id: number; titulo: string; semanas: number; nota: string; abierto: boolean; created_at: string; cerrado_at: string | null };
+/** Nombre y bonificador de la tirada (lo calcula el servidor con la ficha). */
+export type InfoTirada = { nombre: string; bono: number | null; error?: string } | null;
+export type Semana = {
+  id: number; periodo_id: number; jugador_id: string; semana: number;
+  actividad: Actividad; detalle: string; proyecto_id: number | null; que: string | null; que_info: InfoTirada; modo: "d20" | "10";
+  estado: "pendiente" | "devuelta" | "resuelta" | "anulada";
+  habilidad: string | null; dado: number | null; bono: number | null; tirada: number | null;
+  resultado: string | null; oro: number | null; nota_master: string | null; resuelta_at: string | null; updated_at: string;
+};
+/** precio en po (de mercado o base); avance en pp (mundano) o po de precio base (mágico); materiales: po que faltan por pagar. */
+export type Proyecto = {
+  id: number; jugador_id: string; nombre: string; ingles: string | null; tipo: "mundano" | "magico";
+  que: string; que_info: InfoTirada; precio: number; cd: number; cantidad: number; deprisa: boolean;
+  materiales: number; pagado: number; avance: number;
+  estado: "en_curso" | "terminado" | "fallido" | "maldito" | "abandonado"; created_at: string; terminado_at: string | null;
+};
+export type MiTiempoLibre = { periodo: Periodo | null; semanas: Semana[]; proyectos: Proyecto[]; oro: number };
+export type TiempoLibreMaster = {
+  periodo: Periodo | null; semanas: Semana[]; proyectos: Proyecto[];
+  jugadores: { id: string; nombre: string; jugador: string; oro: number }[]; pasados: Periodo[];
+};
+export type DatosProyecto = { nombre: string; tipo: Proyecto["tipo"]; que: string; precio: number; cd: number; cantidad: number; deprisa: boolean; ingles: string };
+export type DatosSemana = { actividad: Actividad; detalle: string; proyecto: number | null; que: string | null; modo: "d20" | "10" };
+
+export async function miTiempoLibre(jugadorId: string): Promise<MiTiempoLibre> {
+  return ok(await supabase.rpc("get_tiempo_libre", { p_jugador: jugadorId }));
+}
+
+export async function crearProyecto(jugadorId: string, d: DatosProyecto): Promise<number> {
+  return ok(await supabase.rpc("crear_proyecto", {
+    p_jugador: jugadorId, p_nombre: d.nombre, p_tipo: d.tipo, p_que: d.que, p_precio: d.precio, p_cd: d.cd,
+    p_cantidad: d.cantidad, p_deprisa: d.deprisa, p_ingles: d.ingles,
+  }));
+}
+
+export async function cambiarProyecto(jugadorId: string, id: number, d: DatosProyecto): Promise<void> {
+  ok(await supabase.rpc("cambiar_proyecto", {
+    p_jugador: jugadorId, p_id: id, p_nombre: d.nombre, p_que: d.que, p_precio: d.precio, p_cd: d.cd,
+    p_cantidad: d.cantidad, p_deprisa: d.deprisa, p_ingles: d.ingles,
+  }));
+}
+
+export async function abandonarProyecto(jugadorId: string, id: number): Promise<void> {
+  ok(await supabase.rpc("abandonar_proyecto", { p_jugador: jugadorId, p_id: id }));
+}
+
+export async function ponerSemana(jugadorId: string, periodo: number, semana: number, d: DatosSemana): Promise<void> {
+  ok(await supabase.rpc("poner_semana", {
+    p_jugador: jugadorId, p_periodo: periodo, p_semana: semana, p_actividad: d.actividad, p_detalle: d.detalle,
+    p_proyecto: d.proyecto, p_que: d.que, p_modo: d.modo,
+  }));
+}
+
+export async function quitarSemana(jugadorId: string, periodo: number, semana: number): Promise<void> {
+  ok(await supabase.rpc("quitar_semana", { p_jugador: jugadorId, p_periodo: periodo, p_semana: semana }));
+}
+
+/** (Máster) El periodo abierto, todas sus semanas, los proyectos y el historial. */
+export async function tiempoLibreMaster(): Promise<TiempoLibreMaster> {
+  return ok(await supabase.rpc("tiempo_libre_master", { p_campana: CAMPANA }));
+}
+
+/** (Máster) Las semanas resueltas de un periodo cerrado. */
+export async function tiempoLibrePasado(id: number): Promise<(Semana & { nombre: string; proyecto: string | null })[]> {
+  return ok(await supabase.rpc("tiempo_libre_pasado", { p_id: id })) ?? [];
+}
+
+export async function abrirTiempoLibre(titulo: string, semanas: number, nota: string): Promise<number> {
+  return ok(await supabase.rpc("abrir_tiempo_libre", { p_campana: CAMPANA, p_titulo: titulo, p_semanas: semanas, p_nota: nota }));
+}
+
+export async function cambiarTiempoLibre(id: number, titulo: string, semanas: number, nota: string): Promise<void> {
+  ok(await supabase.rpc("cambiar_tiempo_libre", { p_id: id, p_titulo: titulo, p_semanas: semanas, p_nota: nota }));
+}
+
+export async function cerrarTiempoLibre(id: number): Promise<void> {
+  ok(await supabase.rpc("cerrar_tiempo_libre", { p_id: id }));
+}
+
+/** (Máster) Aprobar y tirar. oro: un extra (premio o gasto); nota: lo que le cuenta al jugador. */
+export async function resolverSemanas(semanas: { id: number; nota?: string; oro?: number }[]): Promise<{ id: number; resultado: string | null }[]> {
+  return ok(await supabase.rpc("resolver_semanas", { p_semanas: semanas }));
+}
+
+export async function devolverSemana(id: number, nota: string): Promise<void> {
+  ok(await supabase.rpc("devolver_semana", { p_id: id, p_nota: nota }));
+}
+
+/** (Máster) Corregir un proyecto; lo que vaya en null no cambia. */
+export async function ajustarProyecto(id: number, d: Partial<{ nombre: string; que: string; precio: number; cd: number; cantidad: number; deprisa: boolean; materiales: number; avance: number; estado: Proyecto["estado"] }>): Promise<void> {
+  ok(await supabase.rpc("ajustar_proyecto", {
+    p_id: id, p_nombre: d.nombre ?? null, p_que: d.que ?? null, p_precio: d.precio ?? null, p_cd: d.cd ?? null,
+    p_cantidad: d.cantidad ?? null, p_deprisa: d.deprisa ?? null, p_materiales: d.materiales ?? null,
+    p_avance: d.avance ?? null, p_estado: d.estado ?? null,
+  }));
+}

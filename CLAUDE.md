@@ -13,7 +13,7 @@ App de rol por escrito (asíncrono) de la campaña de la Hermandad del Alba (Pat
   - La Hermandad es la campaña `hermandad-del-alba`, fija en [src/lib/campana.ts](src/lib/campana.ts).
   - Está con `activa = false` para no salir en la portada de Roleros.
   - El esquema base está en las migraciones de Roleros. Aquí solo están las propias ([crónica, tablón y Foundry](supabase/migrations/20261202000000_cronica_tablon_foundry.sql) y [tiradas](supabase/migrations/20261203000000_tiradas.sql)). La primera redefine `get_ficha_revelada`.
-  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio, ritmo): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
+  - Si reaplicas una, **reaplícalas todas y en orden** (crónica, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push, foundry_objetos, con_quien, novedades, cofres, tablon_foundry, decide_el_master, tirada_resultado, sumar_al_hilo, fichas_pnj, imagenes, foundry_conservar, musica_url, objetos_a_foundry, editar_publicaciones, hilos_discord, habilidades_propias, codex, codex_objetos, codex_lectura, codex_sin_permisos_foundry, codex_permiso_foundry, pnj_hablan, imagenes_despues, reglas, reglas_compendio, ritmo, tiempo_libre): la de tiradas cambia `publicar`, `get_cronica` y `resolver_publicacion`.
   - SQL: `npm run sql -- fichero.sql`.
 - **`localStorage` con prefijo `hermandad:`.** Las dos apps comparten el origen `danmelendo.github.io`: con el mismo prefijo se pisarían el jugador elegido.
 
@@ -30,7 +30,7 @@ src/
   lib/ficha.ts          ESQUEMA de la ficha, HABILIDADES, conTotales()
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho
   components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo…
-  views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones
+  views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario, TiempoLibre · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones, MasterRitmo, MasterTiempo
   views/MasterCodex, views/CodexJugador, components/codex/  Codex HDA: catálogo del máster, lector (lazy: solo se descargan al abrirlos) y su CSS
   lib/codex.ts          Codex HDA: tipos, llamadas, geometría de las láminas y saneado del HTML de Foundry
 supabase/migrations/    lo propio de la Hermandad, en orden: crónica/tablón/Foundry, tiradas, escenas, dados, contenedores, peticiones, hilos, música, push (el esquema base está en Roleros)
@@ -179,6 +179,15 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
   - Vencido el plazo, el máster sigue sin él (con sus **órdenes permanentes**: tabla `ordenes`, las escribe el jugador al final de su Ficha) o tira por él (`tirar_por_jugador`: con su ficha, `tirada_por = master`, «Tirada por el máster: se pasó el plazo»).
   - El jugador ve en el hilo «⏳ Te esperan desde… Te quedan unas 20 horas» y a quién más se espera; en «Tus hilos», «⏳ Te esperan».
   - `/master/ritmo` (tarjeta «Ritmo» del despacho): hilos que esperan a jugadores (aparte, las conversaciones entre PJ en las que no ha entrado), los que le esperan a él y cada jugador con cuándo entró (`jugadores_visto`, `marcar_visto` al abrir la app), cuándo escribió, si tiene avisos push y sus órdenes.
+- **Tiempo libre** ([20270107000000_tiempo_libre.sql](supabase/migrations/20270107000000_tiempo_libre.sql), `views/TiempoLibre.tsx` y `views/MasterTiempo.tsx`, en diferido; `lib/tiempo.ts`): entre misiones. **Lo abre el máster y él aprueba cada semana.**
+  - **Periodo** (`tiempo_libre`, uno abierto por campaña): título, semanas (1-26) y nota. Se abre en `/master/tiempo` (tarjeta «Tiempo libre» del despacho) y avisa por push a cada PJ. Al cerrarlo, lo que quede sin resolver se anula.
+  - **Semanas** (`tiempo_libre_semanas`): el jugador elige en `/j/<id>/tiempo` qué hace cada una (fabricar, objeto mágico, trabajar, investigar, descansar u otra), tomar 10 o tirar, y una nota. Se puede cambiar hasta que el máster la apruebe. Al repartirlas todas, push al máster (una vez: `tiempo_libre_listos`). Mientras hay uno abierto, el aviso `AvisoTiempoLibre` sale encima de las pestañas.
+  - **Aprobar** (`resolver_semanas`, en orden de semana por PJ): el servidor tira con la ficha y apunta avance, oro (`jugadores.oro`) y, al terminar, el objeto en `inventario` (y de ahí a Foundry). El máster puede añadir una nota y oro (±). O la devuelve con una nota (`devolver_semana`) y el jugador la cambia.
+  - **Proyectos** (`proyectos`, siguen de un periodo a otro; también en el Equipo, «Fabricando»). Reglas del compendio (categoría Artesanía):
+    - **Artesanía:** paga 1/3 del precio en materiales la primera semana; supera la CD: avanza resultado × CD en pp; falla por 5 o más: repone la mitad del material. «Deprisa»: +10 a la CD.
+    - **Objeto mágico:** paga la mitad del precio base; 7.000 po de precio base por semana (deprisa, el doble y +5 a la CD); al acabar, una prueba: si falla, se pierde; por 5 o más, «maldito» (no va al equipo: decide el máster).
+    - **Trabajar:** la mitad del resultado en po (Profesión, Artesanía); Interpretar, por tramos, cada día de la semana.
+    - Sin oro para los materiales, esa semana no avanza. Empezado, el precio, la CD y la habilidad solo los cambia el máster (`ajustar_proyecto`, que no toca el equipo).
 - **Listas de hilos** (`components/FilaHilo.tsx`): «Tus hilos», los del canal y los archivados son filas compactas (quién, de qué va, cuándo se movió, quién está y qué te toca), por actividad: lo último que se movió, arriba. Retirar lo propio sin respuestas se hace dentro del hilo. En el hilo (jugador y máster), «↓ Saltar al más reciente» flota abajo a la derecha mientras lo último queda por debajo.
 - **Notificaciones push** ([20261210000000_push.sql](supabase/migrations/20261210000000_push.sql), [functions/push](supabase/functions/push/index.ts)):
   - Los triggers llenan `avisos_push` y la Edge Function `push` los manda, con web-push y VAPID.
