@@ -67,6 +67,7 @@ function colocar() {
 
 function aplicarAjustesVisuales() {
   escenario?.style.setProperty("--hv-alto", `${ajuste<number>("alto")}px`);
+  escenario?.style.setProperty("--hv-max", String(Math.max(1, Number(ajuste("maximo")) || 3)));
   document.body.classList.toggle("hv-sin-camaras", !!ajuste("ocultarCamaras"));
 }
 
@@ -78,7 +79,7 @@ function quienEs(aviso: Aviso): { nombre: string; img: string; video: boolean } 
   const pj = u.character;
   let img: string = pj?.img ?? "";
   if (!img || img === MISTERIO) img = pj?.prototypeToken?.texture?.src || u.avatar || MISTERIO;
-  return { nombre: pj?.name ?? u.name, img, video: u.getFlag(MOD, "camara") === true };
+  return { nombre: pj?.name ?? u.name, img, video: u.flags?.[MOD]?.camara === true };
 }
 
 /** La cámara de ese usuario, si el audio/vídeo de Foundry la tiene y está viva. */
@@ -224,6 +225,7 @@ let reintento: ReturnType<typeof setTimeout> | undefined;
 let miembros: Miembro[] = [];
 let canal: { id: string; nombre: string } | null = null;
 let conectado = false;
+let avisadoRedLocal = false;
 const hablanEnDiscord = new Set<string>(); // ids de Discord, para soltarlos si se cae el bot
 
 const soyPuente = () => !!game.user?.isGM && (game.users.activeGM?.id ?? game.user.id) === game.user.id;
@@ -324,6 +326,12 @@ function conectar() {
   ws.onerror = () => { /* lo cuenta onclose */ };
   ws.onclose = () => {
     if (conectado) ui.notifications.warn("Voces: se ha perdido el bot de voces. Reintento cada 5 s.");
+    else if (!avisadoRedLocal && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      // Chrome y Brave no dejan que una página de internet hable con localhost sin
+      // permiso («acceso a la red local»). Desde el PC de Foundry, por localhost, no pregunta.
+      avisadoRedLocal = true;
+      ui.notifications.warn(`Voces: no llego al bot (${url}). Si está abierto, el navegador lo bloquea: permite el «acceso a la red local» a esta página (el icono a la izquierda de la dirección) o entra en Foundry por http://localhost:${location.port || 30000}.`, { permanent: true });
+    }
     ws = null;
     conectado = false;
     canal = null;
@@ -334,10 +342,6 @@ function conectar() {
 }
 
 /* ============================================= ventana «quién es quién» ==== */
-
-class MenuMapa {
-  render() { abrirMapa(); return this; }
-}
 
 function abrirMapa() {
   const m = mapa();
@@ -386,6 +390,10 @@ function abrirMapa() {
 Hooks.once("init", () => {
   const r = (k: string, o: Record<string, unknown>) => game.settings.register(MOD, k, o);
   r("mapa", { scope: "world", config: false, type: Object, default: {} });
+  // Foundry exige que el menú sea una FormApplication; esta no pinta nada: abre el diálogo.
+  class MenuMapa extends FormApplication {
+    render() { abrirMapa(); return this; }
+  }
   game.settings.registerMenu(MOD, "menuMapa", {
     name: "Quién es quién en Discord",
     label: "Asignar",
@@ -412,6 +420,7 @@ Hooks.once("init", () => {
     hint: "Si hablan más, se va quien lleve más rato callado.",
     scope: "world", config: true, type: Number, default: 3,
     range: { min: 1, max: 6, step: 1 },
+    onChange: () => aplicarAjustesVisuales(),
   });
   r("espera", {
     name: "Segundos en pantalla tras callarse",
@@ -449,7 +458,7 @@ Hooks.once("ready", async () => {
 
   // La preferencia de cámara la tienen que ver los demás: va en una marca del usuario.
   const cam = !!ajuste("camara");
-  if (!game.user.isGM && game.user.getFlag(MOD, "camara") !== cam) await game.user.setFlag(MOD, "camara", cam);
+  if (!game.user.isGM && (game.user.flags?.[MOD]?.camara ?? false) !== cam) await game.user.setFlag(MOD, "camara", cam);
   if (cam && !game.user.isGM && !window.isSecureContext) {
     ui.notifications.warn("Voces: este Foundry no va por HTTPS y el navegador no deja usar la cámara. Saldrá el retrato de tu personaje.");
   }

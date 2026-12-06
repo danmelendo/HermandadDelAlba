@@ -118,7 +118,7 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
       - En el despacho, los que vienen de Foundry no se editan: se cambian allí.
     - Los `@UUID` sin etiqueta se cambian por el nombre real (`fromUuidSync`) antes de convertir.
     - **Sin probar dentro de Foundry:** la lógica de la base de datos y el conversor sí están probados.
-- **Voces** ([foundry/voces/src/main.ts](foundry/voces/src/main.ts), módulo `hermandad-voces` 1.0.0, aparte de `hermandad-sync` y sin Supabase): en Foundry sale a la derecha, en un aro, quien habla en el canal de voz de Discord.
+- **Voces** ([foundry/voces/src/main.ts](foundry/voces/src/main.ts), módulo `hermandad-voces` 1.0.1, aparte de `hermandad-sync` y sin Supabase): en Foundry sale a la derecha, en un aro, quien habla en el canal de voz de Discord.
   - **Qué sale:**
     - un jugador: su cámara si marcó «Enseñar mi cámara cuando hable» (marca de usuario `camara`) y le llega; si no, el retrato de su personaje;
     - el máster: el PNJ que tenga seleccionado (un solo token, no oculto); si no, nada.
@@ -129,7 +129,9 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
   - **El puente:** el navegador del GM activo se conecta al bot, traduce el id de Discord a usuario de Foundry (ajuste de mundo `mapa`; se asigna solo por nombre de usuario o de personaje) y lo reparte por `module.hermandad-voces`. El PNJ va en el aviso, porque solo el máster sabe qué tiene seleccionado.
   - **Cámaras:** las del audio/vídeo de Foundry, en modo «Solo vídeo» (el sonido va por Discord; el módulo avisa si tiene audio). Su tira (`#camera-views`) se oculta. Necesitan **HTTPS**: el Foundry del máster va por http, y el LEEME del bot explica cómo ponerlo (DuckDNS + Caddy en el 30000, Foundry al 30001 con `proxySSL`).
   - **Publicación:** `npm run build:voces`. El workflow publica `…/foundry/hermandad-voces.json` (el manifiesto), `hermandad-voces.zip` y `hermandad-voces-bot.zip` (el bot sin `config.json` ni `node_modules`, para el máster).
-  - **Pruebas:** probado en Chrome sin ventana, con Foundry y el bot imitados. Falta probarlo dentro de Foundry y con Discord de verdad.
+  - **Navegador del máster:** Chrome/Brave bloquean que una página de internet hable con `localhost` (Local Network Access: `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`, o pregunta). El máster entra en Foundry por `http://localhost:…` desde su PC, o da el permiso; el módulo avisa si no llega al bot.
+  - **Foundry 12:** `registerMenu` exige una subclase de `FormApplication` (si no, `init` se corta ahí). La marca `camara` se lee de `user.flags` (`getFlag` lanza si el módulo no está activo).
+  - **Pruebas:** probado en el Foundry real (12.343, pf1 11.11) entrando como Codex con Chrome sin ventana y el código inyectado, sin instalarlo ni guardar ajustes, con un bot falso: asignación por nombre, retratos de los PJ, PNJ seleccionado del máster y salida a los 3 s. Falta probar las cámaras de verdad (el A/V del mundo está apagado) y el bot con Discord.
 - **Hilos** ([20261208000000_hilos.sql](supabase/migrations/20261208000000_hilos.sql)): cada publicación sin `responde_a` abre un hilo, y todo lo que cuelga de ella va con `responde_a` = la raíz, sin anidar más.
   - El canal (`get_cronica`) solo da raíces, con su resumen: las abiertas o, con `p_archivados`, las cerradas (resuelta, rechazada, vista), que van aparte en «Hilos archivados», plegado y cargado al abrirlo. El hilo se abre en su pantalla (`get_hilo`, `/j/$id/cronica/$hiloId`, `/master/cronica/$hiloId`), en orden cronológico.
   - **Participantes** (`participantes()`): el autor, los de `con` (y el `destinatario` de lo viejo), quien escribe en el hilo y los `implicados` (los mete el máster). **Pedir tirada no hace participar**.

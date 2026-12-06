@@ -10,10 +10,12 @@
   gap: 18px;
   z-index: 60;
   pointer-events: none;
+  /* El alto elegido, pero que quepan «maximo» aros en la pantalla. */
+  --hv-h: min(var(--hv-alto, 200px), calc((100vh - 120px) / var(--hv-max, 3) - 36px));
 }
 
 .hv-tarjeta {
-  width: calc(var(--hv-alto, 200px) * 0.8);
+  width: calc(var(--hv-h) * 0.8);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -25,7 +27,7 @@
 .hv-aro {
   position: relative;
   width: 100%;
-  height: var(--hv-alto, 200px);
+  height: var(--hv-h);
   border-radius: 50%;
   padding: 5px;
   box-sizing: border-box;

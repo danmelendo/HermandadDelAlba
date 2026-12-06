@@ -90,7 +90,9 @@ Los navegadores solo dejan usar la cámara en páginas con HTTPS, y Foundry va a
 5. **Ajustes del módulo:** puedes cambiar cuántos aros salen a la vez, cuántos segundos se quedan, el retraso antes de salir (para que una tos no saque a nadie) y el marco.
    - El marco es opcional: puedes poner encima del aro un PNG con el centro transparente, por ejemplo el del anillo de los tokens.
 
-> En tu navegador, Chrome puede preguntar si la página puede *acceder a otras aplicaciones y servicios de este dispositivo*. Es el módulo, que se conecta al bot en `localhost`. Dale a **Permitir**.
+> **Tú, el máster, entra en Foundry desde este PC por `http://localhost:30000`** (o `http://localhost:30001` si has hecho el paso 4), no por la dirección de internet.
+>
+> El módulo habla con el bot en `localhost`, y Chrome y Brave no dejan que una página de internet hable con `localhost` sin permiso. Si entras por la dirección de internet, el navegador pregunta por el *acceso a la red local* (o lo bloquea sin preguntar), y no sale nadie en los aros. Si te pasa, dale a **Permitir** en el icono a la izquierda de la dirección. El módulo te avisa si no llega al bot.
 
 ## 6. Los jugadores
 
