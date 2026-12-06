@@ -32,13 +32,7 @@ Para crear un objeto mágico hace falta **la dote de creación de ese tipo de ob
 - **Ayuda de otro:** otro lanzador puede poner el conjuro que te falta. Tiene que estar presente todo el tiempo y gasta ese conjuro cada día. Solo tira el creador. A un PNJ contratado hay que pagarle cada día de conjuros.
 
 ## La prueba
-- **Conocimiento de conjuros**, o la Artesanía o Profesión que admita ese tipo de objeto:
-  - Armaduras: Artesanía (armaduras). Armas: Artesanía (armas) o (arcos).
-  - Anillos: Artesanía (joyería).
-  - Pergaminos: Artesanía (caligrafía) o Profesión (escriba).
-  - Pociones: Artesanía (alquimia).
-  - Varitas y bastones: Artesanía (joyería), Artesanía (escultura) o Profesión (leñador).
-  - Objetos maravillosos: la Artesanía o Profesión que encaje.
+- **Habilidad:** **Conocimiento de conjuros** siempre vale. En su lugar se puede usar la Artesanía o Profesión que encaje con el objeto: Artesanía (armaduras) para armaduras; Artesanía (armas) o (arcos) para armas; Artesanía (joyería) para anillos; Artesanía (caligrafía) o Profesión (escriba) para pergaminos; Artesanía (alquimia) para pociones; Artesanía (joyería), Artesanía (escultura) o Profesión (leñador) para varitas y bastones; y para objetos maravillosos, la que corresponda.
 - **CD: 5 + nivel de lanzador del objeto**, +5 por cada requisito que falte, +5 si se acelera.
 - **Si fallas**, el objeto no funciona y se pierden el tiempo y los materiales. **Si fallas por 5 o más**, sale **maldito**. Por eso, cuando puede salir maldito, el máster tira la prueba en secreto.
 
