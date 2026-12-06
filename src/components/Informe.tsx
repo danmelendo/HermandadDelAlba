@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { entregarInforme, revisarInforme, type EstadoInforme, type InformeMision, type InformeMisionMaster } from "../lib/api";
+import { entregarInforme, imagenInformeJugador, imagenInformeMaster, revisarInforme, subirImagenInforme, type EstadoInforme, type InformeMision, type InformeMisionMaster } from "../lib/api";
 import { haceCuanto, oro } from "../lib/formato";
 import { CampoTexto, TextoDiscord } from "./TextoDiscord";
+import { BotonImagen, TextoConImagenes } from "./Trasfondo";
 
 /* Los informes de misión: el grupo entrega un encargo del tablón con un
    informe (formato de Discord) y el máster lo aprueba o lo devuelve con una
-   nota. Uno por encargo; lo escribe o lo corrige cualquiera de los que fueron. */
+   nota. Uno por encargo; lo escribe o lo corrige cualquiera de los que fueron.
+   Lleva imágenes como el trasfondo (una línea `![pie](imagen:12)`, con el 🖼). */
+
+const ESPACIO = "imagen-informe";
 
 export const SELLO_INFORME: Record<EstadoInforme, string> = {
   pendiente: "📜 Informe entregado",
@@ -49,6 +53,8 @@ export function EditorInforme({ jugadorId, misionId, titulo, inicial, alTerminar
         maxLength={8000}
         etiqueta={`Informe de «${titulo}»`}
         placeholder="Qué os encargaron, qué pasó, qué encontrasteis y cómo acabó…"
+        extra={(meter) => <BotonImagen subir={(im) => subirImagenInforme(jugadorId, misionId, im)} meter={meter} />}
+        vista={(t) => <TextoConImagenes texto={t} cargar={(id) => imagenInformeJugador(jugadorId, id)} espacio={ESPACIO} />}
       />
       <div className="fila-botones">
         <button className="boton chico" disabled={!texto.trim() || entregar.isPending}>{entregar.isPending ? "Entregando…" : "Entregar al máster"}</button>
@@ -91,7 +97,7 @@ export function InformeJugador({ inf, jugadorId }: { inf: InformeMision; jugador
     <EditorInforme jugadorId={jugadorId} misionId={inf.mision_id} titulo={inf.titulo} inicial={inf.texto} alTerminar={() => setEditando(false)} />
   ) : (
     <>
-      <TextoDiscord texto={inf.texto} className="pub-texto" />
+      <TextoConImagenes texto={inf.texto} cargar={(id) => imagenInformeJugador(jugadorId, id)} espacio={ESPACIO} />
       {inf.estado !== "aprobado" && (
         <div className="fila-botones">
           <button className="boton chico secundario" onClick={() => setEditando(true)}>
@@ -164,7 +170,7 @@ function Revisar({ inf }: { inf: InformeMisionMaster }) {
 }
 
 export function InformeMaster({ inf }: { inf: InformeMisionMaster }) {
-  const cuerpo = <TextoDiscord texto={inf.texto} className="pub-texto" />;
+  const cuerpo = <TextoConImagenes texto={inf.texto} cargar={imagenInformeMaster} espacio={ESPACIO} />;
   return (
     <article className={`pagina informe informe-${inf.estado}`}>
       <Cabeza inf={inf} />

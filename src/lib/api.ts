@@ -983,3 +983,14 @@ export async function informesMisionMaster(): Promise<InformeMisionMaster[]> {
 export async function revisarInforme(id: number, aprobar: boolean, nota: string, oro: number | null): Promise<void> {
   ok(await supabase.rpc("revisar_informe", { p_informe: id, p_aprobar: aprobar, p_nota: nota, p_oro: oro }));
 }
+/** Una imagen para el informe (va en el texto como `![pie](imagen:id)`). */
+export async function subirImagenInforme(jugadorId: string, mision: number, im: ImagenNueva): Promise<number> {
+  return ok(await supabase.rpc("subir_imagen_informe", { p_jugador: jugadorId, p_mision: mision, p_imagen: im.datos, p_ancho: im.ancho, p_alto: im.alto }));
+}
+export async function imagenInformeJugador(jugadorId: string, id: number): Promise<string | null> {
+  return ok(await supabase.rpc("get_imagen_informe", { p_jugador: jugadorId, p_id: id })) ?? null;
+}
+export async function imagenInformeMaster(id: number): Promise<string | null> {
+  const r = ok(await supabase.from("informes_imagenes").select("imagen").eq("id", id).maybeSingle()) as { imagen: string } | null;
+  return r?.imagen ?? null;
+}

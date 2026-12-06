@@ -10,6 +10,11 @@
 --   · Un encargo hecho en la app pasa a Cumplida al aprobar el informe. Los del
 --     tablón de Foundry se marcan allí (Foundry manda en su estado).
 --   · Con el informe entregado ya no se apunta ni se borra nadie del encargo.
+--   · Imágenes: los que fueron las suben al escribirlo (`subir_imagen_informe`)
+--     y van en el texto como una línea `![pie](imagen:12)`, como en el
+--     trasfondo. No esperan al máster como las de la crónica: el informe solo lo
+--     ven él y los que fueron, y ya lo revisa entero. Al aprobarlo se borran
+--     las que no quedaron en el texto.
 --   · Avisos: al máster, cada vez que se entrega; a los del encargo, cuando se
 --     entrega por primera vez y cuando el máster lo revisa.
 --
@@ -35,6 +40,24 @@ create index if not exists informes_mision_pendientes on public.informes_mision 
 alter table public.informes_mision enable row level security;
 drop policy if exists "master de campana" on public.informes_mision;
 create policy "master de campana" on public.informes_mision for select to authenticated
+  using (public.es_master_de(campana_id));
+
+-- Las imágenes del informe (data URL, reducidas en el navegador). Cuelgan del
+-- encargo: se suben mientras se escribe, antes de que exista el informe.
+create table if not exists public.informes_imagenes (
+  id          bigint generated always as identity primary key,
+  mision_id   bigint not null references public.misiones (id) on delete cascade,
+  campana_id  text not null references public.campanas (id) on delete cascade,
+  jugador_id  text references public.jugadores (id) on delete set null,      -- quien la subió
+  imagen      text not null check (left(imagen, 40) ~ '^data:image/(jpeg|png|webp);base64,' and octet_length(imagen) <= 900000),
+  ancho       int check (ancho between 1 and 4000),
+  alto        int check (alto between 1 and 4000),
+  created_at  timestamptz not null default now()
+);
+create index if not exists informes_imagenes_mision on public.informes_imagenes (mision_id);
+alter table public.informes_imagenes enable row level security;
+drop policy if exists "master de campana" on public.informes_imagenes;
+create policy "master de campana" on public.informes_imagenes for select to authenticated
   using (public.es_master_de(campana_id));
 
 -- ------------------------------------------------------------ jugador ----
@@ -111,6 +134,63 @@ begin
     where i.campana_id = camp
       and exists (select 1 from public.misiones_apuntados a where a.mision_id = m.id and a.jugador_id = p_jugador)
   ), '[]'::jsonb);
+end;
+$$;
+
+-- Una imagen para el informe (de quien fue al encargo, mientras no esté aprobado). Devuelve su id.
+create or replace function public.subir_imagen_informe(p_jugador text, p_mision bigint, p_imagen text, p_ancho int, p_alto int)
+returns bigint
+language plpgsql security definer set search_path = public
+as $$
+declare
+  camp text := public.campana_asincrona(p_jugador);
+  m    public.misiones;
+  est  text;
+  v_id bigint;
+begin
+  select * into m from public.misiones where id = p_mision and campana_id = camp;
+  if not found then
+    raise exception 'Misión desconocida';
+  end if;
+  if not exists (select 1 from public.misiones_apuntados where mision_id = m.id and jugador_id = p_jugador) then
+    raise exception 'Solo entregan el informe quienes fueron al encargo';
+  end if;
+  select estado into est from public.informes_mision where mision_id = m.id;
+  if est = 'aprobado' then
+    raise exception 'Ese informe ya está aprobado';
+  end if;
+  if est is null and not m.visible then
+    raise exception 'Ese encargo ya no está en el tablón';
+  end if;
+  if left(coalesce(p_imagen, ''), 40) !~ '^data:image/(jpeg|png|webp);base64,' then
+    raise exception 'Eso no es una imagen';
+  end if;
+  if octet_length(p_imagen) > 900000 then
+    raise exception 'La imagen es demasiado grande';
+  end if;
+  if (select count(*) from public.informes_imagenes where mision_id = m.id) >= 30 then
+    raise exception 'El informe ya tiene 30 imágenes';
+  end if;
+  insert into public.informes_imagenes (mision_id, campana_id, jugador_id, imagen, ancho, alto)
+  values (m.id, camp, p_jugador, p_imagen, p_ancho, p_alto)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- El jugador ve las de los encargos a los que fue.
+create or replace function public.get_imagen_informe(p_jugador text, p_id bigint)
+returns text
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  camp text := public.campana_asincrona(p_jugador);
+begin
+  return (
+    select i.imagen from public.informes_imagenes i
+    where i.id = p_id and i.campana_id = camp
+      and exists (select 1 from public.misiones_apuntados a where a.mision_id = i.mision_id and a.jugador_id = p_jugador)
+  );
 end;
 $$;
 
@@ -215,6 +295,10 @@ begin
       update public.jugadores set oro = coalesce(oro, 0) + v_oro
       where activo and id in (select jugador_id from public.misiones_apuntados where mision_id = m.id);
     end if;
+    -- Las imágenes que se subieron y no quedaron en el texto ya no hacen falta.
+    delete from public.informes_imagenes
+    where mision_id = m.id
+      and not id = any (array(select (regexp_matches(inf.texto, 'imagen:([0-9]+)', 'g'))[1]::bigint));
     -- Los de Foundry se marcan allí; los de la app, aquí.
     if m.foundry_ref is null then
       update public.misiones set estado = 'cumplida' where id = m.id;
@@ -233,6 +317,10 @@ end;
 $$;
 
 revoke execute on function public.entregar_informe(text, bigint, text) from public;
+revoke execute on function public.subir_imagen_informe(text, bigint, text, int, int) from public;
+revoke execute on function public.get_imagen_informe(text, bigint) from public;
+grant execute on function public.subir_imagen_informe(text, bigint, text, int, int) to anon, authenticated;
+grant execute on function public.get_imagen_informe(text, bigint) to anon, authenticated;
 revoke execute on function public.get_mis_informes(text) from public;
 grant execute on function public.entregar_informe(text, bigint, text) to anon, authenticated;
 grant execute on function public.get_mis_informes(text) to anon, authenticated;

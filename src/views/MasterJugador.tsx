@@ -34,8 +34,7 @@ import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
 import { CampoTexto } from "../components/TextoDiscord";
-import { TextoConImagenes } from "../components/Trasfondo";
-import { reducirImagen } from "../components/Imagenes";
+import { BotonImagen, TextoConImagenes } from "../components/Trasfondo";
 
 /* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el despacho. */
 const Asistente = lazy(() => import("../components/Asistente"));
@@ -93,31 +92,6 @@ function Celda({ etiqueta, titulo, children }: { etiqueta: string; titulo?: stri
 }
 
 /* -------------------------------------------------------------- página ---- */
-
-/** «🖼 Imagen» en la barra del trasfondo: la reduce, la sube y mete su línea donde está el cursor. */
-function BotonImagenFicha({ jugadorId, meter }: { jugadorId: string; meter: (linea: string) => void }) {
-  const [subiendo, setSubiendo] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const elegir = async (f: File) => {
-    setSubiendo(true);
-    setError(null);
-    try {
-      const id = await subirImagenFicha(jugadorId, await reducirImagen(f));
-      meter(`![](imagen:${id})`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSubiendo(false);
-    }
-  };
-  return (
-    <label className={`md-boton md-imagen ${subiendo ? "ocupado" : ""}`} title={error ?? "Añadir una imagen (entre los corchetes puedes poner un pie)"} aria-label="Añadir una imagen"
-      onMouseDown={(e) => e.preventDefault()}>
-      {subiendo ? "…" : error ? "⚠" : "🖼"}
-      <input type="file" accept="image/*" hidden disabled={subiendo} onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); e.target.value = ""; }} />
-    </label>
-  );
-}
 
 export function MasterJugador() {
   const { jugadorId } = useParams({ from: "/master/$jugadorId" });
@@ -424,7 +398,7 @@ function Editor({
             </div>
             {/* Con la barra de formato de Discord, imágenes y vista previa: el jugador lo ve igual. */}
             <CampoTexto rows={6} maxLength={8000} valor={typeof datos[s.clave] === "string" ? (datos[s.clave] as string) : ""} cambiar={(v) => poner([s.clave], v)}
-              extra={(meter) => <BotonImagenFicha jugadorId={jugadorId} meter={meter} />}
+              extra={(meter) => <BotonImagen subir={(im) => subirImagenFicha(jugadorId, im)} meter={meter} />}
               vista={(t) => <TextoConImagenes texto={t} cargar={imagenFichaMaster} />} />
           </section>
         );

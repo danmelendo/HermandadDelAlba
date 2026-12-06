@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { nubeConfigurada } from "../lib/supabase";
+import type { ImagenNueva } from "../lib/api";
+import { reducirImagen } from "./Imagenes";
 import { TextoDiscord } from "./TextoDiscord";
 
-/* El trasfondo de la ficha: el formato de Discord y, además, imágenes. Una
-   imagen es una línea sola `![pie](imagen:12)` (subida desde el despacho, en
-   fichas_imagenes) o `![pie](https://…)` (de la biografía de Foundry). Solo
-   aquí: en la crónica las imágenes de los jugadores pasan por el máster. */
+/* Texto con el formato de Discord y, además, imágenes: el trasfondo de la
+   ficha y los informes de misión. Una imagen es una línea sola
+   `![pie](imagen:12)` (subida desde la app, en fichas_imagenes o
+   informes_imagenes) o `![pie](https://…)` (de la biografía de Foundry). En la
+   crónica no: allí las imágenes de los jugadores pasan por el máster. */
 
 const RE_IMAGEN = /^!\[([^\]]*)\]\((?:imagen:(\d+)|(https:\/\/[^\s)]+))\)$/;
 
@@ -30,8 +34,8 @@ function partir(texto: string): Parte[] {
   return partes;
 }
 
-function Imagen({ pie, id, url, cargar }: { pie: string; id: number | null; url: string | null; cargar: (id: number) => Promise<string | null> }) {
-  const subida = useQuery({ queryKey: ["imagen-ficha", id], queryFn: () => cargar(id!), enabled: nubeConfigurada && id !== null, staleTime: 30 * 60_000 });
+function Imagen({ pie, id, url, cargar, espacio }: { pie: string; id: number | null; url: string | null; cargar: (id: number) => Promise<string | null>; espacio: string }) {
+  const subida = useQuery({ queryKey: [espacio, id], queryFn: () => cargar(id!), enabled: nubeConfigurada && id !== null, staleTime: 30 * 60_000 });
   const src = url ?? subida.data;
   return (
     <figure className="trasfondo-imagen">
@@ -42,14 +46,46 @@ function Imagen({ pie, id, url, cargar }: { pie: string; id: number | null; url:
   );
 }
 
-/** capitular: la primera letra grande (si empieza por texto). */
-export function TextoConImagenes({ texto, cargar, capitular }: { texto: string; cargar: (id: number) => Promise<string | null>; capitular?: boolean }) {
+/** capitular: la primera letra grande (si empieza por texto). espacio: de qué tabla son
+    los ids (`imagen:12` de una ficha no es la 12 de un informe); va en la caché. */
+export function TextoConImagenes({ texto, cargar, capitular, espacio = "imagen-ficha" }: {
+  texto: string; cargar: (id: number) => Promise<string | null>; capitular?: boolean; espacio?: string;
+}) {
   const partes = partir(texto);
   return (
     <div className="trasfondo">
       {partes.map((p, i) => "texto" in p
         ? <TextoDiscord key={i} texto={p.texto} className={capitular && i === 0 ? "prosa" : undefined} />
-        : <Imagen key={i} {...p} cargar={cargar} />)}
+        : <Imagen key={i} {...p} cargar={cargar} espacio={espacio} />)}
     </div>
+  );
+}
+
+/** El 🖼 de la barra de formato: reduce la foto, la sube y mete su línea donde está el cursor. */
+export function BotonImagen({ subir, meter }: { subir: (im: ImagenNueva) => Promise<number>; meter: (linea: string) => void }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const elegir = async (f: File) => {
+    setSubiendo(true);
+    setError(null);
+    try {
+      const id = await subir(await reducirImagen(f));
+      meter(`![](imagen:${id})`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubiendo(false);
+    }
+  };
+  // El error también en texto: en el móvil no hay título al pasar el ratón.
+  return (
+    <>
+    <label className={`md-boton md-imagen ${subiendo ? "ocupado" : ""}`} title={error ?? "Añadir una imagen (entre los corchetes puedes poner un pie)"} aria-label="Añadir una imagen"
+      onMouseDown={(e) => e.preventDefault()}>
+      {subiendo ? "…" : error ? "⚠" : "🖼"}
+      <input type="file" accept="image/*" hidden disabled={subiendo} onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); e.target.value = ""; }} />
+    </label>
+    {error && <span className="md-error" role="alert">{error}</span>}
+    </>
   );
 }

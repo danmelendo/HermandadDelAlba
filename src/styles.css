@@ -1363,6 +1363,7 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .trasfondo-sin { display: block; padding: 18px; border: 1px dashed var(--borde-suave); border-radius: 3px; color: var(--tinta-tenue); font-style: italic; }
 .md-imagen { display: inline-grid; place-items: center; cursor: pointer; }
 .md-imagen.ocupado { opacity: 0.6; cursor: progress; }
+.md-error { flex-basis: 100%; order: 9; font-size: 0.9rem; color: #9b281e; }
 
 /* ---- Informes de misión (tablón): el grupo entrega el encargo; el máster lo aprueba o lo devuelve ---- */
 .pestana-globo { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; font-size: 0.7rem; line-height: 1.5; vertical-align: 1px; }
