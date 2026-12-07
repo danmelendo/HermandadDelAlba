@@ -22,93 +22,85 @@ const textoRaza = (r: Raza) => [r.nombre, r.ingles, r.rol, r.idiomas, ...r.rasgo
 
 export const esClaseORaza = (id?: string) => !!id && /^(clase|raza)-/.test(id);
 
-/** Las clases y razas que casan con lo buscado (todas si no se busca nada). */
-export function filtrarClasesRazas(casa?: (texto: string) => boolean) {
-  return {
-    clases: casa ? CLASES.filter((c) => casa(textoClase(c))) : CLASES,
-    razas: casa ? RAZAS.filter((r) => casa(textoRaza(r))) : RAZAS,
-  };
-}
-
 const corto = (a: Atributo) => ATRIBUTO[a].slice(0, 3);
 const ATAQUE_CORTO = { alto: "ataque alto", medio: "ataque medio", bajo: "ataque bajo" } as const;
 const metaClase = (c: Clase) => `d${c.dg} · ${ATAQUE_CORTO[c.ataque]} · ${c.buenas.map((s) => SALVACION[s].slice(0, s === "fort" ? 4 : 3)).join(", ")}`;
 const modsRaza = (r: Raza) => (r.libre ? "+2 a elegir" : Object.entries(r.mods).map(([k, v]) => `${signo(v!)} ${corto(k as Atributo)}`).join(", "));
 const metaRaza = (r: Raza) => `${modsRaza(r)} · ${r.velocidad} pies`;
 
-/** Las dos categorías del índice, con lo que casa con lo buscado: para los saltos de arriba. */
+/** Lo que sale en la tarjeta de cada una, y el texto en el que se busca. */
+type Tarjeta = { id: string; nombre: string; rol: string; meta: string; texto: string };
+const deClase = (c: Clase): Tarjeta => ({ id: `clase-${c.clave}`, nombre: c.nombre, rol: c.rol, meta: metaClase(c), texto: textoClase(c) });
+const deRaza = (r: Raza): Tarjeta => ({ id: `raza-${r.clave}`, nombre: r.nombre, rol: r.rol, meta: metaRaza(r), texto: textoRaza(r) });
+
+/** Tres categorías más del índice: las clases del Manual básico, las de otros libros y las razas. */
+const CAMPOS: { id: string; nombre: string; icono: string; tarjetas: Tarjeta[] }[] = [
+  { id: "cat-pf-clases", nombre: "Clases", icono: "🛡", tarjetas: CLASES.filter((c) => !c.libro).map(deClase) },
+  { id: "cat-pf-avanzadas", nombre: "Clases avanzadas", icono: "⚜", tarjetas: CLASES.filter((c) => c.libro).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map(deClase) },
+  { id: "cat-pf-razas", nombre: "Razas", icono: "🧝", tarjetas: RAZAS.map(deRaza) },
+];
+
+/** Las categorías con lo que casa con lo buscado (todo si no se busca nada), sin las que se quedan vacías. */
 export function camposClasesRazas(casa?: (texto: string) => boolean) {
-  const { clases, razas } = filtrarClasesRazas(casa);
-  return [
-    { id: "cat-pf-clases", nombre: "Clases", icono: "🛡", n: clases.length },
-    { id: "cat-pf-razas", nombre: "Razas", icono: "🧝", n: razas.length },
-  ].filter((c) => c.n > 0);
+  return CAMPOS.map((c) => {
+    const tarjetas = casa ? c.tarjetas.filter((t) => casa(t.texto)) : c.tarjetas;
+    return { ...c, tarjetas, n: tarjetas.length };
+  }).filter((c) => c.n > 0);
 }
 
-/** En el índice de Reglas, como dos categorías más: una tarjeta por clase y otra por raza. */
+/** En el índice de Reglas, como categorías más: una tarjeta por clase y otra por raza. */
 export function IndiceClasesRazas({ casa, abrir }: { casa?: (texto: string) => boolean; abrir: (id: string) => void }) {
-  const { clases, razas } = filtrarClasesRazas(casa);
-  const tarjeta = (id: string, titulo: string, texto: string, meta: string) => (
-    <button key={id} id={`regla-${id}`} type="button" className="pagina regla-carta" onClick={() => abrir(id)}>
-      <span className="regla-carta-titulo">{titulo}</span>
-      <span className="regla-carta-texto">{texto}</span>
-      <span className="regla-carta-meta">{meta}</span>
-    </button>
-  );
   return (
     <>
-      {clases.length > 0 && (
-        <section className="reglas-campo" id="cat-pf-clases">
-          <h2 className="reglas-campo-titulo"><span aria-hidden>🛡</span> Clases <small>{clases.length}</small></h2>
+      {camposClasesRazas(casa).map((campo) => (
+        <section key={campo.id} className="reglas-campo" id={campo.id}>
+          <h2 className="reglas-campo-titulo"><span aria-hidden>{campo.icono}</span> {campo.nombre} <small>{campo.n}</small></h2>
           <div className="reglas-cartas">
-            {clases.map((c) => tarjeta(`clase-${c.clave}`, c.nombre, c.rol, metaClase(c)))}
+            {campo.tarjetas.map((t) => (
+              <button key={t.id} id={`regla-${t.id}`} type="button" className="pagina regla-carta" onClick={() => abrir(t.id)}>
+                <span className="regla-carta-titulo">{t.nombre}</span>
+                <span className="regla-carta-texto">{t.rol}</span>
+                <span className="regla-carta-meta">{t.meta}</span>
+              </button>
+            ))}
           </div>
         </section>
-      )}
-      {razas.length > 0 && (
-        <section className="reglas-campo" id="cat-pf-razas">
-          <h2 className="reglas-campo-titulo"><span aria-hidden>🧝</span> Razas <small>{razas.length}</small></h2>
-          <div className="reglas-cartas">
-            {razas.map((r) => tarjeta(`raza-${r.clave}`, r.nombre, r.rol, metaRaza(r)))}
-          </div>
-        </section>
-      )}
+      ))}
     </>
   );
 }
 
-/** Una clase o una raza en su página, con la vuelta al índice y la anterior y la siguiente. */
+/** Una clase o una raza en su página, con la vuelta al índice y la anterior y la siguiente de su categoría. */
 export function PaginaClaseRaza({ id, abrir, volver }: { id: string; abrir: (id: string) => void; volver: () => void }) {
-  const [, tipo, clave] = /^(clase|raza)-(.*)$/.exec(id) ?? [];
-  const esClase = tipo === "clase";
-  const lista: { clave: string; nombre: string }[] = esClase ? CLASES : RAZAS;
-  const i = lista.findIndex((x) => x.clave === clave);
+  const campo = CAMPOS.find((c) => c.tarjetas.some((t) => t.id === id));
+  const clase = CLASES.find((c) => `clase-${c.clave}` === id);
+  const raza = RAZAS.find((r) => `raza-${r.clave}` === id);
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
-  if (i < 0) return (
+  if (!campo || !(clase || raza)) return (
     <section className="pagina">
-      <p className="nota">No está esa {esClase ? "clase" : "raza"}.</p>
+      <p className="nota">No está esa página.</p>
       <button type="button" className="boton chico" onClick={volver}>← Índice</button>
     </section>
   );
-  const pre = esClase ? "clase-" : "raza-";
-  const antes = lista[i - 1];
-  const despues = lista[i + 1];
+  const i = campo.tarjetas.findIndex((t) => t.id === id);
+  const antes = campo.tarjetas[i - 1];
+  const despues = campo.tarjetas[i + 1];
   return (
     <>
       <div className="fila regla-migas">
         <button type="button" className="boton chico claro" onClick={volver}>← Índice</button>
-        <span className="regla-migas-campo">{esClase ? "🛡 Clases" : "🧝 Razas"} · {i + 1} de {lista.length}</span>
+        <span className="regla-migas-campo">{campo.icono} {campo.nombre} · {i + 1} de {campo.tarjetas.length}</span>
       </div>
-      {esClase ? <FichaClase c={CLASES[i]} /> : <FichaRaza r={RAZAS[i]} />}
+      {clase ? <FichaClase c={clase} /> : <FichaRaza r={raza!} />}
       <nav className="regla-vecinas">
         {antes ? (
-          <button type="button" className="pagina regla-carta" onClick={() => abrir(pre + antes.clave)}>
+          <button type="button" className="pagina regla-carta" onClick={() => abrir(antes.id)}>
             <span className="etiqueta">← Anterior</span>
             <span className="regla-carta-titulo">{antes.nombre}</span>
           </button>
         ) : <span />}
         {despues ? (
-          <button type="button" className="pagina regla-carta siguiente" onClick={() => abrir(pre + despues.clave)}>
+          <button type="button" className="pagina regla-carta siguiente" onClick={() => abrir(despues.id)}>
             <span className="etiqueta">Siguiente →</span>
             <span className="regla-carta-titulo">{despues.nombre}</span>
           </button>
@@ -129,7 +121,7 @@ function FichaClase({ c }: { c: Clase }) {
   const m = c.magia;
   return (
     <article className="pagina regla-abierta pf">
-      <p className="regla-abierta-campo etiqueta">🛡 Clase · {c.libro ?? "Manual básico"}</p>
+      <p className="regla-abierta-campo etiqueta">{c.libro ? "⚜" : "🛡"} Clase · {c.libro ?? "Manual básico"}</p>
       <h2>{c.nombre} <span className="pf-ingles">{c.ingles}</span></h2>
       <p className="pf-rol">{c.rol}</p>
       <dl className="renglones pf-datos">
@@ -196,14 +188,15 @@ function FichaClase({ c }: { c: Clase }) {
               </tbody>
             </table>
           </div>
+          {c.tabla.nota && <p className="nota pf-nota">{c.tabla.nota}</p>}
         </>
       )}
 
-      {m && <TablaConjuros titulo="Conjuros al día" filas={m.porDia} notas={[
+      {m && <TablaConjuros titulo={`${m.titulo ?? "Conjuros"} al día`} filas={m.porDia} notas={[
         "Más los adicionales por tener alta la característica.",
         m.porDia.some((f) => f.includes(0)) ? "0: solo los adicionales por característica alta." : "",
         m.extra ?? "",
-        m.porDia.every((f) => f[0] == null) ? "Los de nivel 0 se lanzan a voluntad." : "",
+        m.conocidos?.some((f) => f[0] != null) ? "Los de nivel 0 se lanzan a voluntad." : "",
       ]} />}
       {m?.conocidos && <TablaConjuros titulo="Conjuros conocidos" filas={m.conocidos} />}
 
@@ -225,7 +218,8 @@ function FichaClase({ c }: { c: Clase }) {
 
 function descripcionMagia(c: Clase): string {
   const m = c.magia!;
-  const arcana = m.lista === "ar" || m.lista === "br";
+  if (m.lista === "al") return "extractos, de Inteligencia: los prepara cada día y funcionan como pociones que solo le sirven a él.";
+  const arcana = ["ar", "br", "su", "bj"].includes(m.lista);
   const primero = m.porDia.findIndex((f) => f.some((x) => x != null)) + 1;
   return [
     `${arcana ? "arcanos" : "divinos"}, de ${ATRIBUTO[m.atributo]}`,

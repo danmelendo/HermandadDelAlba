@@ -1,15 +1,17 @@
 import type { Atributo } from "../ficha";
 import type { Rasgo } from "./razas";
 
-/* Las 11 clases del Manual básico de Pathfinder 1e y el pistolero (Combate
-   definitivo), del nivel 1 al 20. Habilidades de clase con las claves de
+/* Las 11 clases del Manual básico de Pathfinder 1e, el pistolero (Combate
+   definitivo) y las 6 de la Guía del jugador avanzada, del nivel 1 al 20. Habilidades de clase con las claves de
    HABILIDADES. Las usan el asistente del despacho (escribe en la ficha los
    rasgos hasta el nivel del PJ) y el apartado «Clases y razas» de Reglas.
    «(ya sumado)» en un texto es una nota para quien lee la ficha: el asistente
    ya lo ha puesto en su sitio. Reglas lo quita. */
 
 export type Salvacion = "fort" | "ref" | "vol";
-export type ListaConjuros = "ar" | "br" | "cl" | "dr" | "pa" | "ex";
+/** ar: hechicero y mago; br: bardo; cl: clérigo (y oráculo); dr: druida; pa: paladín; ex: explorador;
+    al: alquimista; bj: bruja; in: inquisidor; su: invocador (de estas cuatro no hay conjuros en conjuros.ts). */
+export type ListaConjuros = "ar" | "br" | "cl" | "dr" | "pa" | "ex" | "al" | "bj" | "in" | "su";
 
 export type Magia = {
   lista: ListaConjuros;
@@ -21,6 +23,8 @@ export type Magia = {
   conocidos?: (number | null)[][];
   /** Conjuros de dominio (clérigo) o de escuela (mago): +1 por nivel de conjuro. */
   extra?: string;
+  /** Si no son conjuros: «Extractos» (alquimista). */
+  titulo?: string;
 };
 
 export type Clase = {
@@ -38,8 +42,8 @@ export type Clase = {
   habilidades: string[];
   rasgos: Rasgo[];
   magia?: Magia;
-  /** Una tabla propia, aparte de la de progresión (la ráfaga del monje…): un valor por nivel en cada columna. */
-  tabla?: { titulo: string; columnas: { titulo: string; valores: string[] }[] };
+  /** Una tabla propia, aparte de la de progresión (la ráfaga del monje, el eidolon…): un valor por nivel en cada columna. */
+  tabla?: { titulo: string; nota?: string; columnas: { titulo: string; valores: string[] }[] };
   /** Nivel en el que gana +10 pies de movimiento rápido. */
   rapido?: number;
   /** Libro, si no es del Manual básico. */
@@ -78,6 +82,28 @@ const COMPLETO: number[][] = [
   [4, 3, 3, 2], [4, 4, 3, 2, 1], [4, 4, 3, 3, 2], [4, 4, 4, 3, 2, 1], [4, 4, 4, 3, 3, 2],
   [4, 4, 4, 4, 3, 2, 1], [4, 4, 4, 4, 3, 3, 2], [4, 4, 4, 4, 4, 3, 2, 1], [4, 4, 4, 4, 4, 3, 3, 2], [4, 4, 4, 4, 4, 4, 3, 2, 1],
   [4, 4, 4, 4, 4, 4, 3, 3, 2], [4, 4, 4, 4, 4, 4, 4, 3, 2, 1], [4, 4, 4, 4, 4, 4, 4, 3, 3, 2], [4, 4, 4, 4, 4, 4, 4, 4, 3, 3], [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+];
+/** Lanzadores de 6 niveles (bardo, inquisidor, invocador; extractos del alquimista): por día, del 1 al 6. */
+const SEIS: (number | null)[][] = [
+  [null, 1], [null, 2], [null, 3], [null, 3, 1], [null, 4, 2], [null, 4, 3], [null, 4, 3, 1], [null, 4, 4, 2], [null, 5, 4, 3], [null, 5, 4, 3, 1],
+  [null, 5, 4, 4, 2], [null, 5, 5, 4, 3], [null, 5, 5, 4, 3, 1], [null, 5, 5, 4, 4, 2], [null, 5, 5, 5, 4, 3],
+  [null, 5, 5, 5, 4, 3, 1], [null, 5, 5, 5, 4, 4, 2], [null, 5, 5, 5, 5, 4, 3], [null, 5, 5, 5, 5, 5, 4], [null, 5, 5, 5, 5, 5, 5],
+];
+const SEIS_CONOCIDOS: (number | null)[][] = [
+  [4, 2], [5, 3], [6, 4], [6, 4, 2], [6, 4, 3], [6, 4, 4], [6, 5, 4, 2], [6, 5, 4, 3], [6, 5, 4, 4], [6, 5, 5, 4, 2],
+  [6, 6, 5, 4, 3], [6, 6, 5, 4, 4], [6, 6, 5, 5, 4, 2], [6, 6, 6, 5, 4, 3], [6, 6, 6, 5, 4, 4],
+  [6, 6, 6, 5, 5, 4, 2], [6, 6, 6, 6, 5, 4, 3], [6, 6, 6, 6, 5, 4, 4], [6, 6, 6, 6, 5, 5, 4], [6, 6, 6, 6, 6, 5, 5],
+];
+/** Lanzadores espontáneos de 9 niveles (hechicero, oráculo). */
+const ESPONTANEO: (number | null)[][] = [
+  [null, 3], [null, 4], [null, 5], [null, 6, 3], [null, 6, 4], [null, 6, 5, 3], [null, 6, 6, 4], [null, 6, 6, 5, 3], [null, 6, 6, 6, 4], [null, 6, 6, 6, 5, 3],
+  [null, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 4],
+  [null, 6, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+];
+const ESPONTANEO_CONOCIDOS: (number | null)[][] = [
+  [4, 2], [5, 2], [5, 3], [6, 3, 1], [6, 4, 2], [7, 4, 2, 1], [7, 5, 3, 2], [8, 5, 3, 2, 1], [8, 5, 4, 3, 2], [9, 5, 4, 3, 2, 1],
+  [9, 5, 5, 4, 3, 2], [9, 5, 5, 4, 3, 2, 1], [9, 5, 5, 4, 4, 3, 2], [9, 5, 5, 4, 4, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 2],
+  [9, 5, 5, 4, 4, 4, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 3, 2], [9, 5, 5, 4, 4, 4, 3, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 3, 3, 2], [9, 5, 5, 4, 4, 4, 3, 3, 3, 3],
 ];
 /** Paladín y explorador: del 1 al 4, desde el nivel 4. */
 const MEDIO: (number | null)[][] = [
@@ -144,16 +170,8 @@ export const CLASES: Clase[] = [
     ],
     magia: {
       lista: "br", atributo: "car",
-      porDia: [
-        [null, 1], [null, 2], [null, 3], [null, 3, 1], [null, 4, 2], [null, 4, 3], [null, 4, 3, 1], [null, 4, 4, 2], [null, 5, 4, 3], [null, 5, 4, 3, 1],
-        [null, 5, 4, 4, 2], [null, 5, 5, 4, 3], [null, 5, 5, 4, 3, 1], [null, 5, 5, 4, 4, 2], [null, 5, 5, 5, 4, 3],
-        [null, 5, 5, 5, 4, 3, 1], [null, 5, 5, 5, 4, 4, 2], [null, 5, 5, 5, 5, 4, 3], [null, 5, 5, 5, 5, 5, 4], [null, 5, 5, 5, 5, 5, 5],
-      ],
-      conocidos: [
-        [4, 2], [5, 3], [6, 4], [6, 4, 2], [6, 4, 3], [6, 4, 4], [6, 5, 4, 2], [6, 5, 4, 3], [6, 5, 4, 4], [6, 5, 5, 4, 2],
-        [6, 6, 5, 4, 3], [6, 6, 5, 4, 4], [6, 6, 5, 5, 4, 2], [6, 6, 6, 5, 4, 3], [6, 6, 6, 5, 4, 4],
-        [6, 6, 6, 5, 5, 4, 2], [6, 6, 6, 6, 5, 4, 3], [6, 6, 6, 6, 5, 4, 4], [6, 6, 6, 6, 5, 5, 4], [6, 6, 6, 6, 6, 5, 5],
-      ],
+      porDia: SEIS,
+      conocidos: SEIS_CONOCIDOS,
     },
   },
   {
@@ -399,16 +417,8 @@ export const CLASES: Clase[] = [
     ],
     magia: {
       lista: "ar", atributo: "car",
-      porDia: [
-        [null, 3], [null, 4], [null, 5], [null, 6, 3], [null, 6, 4], [null, 6, 5, 3], [null, 6, 6, 4], [null, 6, 6, 5, 3], [null, 6, 6, 6, 4], [null, 6, 6, 6, 5, 3],
-        [null, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 4],
-        [null, 6, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 6, 6, 5, 3], [null, 6, 6, 6, 6, 6, 6, 6, 6, 4], [null, 6, 6, 6, 6, 6, 6, 6, 6, 6],
-      ],
-      conocidos: [
-        [4, 2], [5, 2], [5, 3], [6, 3, 1], [6, 4, 2], [7, 4, 2, 1], [7, 5, 3, 2], [8, 5, 3, 2, 1], [8, 5, 4, 3, 2], [9, 5, 4, 3, 2, 1],
-        [9, 5, 5, 4, 3, 2], [9, 5, 5, 4, 3, 2, 1], [9, 5, 5, 4, 4, 3, 2], [9, 5, 5, 4, 4, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 2],
-        [9, 5, 5, 4, 4, 4, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 3, 2], [9, 5, 5, 4, 4, 4, 3, 3, 2, 1], [9, 5, 5, 4, 4, 4, 3, 3, 3, 2], [9, 5, 5, 4, 4, 4, 3, 3, 3, 3],
-      ],
+      porDia: ESPONTANEO,
+      conocidos: ESPONTANEO_CONOCIDOS,
     },
   },
   {
@@ -427,6 +437,167 @@ export const CLASES: Clase[] = [
       ...serie([10, 15, 20], (n) => R(n, "Dote adicional", "Otra dote metamágica, de creación de objetos o Dominio de conjuro.")),
     ],
     magia: { lista: "ar", atributo: "int", porDia: COMPLETO, extra: "+1 conjuro de su escuela por nivel de conjuro si es especialista." },
+  },
+  /* ------------------------------------------- Guía del jugador avanzada -- */
+  {
+    clave: "alquimista", nombre: "Alquimista", ingles: "Alchemist", libro: "Guía del jugador avanzada", dg: 8, rangos: 4, ataque: "medio", buenas: ["fort", "ref"],
+    rol: "Experimentador que destila su magia en extractos, lanza bombas y se transforma con mutágenos.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y bombas; armaduras ligeras.",
+    habilidades: ["tasacion", "artesania", "inutilizar-mecanismo", "volar", "sanar", ...con("arcano", "naturaleza"), "percepcion", "profesion", "juego-de-manos", "conocimiento-conjuros", "supervivencia", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Alquimia", "+nivel a Artesanía (alquimia) e identifica pociones al tocarlas. Prepara extractos de su libro de fórmulas (1 minuto cada uno; duran un día): al bebérselos funcionan como el conjuro, con su nivel como nivel de lanzador. Solo le sirven a él.", "Alchemy"),
+      R(1, "Bombas 1d6", "Nivel + mod. de Int al día. Acción estándar (provoca): arma arrojadiza a 20 pies contra la CA de toque. Impacto: 1d6 + mod. de Int de fuego; salpicadura alrededor: el daño mínimo (Ref mitad, CD 10 + ½ nivel + Int). Sube 1d6 cada 2 niveles.", "Bomb"),
+      ...serie(desde(3, 2, 19), (n, i) => R(n, `Bombas ${i + 2}d6`, `El impacto de sus bombas hace ${i + 2}d6.`)),
+      R(1, "Elaborar poción", "Dote adicional: hace pociones de las fórmulas que conoce (hasta nivel 3).", "Brew Potion"),
+      R(1, "Mutágeno", "Prepara una dosis en 1 hora (solo una a la vez). Al bebérsela (acción estándar): +2 de armadura natural y +4 a Fue, Des o Con, con −2 a Int, Sab o Car respectivamente, durante 10 minutos por nivel.", "Mutagen"),
+      R(1, "Lanzar cualquier cosa", "Dote adicional: sin penalizador con armas improvisadas a distancia y +1 al ataque con armas de salpicadura. Suma su mod. de Int al daño de las armas de salpicadura.", "Throw Anything"),
+      R(2, "Descubrimiento", "Elige un descubrimiento: bombas especiales, mutágenos mejores, infusiones para que otros beban sus extractos… Otro en cada nivel par hasta el 18.", "Discovery"),
+      ...serie(desde(4, 2, 18), (n) => R(n, "Descubrimiento", "Otro descubrimiento.")),
+      R(2, "Resistencia al veneno +2", "+2 a las salvaciones contra veneno; +4 a nivel 5, +6 a nivel 8 e inmune a nivel 10.", "Poison resistance"),
+      R(5, "Resistencia al veneno +4", "+4 contra veneno."),
+      R(8, "Resistencia al veneno +6", "+6 contra veneno."),
+      R(10, "Inmunidad al veneno", "Inmune a todos los venenos.", "Poison immunity"),
+      R(2, "Uso de venenos", "Nunca se envenena por accidente al aplicar veneno a un arma.", "Poison use"),
+      R(3, "Alquimia rápida", "Hace objetos alquímicos en la mitad de tiempo y aplica veneno a un arma como acción de movimiento.", "Swift alchemy"),
+      R(6, "Envenenar rápido", "Aplica veneno a un arma como acción rápida.", "Swift poisoning"),
+      R(14, "Mutágeno persistente", "Su mutágeno dura 1 hora por nivel.", "Persistent mutagen"),
+      R(18, "Alquimia instantánea", "Hace un objeto alquímico con una acción de asalto completo y aplica veneno como acción inmediata.", "Instant alchemy"),
+      R(20, "Gran descubrimiento", "Aprende dos descubrimientos y, además, uno de los grandes, los más poderosos.", "Grand discovery"),
+    ],
+    magia: { lista: "al", atributo: "int", porDia: SEIS, titulo: "Extractos", extra: "Libro de fórmulas: empieza con 2 de nivel 1 + mod. de Int y apunta una nueva cada nivel." },
+  },
+  {
+    clave: "bruja", nombre: "Bruja", ingles: "Witch", libro: "Guía del jugador avanzada", dg: 6, rangos: 2, ataque: "bajo", buenas: ["vol"],
+    rol: "Lanzadora arcana que recibe su poder de un patrón misterioso a través de su familiar, y que maldice con sus maleficios.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas; ninguna armadura ni escudo (estorban sus conjuros).",
+    habilidades: ["artesania", "volar", "sanar", "intimidar", ...con("arcano", "historia", "naturaleza", "planos"), "profesion", "conocimiento-conjuros", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Familiar de bruja", "Un familiar (como el del mago) que guarda sus conjuros: los prepara cada día comunicándose con él, como un mago con su libro. Empieza con todos los trucos y 3 + mod. de Int conjuros de nivel 1, y aprende 2 más por nivel.", "Witch's familiar"),
+      R(1, "Patrón", "Un patrón misterioso (agilidad, animales, elementos, invierno, sombra, transformación…) que le enseña un conjuro más al nivel 2 y cada dos niveles.", "Patron"),
+      ...serie(desde(2, 2, 18), (n, i) => R(n, "Conjuro de patrón", `Su familiar aprende el conjuro de nivel ${i + 1} de su patrón.`, i === 0 ? "Patron spell" : undefined)),
+      R(1, "Trucos", "Conjuros de nivel 0 que puede preparar y lanzar a voluntad.", "Cantrips"),
+      R(1, "Maleficio", "Elige un maleficio (mal de ojo, sueño, curación, buena fortuna, caldero, vuelo…). Usarlo es acción estándar; CD 10 + ½ nivel + Int. Otro en cada nivel par.", "Hex"),
+      ...serie(desde(2, 2), (n) => R(n, "Maleficio", "Otro maleficio.")),
+      R(10, "Maleficio mayor", "Desde ahora puede elegir maleficios mayores en lugar de maleficios.", "Major hex"),
+      R(18, "Gran maleficio", "Desde ahora puede elegir grandes maleficios.", "Grand hex"),
+    ],
+    magia: { lista: "bj", atributo: "int", porDia: COMPLETO },
+  },
+  {
+    clave: "caballero", nombre: "Caballero", ingles: "Cavalier", libro: "Guía del jugador avanzada", dg: 10, rangos: 4, ataque: "alto", buenas: ["fort"],
+    rol: "Jinete al servicio de una orden, que reta a sus enemigos y dirige a sus aliados en la batalla.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y marciales; todas las armaduras y escudos (salvo paveses).",
+    habilidades: ["enganar", "trepar", "artesania", "diplomacia", "trato-animales", "intimidar", "profesion", "montar", "averiguar-intenciones", "nadar"],
+    rasgos: [
+      R(1, "Desafío 1/día", "Acción rápida contra un enemigo a la vista: + nivel al daño cuerpo a cuerpo contra él, y −2 a la CA contra los demás. Dura hasta que el enemigo cae o acaba el combate. Su orden le añade otro efecto. Un uso más cada 3 niveles.", "Challenge"),
+      ...serie(desde(4, 3), (n, i) => R(n, `Desafío ${i + 2}/día`, "Un uso más al día.")),
+      R(1, "Montura", "Una montura leal (caballo, poni, lobo…) que funciona como el compañero animal de un druida de su nivel, entrenada para el combate y competente con armadura ligera.", "Mount"),
+      R(1, "Orden", "Jura una orden (de la Cocatriz, del Dragón, del León, del Escudo, de la Estrella o de la Espada): le da habilidades de clase, un efecto más para su desafío y aptitudes a los niveles 2, 8 y 15, a cambio de cumplir sus edictos.", "Order"),
+      ...serie([2, 8, 15], (n) => R(n, "Aptitud de orden", "La aptitud de su orden de este nivel.", "Order ability")),
+      R(1, "Táctico", "Una dote de trabajo en equipo adicional. Acción estándar: se la da a los aliados a 30 pies que le ven y le oyen durante 3 asaltos + 1 por cada 2 niveles. 1/día, uno más a los niveles 5, 10, 15 y 20.", "Tactician"),
+      R(3, "Carga del caballero", "Montado, +4 en vez de +2 al ataque al cargar, y no sufre el −2 a la CA después.", "Cavalier's charge"),
+      R(4, "Adiestrador experto", "+½ nivel a Trato con animales con monturas, y las adiestra más deprisa.", "Expert trainer"),
+      R(5, "Estandarte", "Con su estandarte a la vista, los aliados a 60 pies ganan +2 contra miedo y +1 al ataque al cargar. Sube +1 a los niveles 10, 15 y 20.", "Banner"),
+      R(6, "Dote adicional", "Una dote de combate. Otra a los niveles 12 y 18.", "Bonus feat"),
+      ...serie([12, 18], (n) => R(n, "Dote adicional", "Otra dote de combate.")),
+      R(9, "Gran táctico", "Otra dote de trabajo en equipo, y Táctico pasa a ser acción rápida.", "Greater tactician"),
+      R(11, "Carga poderosa", "Montado, al cargar dobla el rango de amenaza de su arma y, si acierta, puede embestir, desarmar, romper el arma o derribar gratis y sin provocar.", "Mighty charge"),
+      R(12, "Desafío exigente", "Si el enemigo desafiado está a su alcance, tiene −2 a la CA contra los demás.", "Demanding challenge"),
+      R(14, "Gran estandarte", "El estandarte da también +2 contra hechizos y compulsiones. Ondeándolo (acción estándar), un aliado repite una salvación contra un efecto que le afecte (1/día cada uno).", "Greater banner"),
+      R(17, "Maestro táctico", "Otra dote de trabajo en equipo, y Táctico da dos de sus dotes a la vez.", "Master tactician"),
+      R(20, "Carga suprema", "Montado, la carga hace el doble de daño (el triple con lanza de caballería). Si confirma un crítico, el enemigo queda aturdido 1d4 asaltos (Vol CD 10 + su ataque base: tambaleante).", "Supreme charge"),
+    ],
+  },
+  {
+    clave: "inquisidor", nombre: "Inquisidor", ingles: "Inquisitor", libro: "Guía del jugador avanzada", dg: 8, rangos: 6, ataque: "medio", buenas: ["fort", "vol"],
+    rol: "Cazador de los enemigos de su fe, que mezcla magia divina, intuición y juicios implacables.",
+    alineamiento: "A un paso, como mucho, del de su dios.",
+    competencias: "Armas sencillas, ballesta de mano, arco largo, ballesta de repetición, arco corto y el arma predilecta de su dios; armaduras ligeras e intermedias y escudos (salvo paveses).",
+    habilidades: ["enganar", "trepar", "artesania", "diplomacia", "disfrazarse", "sanar", "intimidar", ...con("arcano", "dungeons", "naturaleza", "planos", "religion"), "percepcion", "profesion", "montar", "averiguar-intenciones", "conocimiento-conjuros", "sigilo", "supervivencia", "nadar"],
+    rasgos: [
+      R(1, "Dominio", "Un dominio de su dios (o una inquisición): sus poderes, con su nivel como nivel de clérigo, pero sin conjuros de dominio.", "Domain"),
+      R(1, "Juicio 1/día", "Acción rápida: pronuncia un juicio que dura todo el combate, con un bonificador sagrado que sube con el nivel: destrucción (daño), curación (curación rápida), justicia (ataque), perforación (contra la RC), protección (CA), pureza (salvaciones), resiliencia (RD), resistencia (a una energía) o castigo (sus armas superan la RD). Puede cambiarlo con otra acción rápida. Un uso más cada 3 niveles.", "Judgment"),
+      ...serie(desde(4, 3), (n, i) => R(n, `Juicio ${i + 2}/día`, "Un uso más al día.")),
+      R(1, "Saber sobre monstruos", "Suma su mod. de Sab a las pruebas de Conocimiento para identificar criaturas y sus puntos débiles.", "Monster lore"),
+      R(1, "Oraciones", "Conjuros de nivel 0 que puede lanzar a voluntad.", "Orisons"),
+      R(1, "Mirada severa", "+½ nivel (mínimo +1) a Intimidar y Averiguar intenciones.", "Stern gaze"),
+      R(2, "Iniciativa astuta", "Suma también su mod. de Sab a la iniciativa.", "Cunning initiative"),
+      R(2, "Detectar alineamiento", "A voluntad, detectar el caos, el mal, el bien o la ley (uno a la vez).", "Detect alignment"),
+      R(2, "Rastrear", "+½ nivel a Supervivencia para seguir rastros.", "Track"),
+      R(3, "Tácticas en solitario", "Sus aliados cuentan como si tuvieran sus dotes de trabajo en equipo, para lo que le beneficie a él.", "Solo tactics"),
+      R(3, "Dote de trabajo en equipo", "Una dote de trabajo en equipo; otra cada 3 niveles. Puede cambiar la última que ganó (acción estándar, tantas veces al día como su mod. de Sab).", "Teamwork feat"),
+      ...serie(desde(6, 3, 18), (n) => R(n, "Dote de trabajo en equipo", "Otra dote de trabajo en equipo.")),
+      R(5, "Perdición", "Acción rápida: su arma gana la propiedad perdición (+2 y +2d6 de daño) contra un tipo de criatura. Tantos asaltos al día como su nivel.", "Bane"),
+      R(5, "Discernir mentiras", "Como el conjuro, tantos asaltos al día como su nivel; activarlo es acción inmediata.", "Discern lies"),
+      R(8, "Segundo juicio", "Cada uso de juicio le da dos juicios a la vez.", "Second judgment"),
+      R(11, "Firme", "Si supera una salvación de Fortaleza o Voluntad que reduce el efecto, lo evita del todo (con armadura ligera o intermedia, o sin ella).", "Stalwart"),
+      R(12, "Perdición mayor", "El daño extra de perdición sube a 4d6.", "Greater bane"),
+      R(14, "Explotar la debilidad", "Sus críticos ignoran la reducción de daño y frenan un turno la regeneración; +1 por dado contra quien es vulnerable a una energía.", "Exploit weakness"),
+      R(16, "Tercer juicio", "Cada uso de juicio le da tres juicios a la vez.", "Third judgment"),
+      R(17, "Ejecutor", "Elige un juicio: cuando lo usa, cuenta como si tuviera 5 niveles más.", "Slayer"),
+      R(20, "Juicio verdadero", "Gastando un uso de juicio, un ataque contra un enemigo: si acierta, Fort (CD 10 + ½ nivel + Sab) o muere. Ese enemigo queda inmune 24 horas, y no puede repetirlo en 1d4 asaltos.", "True judgment"),
+    ],
+    magia: { lista: "in", atributo: "sab", porDia: SEIS, conocidos: SEIS_CONOCIDOS },
+  },
+  {
+    clave: "invocador", nombre: "Invocador", ingles: "Summoner", libro: "Guía del jugador avanzada", dg: 8, rangos: 2, ataque: "medio", buenas: ["vol"],
+    rol: "Lanzador arcano unido a un eidolon, un ajeno que crece y cambia de forma con él.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y armadura ligera (con ella lanza sus conjuros sin fallo arcano).",
+    habilidades: ["artesania", "volar", "trato-animales", ...CONOCIMIENTOS, "linguistica", "profesion", "montar", "conocimiento-conjuros", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Eidolon", "Un ajeno que invoca con un ritual de 1 minuto y le acompaña hasta que lo despide o cae (a −Con PG). Crece con él (ver su tabla) y se moldea con puntos de evolución (garras, alas, mordisco…). Gana evasión (nivel 2), devoción (6), ataque múltiple (9), evasión mejorada (14) y +1 a una característica a los niveles 5, 10 y 15.", "Eidolon"),
+      R(1, "Vínculo vital", "Puede perder PG para que su eidolon no caiga. Lejos de él (más de 100 pies), el eidolon se debilita.", "Life link"),
+      R(1, "Trucos", "Conjuros de nivel 0 que puede lanzar a voluntad.", "Cantrips"),
+      R(1, "Convocar monstruo I", "3 + mod. de Car veces al día, como aptitud sortílega (acción de asalto completo); dura 1 minuto por nivel. Solo mientras su eidolon no esté. Sube un nivel cada 2 niveles.", "Summon monster"),
+      ...serie(desde(3, 2, 17), (n, i) => R(n, `Convocar monstruo ${["II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][i]}`, `Su convocar monstruo pasa a ser de nivel ${["II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][i]}.`)),
+      R(19, "Portal", "Puede usar su convocar monstruo como portal (con su componente material) o como convocar monstruo IX.", "Gate"),
+      R(2, "Sentidos vinculados", "Acción estándar: comparte los sentidos de su eidolon, tantos asaltos al día como su nivel.", "Bond senses"),
+      R(4, "Aliado escudo", "Al alcance de su eidolon, +2 de escudo a la CA y +2 a las salvaciones.", "Shield ally"),
+      R(6, "Llamada del creador", "Acción estándar: trae a su eidolon a su lado, como con puerta dimensional. 1/día, uno más cada 4 niveles.", "Maker's call"),
+      R(8, "Transposición", "Con la llamada del creador, puede cambiar su sitio por el de su eidolon.", "Transposition"),
+      R(10, "Aspecto", "Toma para sí hasta 2 puntos de evolución de su eidolon.", "Aspect"),
+      R(12, "Aliado escudo mayor", "Los aliados al alcance del eidolon ganan +2 a la CA y a las salvaciones; él, +4.", "Greater shield ally"),
+      R(14, "Vínculo de vida", "Mientras a su eidolon le queden PG, el daño que le mataría pasa al eidolon.", "Life bond"),
+      R(16, "Fundir formas", "Acción de asalto completo: se funde con su eidolon, tantos asaltos al día como su nivel; dentro está a salvo y puede lanzar conjuros.", "Merge forms"),
+      R(18, "Aspecto mayor", "Toma para sí hasta 6 puntos de evolución de su eidolon.", "Greater aspect"),
+      R(20, "Eidolon gemelo", "Acción estándar: toma la forma de su eidolon, tantos minutos al día como su nivel.", "Twin eidolon"),
+    ],
+    magia: { lista: "su", atributo: "car", porDia: SEIS, conocidos: SEIS_CONOCIDOS },
+    tabla: {
+      titulo: "Eidolon",
+      nota: "Salv.: las dos buenas / la mala (según su forma). Arm.: armadura natural. Evol.: puntos de evolución. Ataq.: ataques naturales como mucho.",
+      columnas: [
+        { titulo: "DG", valores: [1, 2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 9, 10, 11, 12, 12, 13, 14, 15, 15].map(String) },
+        { titulo: "AB", valores: [1, 2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 9, 10, 11, 12, 12, 13, 14, 15, 15].map((x) => `+${x}`) },
+        { titulo: "Salv.", valores: [2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 8, 8, 8, 9, 9, 9].map((b, i) => `+${b}/+${[0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5][i]}`) },
+        { titulo: "Arm.", valores: [0, 2, 2, 2, 4, 4, 6, 6, 6, 8, 8, 10, 10, 10, 12, 12, 14, 14, 14, 16].map((x) => `+${x}`) },
+        { titulo: "Fue/Des", valores: [0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 7, 8].map((x) => `+${x}`) },
+        { titulo: "Evol.", valores: [3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 25, 26].map(String) },
+        { titulo: "Ataq.", valores: [3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7].map(String) },
+      ],
+    },
+  },
+  {
+    clave: "oraculo", nombre: "Oráculo", ingles: "Oracle", libro: "Guía del jugador avanzada", dg: 8, rangos: 4, ataque: "medio", buenas: ["vol"],
+    rol: "Elegido por los dioses sin pedirlo: lanza magia divina por intuición, a cambio de cargar con una maldición.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas; armaduras ligeras e intermedias y escudos (salvo paveses).",
+    habilidades: ["artesania", "diplomacia", "sanar", ...con("historia", "planos", "religion"), "profesion", "averiguar-intenciones", "conocimiento-conjuros"],
+    rasgos: [
+      R(1, "Misterio", "Elige un misterio (batalla, huesos, llama, sabiduría, cielo, olas, piedra, vida, viento…): da habilidades de clase, un conjuro conocido más en cada nivel par y la lista de sus revelaciones.", "Mystery"),
+      R(1, "Maldición de oráculo", "Carga con una maldición (nublado, cojo, embrujado, lengua…) que le estorba, pero le da ventajas que crecen a los niveles 5, 10 y 15.", "Oracle's curse"),
+      R(1, "Oraciones", "Conjuros de nivel 0 que puede lanzar a voluntad.", "Orisons"),
+      R(1, "Curar o infligir", "Elige: conoce todos los conjuros de curar, o todos los de infligir, según puede lanzarlos (no cuentan para los conocidos)."),
+      R(1, "Revelación", "Elige una revelación de su misterio. Otra a los niveles 3, 7, 11, 15 y 19.", "Revelation"),
+      ...serie([3, 7, 11, 15, 19], (n) => R(n, "Revelación", "Otra revelación de su misterio.")),
+      ...serie(desde(2, 2, 18), (n, i) => R(n, "Conjuro de misterio", `Aprende el conjuro de nivel ${i + 1} de su misterio (no cuenta para los conocidos).`, i === 0 ? "Mystery spell" : undefined)),
+      R(20, "Revelación final", "El último poder de su misterio, el más fuerte.", "Final revelation"),
+    ],
+    magia: { lista: "cl", atributo: "car", porDia: ESPONTANEO, conocidos: ESPONTANEO_CONOCIDOS, extra: "Usa la lista de conjuros del clérigo." },
   },
 ];
 

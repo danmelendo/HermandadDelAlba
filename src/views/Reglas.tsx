@@ -63,7 +63,7 @@ function trozo(texto: string, q: string): React.ReactNode {
 let buscado = "";
 const saltar = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-/** Índice de tarjetas por categoría, con buscador; al final, las clases y las razas de PF1e como dos categorías más.
+/** Índice de tarjetas por categoría, con buscador; al final, las clases y las razas de PF1e como categorías más.
     Lo usan el jugador y la vista previa del máster. abrir recibe el id de la
     página: el número de un apartado o «clase-…» / «raza-…». */
 function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: string) => void; ultima?: string }) {

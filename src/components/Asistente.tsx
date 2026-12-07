@@ -120,7 +120,8 @@ export function SelectorConjuros({ datos, poner }: { datos: FichaDatos; poner: (
   const nivel = typeof datos.nivel === "number" ? datos.nivel : 1;
   const fila = clase?.magia?.porDia[nivel - 1] ?? [];
   const maxClase = fila.reduce<number>((m, n, i) => (n === null || n === undefined ? m : i), -1);
-  const [lista, setLista] = useState<ListaConjuros>(clase?.magia?.lista ?? "ar");
+  // Las listas del alquimista, la bruja, el inquisidor y el invocador no están en conjuros.ts: se empieza por la de mago.
+  const [lista, setLista] = useState<ListaConjuros>(LISTAS.find((l) => l.clave === clase?.magia?.lista)?.clave ?? "ar");
   const [max, setMax] = useState(maxClase >= 0 ? maxClase : 1);
   const [elegido, setElegido] = useState("");
   const opciones = useMemo(() => conjurosDe(lista, max), [lista, max]);

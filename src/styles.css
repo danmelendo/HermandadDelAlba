@@ -1233,7 +1233,7 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .pf-ir { padding: 0; font: inherit; color: var(--tinta); text-align: left; background: none; border: 0; cursor: pointer; text-decoration: underline dotted var(--borde); text-underline-offset: 3px; }
 .pf-nada, .pf-general { font-style: italic; color: var(--tinta-tenue); }
 .pf-rayada { font-size: 0.9rem; }
-.pf-rayada th, .pf-rayada td { padding: 2px 4px; }
+.pf-rayada th, .pf-rayada td { padding: 2px 3px; }
 .pf-rayada tbody tr:nth-child(odd) { background: rgba(122, 95, 58, 0.09); }
 .pf-nota { margin: 6px 0 0; font-size: 0.88rem; }
 .pf-nivel { padding: 7px 0 3px; border-bottom: 1px dotted var(--borde); scroll-margin-top: 12px; }
