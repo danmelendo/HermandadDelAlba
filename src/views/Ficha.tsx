@@ -5,6 +5,7 @@ import { fichaRevelada, type FichaDatos, imagenFichaJugador } from "../lib/api";
 import { Retrato } from "../components/Retrato";
 import { TextoConImagenes } from "../components/Trasfondo";
 import { ImportarFoundry } from "../components/ImportarFoundry";
+import { ExportarFoundry } from "../components/ExportarFoundry";
 import { OrdenesPermanentes } from "../components/Ordenes";
 import { copiasDe, defHabilidad, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
@@ -263,6 +264,7 @@ export function Ficha() {
       <Cuerpo f={ficha.data} fuera={["pg", "atributos"]} jugadorId={jugadorId} />
       <OrdenesPermanentes jugadorId={jugadorId} />
       <ImportarFoundry jugadorId={jugadorId} />
+      <ExportarFoundry jugadorId={jugadorId} f={ficha.data} />
     </>
   ) : (
     <Espera jugadorId={jugadorId} />

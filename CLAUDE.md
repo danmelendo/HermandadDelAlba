@@ -27,9 +27,10 @@ src/
   lib/cronica.ts        tipos de publicación (quién pide máster y si llevan tirada), resultados, estados de misión
   lib/tiradas.ts        qué puede tirar un personaje (con su bonificador), desglose y sugerencia por CD
   lib/foundry/pf1.ts    actor de Foundry (pf1) → ficha + oro + objetos del petate
+  lib/foundry/exportar.ts  y al revés: ficha + petate → actor de pf1 11 para «Importar datos» (lazy: lleva los datos de reglas)
   lib/ficha.ts          ESQUEMA de la ficha, HABILIDADES, conTotales()
   lib/reglas/           datos del Manual básico de PF1e para el asistente del despacho y «Clases y razas» de Reglas (clases del Manual básico, el pistolero, las de la Guía del jugador avanzada y las híbridas de la Guía de clases avanzada, del nivel 1 al 20)
-  components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, Asistente, Retrato, Ojo, EscenaHilo, Votacion…
+  components/           Publicacion (tarjeta de la crónica), ElegirTirada, ImportarFoundry, ExportarFoundry, Asistente, Retrato, Ojo, EscenaHilo, Votacion…
   views/                Inicio, Jugador (pestañas), Ficha, Petate, Cronica, Tablon, Diario, Cuestionario, TiempoLibre, Gente · Master, MasterJugador, MasterCronica, MasterTablon, MasterConexiones, MasterRitmo, MasterTiempo, MasterGente, MasterAjustes
   views/MasterCodex, views/CodexJugador, components/codex/  Codex HDA: catálogo del máster, lector (lazy: solo se descargan al abrirlos) y su CSS
   lib/codex.ts          Codex HDA: tipos, llamadas, geometría de las láminas y saneado del HTML de Foundry
@@ -229,6 +230,11 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
   - **Monedas:** el oro se guarda en po con decimales (87,63), pero se enseña siempre en monedas: «87 po · 6 pp · 3 pc» (`oro()` y `monedas()` de `lib/formato.ts`). En el despacho se edita con tres casillas: oro, plata y cobre. Aquí `pp` son piezas de plata; el platino de Foundry se convierte a oro al importar.
   - **Contenedores:** `inventario.dentro_de` es el objeto que lo lleva (la mochila). Lo de Foundry lo trae (`dentro`) y lo enlazan `importar_foundry` y `foundry_subir`. En el despacho se elige con «Dentro de», sin dejar ciclos. El jugador lo lee con `get_mi_equipo`, que es `get_mi_petate` (de Roleros, no se toca) más `dentro_de`. En el Equipo, el contenedor se despliega con lo que lleva.
 - **Ficha = JSON libre:** listas como objetos con clave estable y en minúsculas ascii (`dotes.dote-xxx`), pintadas con `ordenados()`, y comparadas con `canon()`. El editor no se pinta hasta tener la ficha.
+- **Llevar la ficha a Foundry** ([lib/foundry/exportar.ts](src/lib/foundry/exportar.ts), en la ficha del jugador, debajo de «Traer la ficha de Foundry»): descarga un actor de pf1 11.11 (Foundry 12) para cargarlo con *Importar datos* sobre un personaje nuevo. En el iPhone se comparte en vez de descargarse.
+  - Los nombres de datos salen de `public/template.json` de pf1 11.11: PG como `attributes.hp.offset`, clases con `hd`, `hp` (sin Con), `bab` high/med/low, salvaciones, `classSkills` y `casting`, y un libro de conjuros por clase que lanza.
+  - Los atributos van con lo racial ya sumado (la raza, sin `changes`). Lo que en pf1 serían cambios (raza, rasgos, «otros» de habilidades, objetos mágicos) va como texto en `details.notes`, con los totales de la app para comprobarlos.
+  - El petate, por el catálogo de `lib/reglas/equipo.ts`: armaduras y escudos con su CA, armas sin ataques (las acciones de pf1 no se generan), maravillosos, pociones y el resto como `loot`. Los contenedores llevan lo suyo en `system.items`, por id.
+  - Se prueba a la vuelta: `convertirPf1(exportarPf1(ficha))` da la misma clase, nivel, PG, atributos, ataque base, salvaciones, rangos, listas, oro y objetos.
 - **Asistente PF1e y multiclase** ([lib/reglas/aplicar.ts](src/lib/reglas/aplicar.ts)): una fila por clase con su nivel y «+ Otra clase». La primera es la del nivel 1 del PJ (su dado de golpe, al máximo; el resto, la media).
   - Se suman el ataque base, las salvaciones base y los PG de cada clase. Rasgos, habilidades de bardo y druida, CA del monje, Ágil y magia van por el nivel en esa clase.
   - Escribe `clase` como Foundry: «Pícaro 3 / Espadachín 1», con `nivel` = total; con una sola clase, solo el nombre.

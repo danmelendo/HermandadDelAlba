@@ -36,14 +36,14 @@ export type Conversion = {
 
 const ATRIBUTOS: [string, string][] = [["str", "fue"], ["dex", "des"], ["con", "con"], ["int", "int"], ["wis", "sab"], ["cha", "car"]];
 
-const ALINEAMIENTOS: Record<string, string> = {
+export const ALINEAMIENTOS: Record<string, string> = {
   lg: "Legal bueno", ng: "Neutral bueno", cg: "Caótico bueno",
   ln: "Legal neutral", tn: "Neutral", n: "Neutral", cn: "Caótico neutral",
   le: "Legal maligno", ne: "Neutral maligno", ce: "Caótico maligno",
 };
 
 /** Claves de habilidad de pf1 → clave del catálogo de la ficha. */
-const HAB_PF1: Record<string, string> = {
+export const HAB_PF1: Record<string, string> = {
   acr: "acrobacias", apr: "tasacion", blf: "enganar", clm: "trepar", crf: "artesania", dip: "diplomacia",
   dev: "inutilizar-mecanismo", dis: "disfrazarse", esc: "escapismo", fly: "volar", han: "trato-animales",
   hea: "sanar", int: "intimidar", kar: "conocimiento-arcano", kdu: "conocimiento-dungeons",
