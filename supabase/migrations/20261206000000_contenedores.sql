@@ -71,6 +71,10 @@ begin
   if exists (select 1 from public.foundry_actores where jugador_id = p_jugador) then
     raise exception 'Tu ficha ya se sincroniza sola con Foundry';
   end if;
+  -- Con ficha secreta (Roleros) la ficha la lleva el máster: el jugador no la sustituye.
+  if public.ficha_secreta(p_jugador) then
+    raise exception 'Tu ficha la lleva el máster';
+  end if;
   if jsonb_typeof(p_ficha) <> 'object' or pg_column_size(p_ficha) > 300000 then
     raise exception 'Ficha no válida';
   end if;

@@ -42,13 +42,23 @@ begin
 end;
 $$;
 
--- El jugador ve las de su ficha.
+-- El jugador ve las de su ficha. Con ficha secreta (Roleros), solo las que salen en
+-- su trasfondo y si lo tiene revelado.
 create or replace function public.get_imagen_ficha(p_jugador text, p_id bigint)
 returns text
 language plpgsql stable security definer set search_path = public
 as $$
 begin
-  perform public.campana_asincrona(p_jugador);
+  if not exists (select 1 from public.jugadores where id = p_jugador and activo) then
+    raise exception 'Jugador desconocido';
+  end if;
+  if public.ficha_secreta(p_jugador) and not (
+    public.revelado(p_jugador, 'trasfondo')
+    and exists (select 1 from public.fichas f where f.jugador_id = p_jugador and f.asignada
+                and position('(imagen:' || p_id || ')' in coalesce(f.datos ->> 'trasfondo', '')) > 0)
+  ) then
+    return null;
+  end if;
   return (select imagen from public.fichas_imagenes where id = p_id and jugador_id = p_jugador);
 end;
 $$;

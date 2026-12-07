@@ -132,7 +132,9 @@ begin
     return null;
   end if;
   select * into t from public.preparar_tirada(p_jugador, p_que);
-  return jsonb_build_object('nombre', t.nombre, 'bono', t.bono);
+  -- Con ficha secreta, el bonificador solo si lo tiene revelado (el máster lo ve siempre).
+  return jsonb_build_object('nombre', t.nombre, 'bono',
+    case when public.ve_tirada(p_jugador, p_jugador, p_que) or public.es_master_de(public.campana_de(p_jugador)) then t.bono end);
 exception when others then
   return jsonb_build_object('nombre', p_que, 'bono', null, 'error', sqlerrm);
 end;
@@ -154,6 +156,10 @@ returns jsonb
 language sql stable security definer set search_path = public
 as $$
   select to_jsonb(s) || jsonb_build_object('que_info', public.tirada_info(s.jugador_id, s.que))
+    -- Con ficha secreta, sin bonificador ni total si no lo tiene revelado (el máster lo ve siempre).
+    || case when public.ve_tirada(s.jugador_id, s.jugador_id, s.que) or public.es_master_de(public.campana_de(s.jugador_id))
+            then '{}'::jsonb
+            else jsonb_build_object('bono', null, 'tirada', null, 'tirada_oculta', s.tirada is not null) end
 $$;
 revoke execute on function public.semana_json(public.tiempo_libre_semanas) from public, anon, authenticated;
 
@@ -789,7 +795,7 @@ begin
       coalesce(avisos -> s.jugador_id, '[]'::jsonb) || to_jsonb('Semana ' || s.semana || ': ' || coalesce(
         nullif(btrim(res), ''),
         nullif(left(btrim(coalesce(e ->> 'nota', '')), 80), ''),
-        case when hay_t then t.nombre || ' ' || t.total || '.' end,
+        case when hay_t then t.nombre || case when public.ficha_secreta(s.jugador_id) then '' else ' ' || t.total end || '.' end,
         'hecha.')));
   end loop;
 

@@ -348,8 +348,13 @@ as $$
     'con_quien', public.con_json(p),
     'para', p.para, 'para_nombre', case when p.para is not null then public.nombre_pj(p.para) end,
     'responde_a', p.responde_a,
-    'habilidad', p.habilidad, 'tirada', p.tirada, 'que', p.que, 'modo', p.modo, 'dado', p.dado,
-    'bono', p.bono, 'extra', p.extra, 'dados', to_jsonb(p.dados), 'tirada_por', p.tirada_por,
+    'habilidad', p.habilidad, 'que', p.que, 'modo', p.modo, 'dado', p.dado,
+    'extra', p.extra, 'dados', to_jsonb(p.dados), 'tirada_por', p.tirada_por,
+    -- Con ficha secreta (Roleros), el bonificador y el total solo los ve quien tiró, y si
+    -- tiene revelado de dónde salen; los demás, el dado. tirada_oculta: tirada hecha, total oculto.
+    'tirada', case when public.ve_tirada(p_jugador, case when p.tipo = 'peticion' then p.para else p.jugador_id end, p.que) then p.tirada end,
+    'bono', case when public.ve_tirada(p_jugador, case when p.tipo = 'peticion' then p.para else p.jugador_id end, p.que) then p.bono end,
+    'tirada_oculta', p.tirada is not null and not public.ve_tirada(p_jugador, case when p.tipo = 'peticion' then p.para else p.jugador_id end, p.que),
     -- La CD de una petición es secreta hasta que el máster cierra el hilo (o la enseña).
     'cd', case when p.tipo <> 'peticion' or p.cd_visible
                     or (select estado from public.publicaciones where id = p.responde_a) in ('resuelta', 'rechazada', 'vista')

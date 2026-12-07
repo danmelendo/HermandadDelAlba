@@ -38,9 +38,12 @@ begin
     update public.publicaciones set estado = 'pendiente' where id = p.responde_a and estado = 'espera';
   end if;
 
+  -- Con ficha secreta (Roleros), sin el bonificador ni el total si no lo tiene revelado (oculta).
   return jsonb_build_object(
-    'habilidad', t.nombre, 'modo', p.modo, 'dado', t.dado, 'bono', t.bono, 'extra', p.extra,
-    'dados', to_jsonb(t.dados), 'total', t.total,
+    'habilidad', t.nombre, 'modo', p.modo, 'dado', t.dado, 'extra', p.extra, 'dados', to_jsonb(t.dados),
+    'bono', case when public.ve_tirada(p_jugador, p_jugador, p.que) then t.bono end,
+    'total', case when public.ve_tirada(p_jugador, p_jugador, p.que) then t.total end,
+    'oculta', not public.ve_tirada(p_jugador, p_jugador, p.que),
     'cd', case when p.cd_visible then p.cd end   -- la oculta sigue oculta
   );
 end;

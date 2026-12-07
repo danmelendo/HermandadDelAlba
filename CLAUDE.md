@@ -50,7 +50,10 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
   - lectura: `get_cronica`, `get_tablero`, `ultima_resolucion` y las de Roleros (`get_ficha_revelada`, `get_mi_petate`…);
   - escritura: `publicar`, `retirar_publicacion`, `apuntarse_mision` e `importar_foundry`.
   - Ninguna política de `insert` ni de `select` para `anon` en las tablas nuevas, salvo leer los `canales` activos.
-- **La ficha es del jugador:** en campañas `asincrona`, `get_ficha_revelada` la da entera (sin revelado). Los ojos de revelado del editor están apagados.
+- **La ficha es del jugador:** en la Hermandad, `get_ficha_revelada` la da entera (sin revelado). Los ojos de revelado del editor están apagados.
+  - Lo decide `campanas.ficha_secreta` (falsa aquí). **Roleros** usa estas mismas piezas (crónica, tiradas, tiempo libre…) en campañas con la ficha secreta, donde el jugador solo conoce lo revelado.
+  - Por eso, en la primera migración van las ayudas `ficha_secreta(j)`, `revelado(j, ruta)`, `ruta_tirada(que)` y `ve_tirada(mira, tirador, que)`, y las respetan `nombre_pj` (el autor en la crónica), `publicacion_json` y `tirar_peticion` (con la ficha secreta, sin bonificador ni total: `tirada_oculta` / `oculta`), el tiempo libre (`tirada_info`, `semana_json`, el aviso de `resolver_semanas`), `get_imagen_ficha` e `importar_foundry` (rechaza fichas secretas).
+  - **Cualquier función nueva que devuelva datos de la ficha al jugador** (un bonificador, un total, un nombre) tiene que pasar por esas ayudas. Aquí no cambia nada, pero en Roleros se filtraría el secreto.
 - **Crónica = publicaciones por canal. Decide el máster; el jugador solo dice lo que quiere hacer** ([20261207000000_peticiones.sql](supabase/migrations/20261207000000_peticiones.sql)). Dan lo pidió así: los jugadores no deciden lo que le toca decidir al máster.
   - **El jugador** elige el tipo (charla, pensamiento, acción, comercio…) y escribe. No elige tiradas ni marca si interviene el máster: `publicar` deja libre la charla y el pensamiento, y todo lo demás `pendiente` del máster. Los parámetros viejos de tirada se ignoran.
   - **El máster**, en cualquier publicación abierta (también en una charla, que puede volverse una prueba):

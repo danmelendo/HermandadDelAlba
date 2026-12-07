@@ -30,6 +30,20 @@ create extension if not exists pg_cron;
 -- ------------------------------------------------------------- campañas ----
 alter table public.campanas add column if not exists asincrona boolean not null default false;
 
+-- Ficha secreta (Roleros): el jugador solo conoce de su ficha lo que el máster le
+-- revela con el ojo, también donde la ficha asoma fuera de ella: el nombre del PJ
+-- en la crónica, el bonificador y el total de sus tiradas, las imágenes del
+-- trasfondo. Sin ella, la ficha se ve entera. Al crear la columna, las campañas
+-- que ya ocultaban la ficha (las no asíncronas) la siguen ocultando.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'campanas' and column_name = 'ficha_secreta') then
+    alter table public.campanas add column ficha_secreta boolean not null default false;
+    update public.campanas set ficha_secreta = not asincrona;
+  end if;
+end $$;
+
 -- activa = false: así no sale en la portada de Roleros (que lista las activas).
 -- Esta app no lo mira: su campaña es fija (src/lib/campana.ts).
 insert into public.campanas (id, nombre, orden, asincrona, activa) values
@@ -292,15 +306,80 @@ create policy "master todo" on public.masters_campana for all to authenticated
 
 -- ============================================================== utilidades ==
 
--- Nombre del personaje (o, sin ficha, el del jugador).
-create or replace function public.nombre_pj(p_jugador text)
-returns text
+-- ---------------------------------------------------- ficha secreta ----
+create or replace function public.ficha_secreta(p_jugador text)
+returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select coalesce(nullif(btrim(f.datos ->> 'nombre'), ''), j.nombre)
+  select coalesce((select c.ficha_secreta from public.jugadores j join public.campanas c on c.id = j.campana_id
+                   where j.id = p_jugador), false)
+$$;
+
+-- ¿Conoce el jugador esa parte de su ficha? Sí si la ficha no es secreta, o si
+-- tiene revelada la ruta o algo de lo que cuelga (revelar un padre revela lo de dentro).
+create or replace function public.revelado(p_jugador text, p_ruta text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select not public.ficha_secreta(p_jugador)
+      or exists (
+        select 1 from public.ficha_revelado r
+        where r.jugador_id = p_jugador
+          and r.campo_path in (
+            select array_to_string((string_to_array(p_ruta, '.'))[1:i], '.')
+            from generate_series(1, cardinality(string_to_array(p_ruta, '.'))) i
+          )
+      )
+$$;
+
+-- De qué parte de la ficha sale el bonificador de una tirada (null: no sale de la ficha).
+create or replace function public.ruta_tirada(p_que text)
+returns text
+language sql immutable set search_path = public
+as $$
+  select case
+    when p_que like 'hab:%' then 'habilidades.' || substr(p_que, 5)
+    when p_que like 'salv:%' then 'salvaciones.' || substr(p_que, 6)
+    when p_que like 'car:%' then 'atributos.' || substr(p_que, 5)
+    when p_que = 'ini' then 'combate.ini'
+    when p_que = 'bmc' then 'combate.bmc'
+  end
+$$;
+
+-- ¿Ve p_mira el bonificador y el total de una tirada de p_tirador? Con ficha
+-- secreta, solo el propio tirador y si tiene revelado de dónde sale. (El máster
+-- lee las publicaciones directamente: no pasa por aquí.)
+create or replace function public.ve_tirada(p_mira text, p_tirador text, p_que text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select p_tirador is null
+      or public.ruta_tirada(p_que) is null
+      or not public.ficha_secreta(p_tirador)
+      or (p_mira = p_tirador and public.revelado(p_tirador, public.ruta_tirada(p_que)))
+$$;
+
+-- Nombre del personaje (o, sin ficha, el del jugador). Con ficha secreta, el del
+-- PJ solo cuando su nombre está revelado (los PNJ del máster, siempre).
+create or replace function public.nombre_pj(p_jugador text)
+returns text
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  v_jug  text;
+  v_pj   text;
+  v_pnj  boolean;
+begin
+  select j.nombre, nullif(btrim(f.datos ->> 'nombre'), ''), coalesce((to_jsonb(j) ->> 'pnj')::boolean, false)
+    into v_jug, v_pj, v_pnj
   from public.jugadores j
   left join public.fichas f on f.jugador_id = j.id
   where j.id = p_jugador;
+  if v_pnj or public.revelado(p_jugador, 'nombre') then
+    return coalesce(v_pj, v_jug);
+  end if;
+  return v_jug;
+end;
 $$;
 
 -- Despierta a la Edge Function de Discord. Sin URL o clave en Vault no hace nada,
@@ -544,8 +623,8 @@ create trigger inventario_a_foundry before insert or update or delete on public.
   for each row execute function public.inventario_a_foundry();
 
 -- ====================================================== ficha (asíncronas) ==
--- Igual que antes, salvo que en una campaña asíncrona la ficha es del jugador
--- (la trae de Foundry) y la ve entera.
+-- Igual que antes, salvo que sin ficha secreta (las asíncronas, que la traen de
+-- Foundry, y las de Roleros que la enseñan) el jugador la ve entera.
 create or replace function public.get_ficha_revelada(p_jugador text)
 returns jsonb
 language plpgsql stable security definer set search_path = public
@@ -573,7 +652,7 @@ begin
   end if;
 
   if exists (select 1 from public.jugadores j join public.campanas c on c.id = j.campana_id
-             where j.id = p_jugador and j.activo and c.asincrona) then
+             where j.id = p_jugador and j.activo and not c.ficha_secreta) then
     return d;
   end if;
 
@@ -795,6 +874,10 @@ begin
   perform public.campana_asincrona(p_jugador);
   if exists (select 1 from public.foundry_actores where jugador_id = p_jugador) then
     raise exception 'Tu ficha ya se sincroniza sola con Foundry';
+  end if;
+  -- Con ficha secreta (Roleros) la ficha la lleva el máster: el jugador no la sustituye.
+  if public.ficha_secreta(p_jugador) then
+    raise exception 'Tu ficha la lleva el máster';
   end if;
   if jsonb_typeof(p_ficha) <> 'object' or pg_column_size(p_ficha) > 300000 then
     raise exception 'Ficha no válida';
@@ -1084,7 +1167,8 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'public.nombre_pj(text)', 'public.avisar_discord()', 'public.foundry_encolar(text, text, jsonb, boolean)',
+    'public.nombre_pj(text)', 'public.ficha_secreta(text)', 'public.revelado(text, text)', 'public.ruta_tirada(text)',
+    'public.ve_tirada(text, text, text)', 'public.avisar_discord()', 'public.foundry_encolar(text, text, jsonb, boolean)',
     'public.campana_asincrona(text)', 'public.foundry_campana(text)',
     'public.get_cronica(text, bigint, bigint)', 'public.ultima_resolucion(text)',
     'public.publicar(text, bigint, text, text, text, text, int, boolean, boolean)',
