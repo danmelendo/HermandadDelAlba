@@ -749,7 +749,7 @@ export const CLASES: Clase[] = [
       R(3, "Hazaña: Esgrima amenazadora", "Con al menos 1 de garbo, al acertar con su arma puede intentar desmoralizar con Intimidar como acción rápida.", "Menacing swordplay"),
       R(3, "Hazaña: Golpe preciso", "Con al menos 1 de garbo, suma su nivel al daño con armas de espadachín (daño de precisión; con la otra mano libre o con broquel). Gastando 1 (acción rápida), dobla ese daño en el siguiente ataque.", "Precise strike"),
       R(3, "Hazaña: Iniciativa del espadachín", "Con al menos 1 de garbo, +2 a la iniciativa; con Desenvainado rápido, saca un arma de espadachín al tirar iniciativa.", "Swashbuckler initiative"),
-      ...serie(desde(3, 4), (n, i) => R(n, `Ágil +${i + 1}`, i === 0 ? "+1 de esquiva a la CA con armadura ligera o sin ella (lo pierde si pierde la Des a la CA). Sube 1 cada 4 niveles." : `Ágil pasa a +${i + 1}.`, i === 0 ? "Nimble" : undefined)),
+      ...serie(desde(3, 4), (n, i) => R(n, `Ágil +${i + 1}`, i === 0 ? "+1 de esquiva a la CA con armadura ligera o sin ella (ya sumado a la CA de toque y a la DMC). Lo pierde si pierde la Des a la CA. Sube 1 cada 4 niveles." : `Ágil pasa a +${i + 1}.`, i === 0 ? "Nimble" : undefined)),
       ...serie(desde(4, 4), (n, i) => R(n, "Dote adicional", i === 0 ? "Una dote de combate; otra cada 4 niveles. Al ganar una puede cambiar otra anterior de estas, si no es requisito de nada." : "Otra dote de combate.", i === 0 ? "Bonus feat" : undefined)),
       ...serie(desde(5, 4, 17), (n, i) => R(n, `Entrenamiento con armas +${i + 1}`, i === 0 ? "+1 al ataque y al daño con armas de espadachín, y con ellas tiene Crítico mejorado. Sube 1 cada 4 niveles." : `El bonificador pasa a +${i + 1}.`, i === 0 ? "Swashbuckler weapon training" : undefined)),
       R(7, "Hazaña: Finta superior", "Con al menos 1 de garbo, acción estándar: falla a propósito un ataque y el enemigo pierde la Des a la CA hasta el principio de su siguiente turno.", "Superior feint"),
@@ -841,7 +841,7 @@ export const CLASES: Clase[] = [
       R(8, "Ráfaga de luchador mejorada", "La ráfaga cuenta como Combate con dos armas mejorado: un ataque más."),
       R(15, "Ráfaga de luchador mayor", "La ráfaga cuenta como Combate con dos armas mayor: otro ataque más."),
       ...serie(desde(3, 4), (n, i) => R(n, `Entrenamiento en maniobras ${i + 1}`, i === 0 ? "+1 a una maniobra de combate y a la DMC contra ella. Cada 4 niveles elige otra, y las que ya tenía suben +1." : "Otra maniobra, y las que ya tenía suben +1.", i === 0 ? "Maneuver training" : undefined)),
-      ...serie([4, 9, 13, 18], (n, i) => R(n, `Bonificador a la CA +${i + 1}`, i === 0 ? "+1 de esquiva a la CA y a la DMC con armadura ligera o sin ella y carga ligera. Sube a +2 a nivel 9, +3 a nivel 13 y +4 a nivel 18." : `El bonificador pasa a +${i + 1}.`, i === 0 ? "AC bonus" : undefined)),
+      ...serie([4, 9, 13, 18], (n, i) => R(n, `Bonificador a la CA +${i + 1}`, i === 0 ? "+1 de esquiva a la CA y a la DMC con armadura ligera o sin ella y carga ligera (ya sumado a la CA de toque y a la DMC). Sube a +2 a nivel 9, +3 a nivel 13 y +4 a nivel 18." : `El bonificador pasa a +${i + 1}.`, i === 0 ? "AC bonus" : undefined)),
       ...serie([4, 10, 16], (n, i) => R(n, `Noqueo ${i + 1}/día`, i === 0 ? "Lo anuncia antes de atacar: si acierta y hace daño, Fort (CD 10 + ½ nivel + Fue o Des, el mayor) o queda inconsciente 1d6 asaltos. 2/día a nivel 10 y 3/día a nivel 16." : "Un uso más al día.", i === 0 ? "Knockout" : undefined)),
       R(5, "Golpe de luchador (mágico)", "Sus impactos sin armas cuentan como mágicos para superar la reducción de daño.", "Brawler's strike"),
       R(9, "Golpe de luchador (hierro frío y plata)", "Sus impactos sin armas cuentan como de hierro frío y de plata."),
@@ -926,6 +926,19 @@ export function claseDe(texto: unknown): Clase | undefined {
   const t = texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   if (!t) return undefined;
   return CLASES.find((c) => t.startsWith(c.clave.slice(0, -1)) || t === c.ingles.toLowerCase());
+}
+
+/** Las clases de la ficha y el nivel en cada una. Lee la multiclase como la escribe Foundry
+    («Pícaro 3 / Espadachín 1»); con una sola clase sin número, vale el nivel de la ficha.
+    `clase` vacía: esa parte no está en estas reglas (el magus, una de prestigio…). */
+export function clasesDe(texto: unknown, nivel?: unknown): { texto: string; clase?: Clase; nivel: number }[] {
+  if (typeof texto !== "string") return [];
+  const partes = texto.split(/\s*[/+,]\s*/).map((p) => p.trim()).filter(Boolean);
+  return partes.map((p) => {
+    const m = /^(.*?)\s*(\d{1,2})$/.exec(p);
+    const n = m ? Number(m[2]) : partes.length === 1 && typeof nivel === "number" ? nivel : 1;
+    return { texto: p, clase: claseDe(m ? m[1] : p), nivel: Math.max(1, Math.min(20, Math.floor(n) || 1)) };
+  });
 }
 
 export const ataqueBase = (c: Clase, nivel: number) =>

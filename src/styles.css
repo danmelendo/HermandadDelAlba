@@ -467,6 +467,10 @@ form.pagina > .boton { align-self: flex-start; }
 .asistente h3 { margin: 10px 0 4px; }
 .asistente .cambios { margin: 0 0 8px; padding-left: 1.1em; font-size: 0.94rem; }
 .asistente .fila .nota { margin: 0; }
+.asistente-clases { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.asistente-clase { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em auto; align-items: end; gap: 8px; }
+.asistente-clase .quitar { margin-bottom: 4px; }
+.asistente-multiclase { margin: 6px 0 2px; }
 .selector-conjuros { margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--borde); }
 .selector-conjuros .fila { justify-content: flex-start; gap: 6px; margin-bottom: 6px; }
 .selector-conjuros .fila .campo { flex: 1; min-width: 0; }

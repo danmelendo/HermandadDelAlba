@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { FichaDatos } from "../lib/api";
 import { CORTO, esObjeto, modificador, type Atributo } from "../lib/ficha";
-import { aplicar, eleccionInicial, modsDe, type Eleccion } from "../lib/reglas/aplicar";
-import { CLASES, claseDe, type ListaConjuros } from "../lib/reglas/clases";
+import { aplicar, eleccionInicial, modsDe, type Eleccion, type NivelClase } from "../lib/reglas/aplicar";
+import { CLASES, clasesDe, type ListaConjuros } from "../lib/reglas/clases";
 import { conjurosDe } from "../lib/reglas/conjuros";
 import { DOTES, slug, type TipoDote } from "../lib/reglas/dotes";
 import {
@@ -17,24 +17,29 @@ import { RAZAS, razaDe } from "../lib/reglas/razas";
 const ATRIBUTOS = Object.keys(CORTO) as Atributo[];
 const conSigno = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-/** Raza y clase de PF1e: rellena la ficha con lo que dan. Todo queda editable. */
+/** Raza y clase (o clases: multiclase) de PF1e: rellena la ficha con lo que dan. Todo queda editable. */
 export default function Asistente({ datos, setDatos }: { datos: FichaDatos; setDatos: (f: (d: FichaDatos) => FichaDatos) => void }) {
-  const [e, setE] = useState<Eleccion>(() => eleccionInicial(datos, razaDe, claseDe));
+  const [e, setE] = useState<Eleccion>(() => eleccionInicial(datos, razaDe));
   const [hecho, setHecho] = useState(false);
   const cambiar = (c: Partial<Eleccion>) => { setE((x) => ({ ...x, ...c })); setHecho(false); };
+  const ponerClase = (i: number, c: Partial<NivelClase>) => cambiar({ clases: e.clases.map((x, j) => (j === i ? { ...x, ...c } : x)) });
   const raza = RAZAS.find((r) => r.clave === e.raza);
-  const clase = CLASES.find((c) => c.clave === e.clase);
+  const clases = e.clases.flatMap((x) => CLASES.filter((c) => c.clave === x.clase));
+  const total = e.clases.reduce((s, x) => s + (x.clase ? x.nivel : 0), 0);
+  const multi = e.clases.length > 1;
   const vista = useMemo(() => aplicar(datos, e), [datos, e]);
+  // Lo que dice la ficha y no está en estas reglas (el magus, una de prestigio…): al aplicar se perdería.
+  const sinReglas = useMemo(() => clasesDe(datos.clase).filter((x) => !x.clase).map((x) => x.texto), [datos.clase]);
   const aMano = (lista: unknown, origen: string) =>
     esObjeto(lista) ? Object.values(lista).filter((v) => esObjeto(v) && v.origen !== origen).length : 0;
   const manoRaza = raza ? aMano(datos.raciales, "raza") : 0;
-  const manoClase = clase ? aMano(datos.rasgos, "clase") : 0;
+  const manoClase = clases.length ? aMano(datos.rasgos, "clase") : 0;
 
   return (
     <details className="pagina plegable asistente">
       <summary>
         <h2>Asistente PF1e</h2>
-        <span className="tenue">raza y clase del Manual básico</span>
+        <span className="tenue">raza y clase, también multiclase</span>
       </summary>
 
       <div className="rejilla-campos ancha">
@@ -53,17 +58,37 @@ export default function Asistente({ datos, setDatos }: { datos: FichaDatos; setD
             </select>
           </label>
         )}
-        <label className="celda-campo">
-          <span className="etiqueta">Clase</span>
-          <select className="campo" value={e.clase} onChange={(ev) => cambiar({ clase: ev.target.value })}>
-            <option value="">— sin tocar —</option>
-            {CLASES.map((c) => <option key={c.clave} value={c.clave}>{c.nombre}{c.libro ? ` (${c.libro})` : ""}</option>)}
-          </select>
-        </label>
-        <label className="celda-campo">
-          <span className="etiqueta">Nivel</span>
-          <input className="campo cifra" type="number" min={1} max={20} value={e.nivel} onChange={(ev) => cambiar({ nivel: Number(ev.target.value) || 1 })} />
-        </label>
+      </div>
+
+      <div className="asistente-clases">
+        {e.clases.map((x, i) => (
+          <div key={i} className="asistente-clase">
+            <label className="celda-campo">
+              <span className="etiqueta">{!multi ? "Clase" : i === 0 ? "Clase del nivel 1" : `${i + 1}.ª clase`}</span>
+              <select className="campo" value={x.clase} onChange={(ev) => ponerClase(i, { clase: ev.target.value })}>
+                <option value="">{i === 0 ? "— sin tocar —" : "— elige —"}</option>
+                {CLASES.filter((c) => c.clave === x.clase || !e.clases.some((o) => o.clase === c.clave)).map((c) => (
+                  <option key={c.clave} value={c.clave}>{c.nombre}{c.libro ? ` (${c.libro})` : ""}</option>
+                ))}
+              </select>
+            </label>
+            <label className="celda-campo">
+              <span className="etiqueta">Nivel</span>
+              <input className="campo cifra" type="number" min={1} max={20} value={x.nivel} onChange={(ev) => ponerClase(i, { nivel: Number(ev.target.value) || 1 })} />
+            </label>
+            {multi && (
+              <button type="button" className="quitar" title="Quitar esta clase" onClick={() => cambiar({ clases: e.clases.filter((_, j) => j !== i) })}>×</button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="fila asistente-multiclase">
+        <span className="nota">{multi ? `Nivel de personaje ${total}${total > 20 ? " (pasa de 20)" : ""}.` : ""}</span>
+        {e.clases[0]?.clase && total < 20 && (
+          <button type="button" className="boton chico secundario" onClick={() => cambiar({ clases: [...e.clases, { clase: "", nivel: 1 }] })}>
+            + Otra clase (multiclase)
+          </button>
+        )}
       </div>
 
       {raza && (
@@ -72,7 +97,13 @@ export default function Asistente({ datos, setDatos }: { datos: FichaDatos; setD
           {" · "}{raza.tamano === "P" ? "Pequeño" : "Mediano"} · {raza.velocidad} pies
         </p>
       )}
-      {clase && <p className="nota">{clase.nombre}: d{clase.dg}, {clase.rangos} + Int rangos por nivel, ataque {clase.ataque}, salvaciones buenas: {clase.buenas.map((s) => ({ fort: "Fort", ref: "Ref", vol: "Vol" })[s]).join(", ")}.</p>}
+      {clases.map((clase) => (
+        <p key={clase.clave} className="nota">{clase.nombre}: d{clase.dg}, {clase.rangos} + Int rangos por nivel, ataque {clase.ataque}, salvaciones buenas: {clase.buenas.map((s) => ({ fort: "Fort", ref: "Ref", vol: "Vol" })[s]).join(", ")}.</p>
+      ))}
+      {multi && <p className="nota">La primera es la del nivel 1 del personaje: su dado de golpe va al máximo. Las clases de prestigio no están.</p>}
+      {sinReglas.length > 0 && (
+        <p className="nota">La ficha dice «{String(datos.clase)}» y {sinReglas.map((t) => `«${t}»`).join(", ")} no está en estas reglas: al aplicar, la clase se reescribe solo con las de aquí.</p>
+      )}
 
       <div className="opciones">
         <label><input type="checkbox" checked={e.sumarRaza} onChange={(ev) => cambiar({ sumarRaza: ev.target.checked })} /> Sumar los modificadores raciales a los atributos</label>
@@ -89,7 +120,7 @@ export default function Asistente({ datos, setDatos }: { datos: FichaDatos; setD
         <p className="nota">Sin marcar: los atributos se quedan como están (por si ya los sumaste a mano).</p>
       )}
 
-      {(raza || clase) && (
+      {(raza || clases.length > 0) && (
         <>
           <h3>Qué va a cambiar</h3>
           <ul className="cambios">{vista.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
@@ -116,8 +147,11 @@ const LISTAS: { clave: ListaConjuros; nombre: string }[] = [
 
 /** Añade conjuros del Manual básico a la sección de Magia. */
 export function SelectorConjuros({ datos, poner }: { datos: FichaDatos; poner: (ruta: string[], v: unknown) => void }) {
-  const clase = claseDe(datos.clase);
-  const nivel = typeof datos.nivel === "number" ? datos.nivel : 1;
+  // En multiclase, la primera clase que lanza conjuros, con su nivel en ella.
+  const deFicha = clasesDe(datos.clase, datos.nivel);
+  const lanzadora = deFicha.find((x) => x.clase?.magia);
+  const clase = lanzadora?.clase;
+  const nivel = lanzadora?.nivel ?? 1;
   const fila = clase?.magia?.porDia[nivel - 1] ?? [];
   const maxClase = fila.reduce<number>((m, n, i) => (n === null || n === undefined ? m : i), -1);
   // Las listas del alquimista (e investigador), la bruja, el inquisidor, el invocador, el iracundo de sangre y el chamán
@@ -128,7 +162,9 @@ export function SelectorConjuros({ datos, poner }: { datos: FichaDatos; poner: (
   const opciones = useMemo(() => conjurosDe(lista, max), [lista, max]);
   const ya = esObjeto(datos.conjuros) ? datos.conjuros : {};
   const c = opciones.find((x) => x.clave === elegido);
-  const mod = clase?.magia ? modificador((esObjeto(datos.atributos) ? datos.atributos : {})[clase.magia.atributo]) : null;
+  // La CD, con el atributo de la clase de esa lista (si tiene dos clases que lanzan).
+  const magia = deFicha.find((x) => x.clase?.magia?.lista === lista)?.clase?.magia ?? clase?.magia;
+  const mod = magia ? modificador((esObjeto(datos.atributos) ? datos.atributos : {})[magia.atributo]) : null;
 
   const anadir = () => {
     if (!c) return;

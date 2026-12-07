@@ -229,6 +229,12 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
   - **Monedas:** el oro se guarda en po con decimales (87,63), pero se enseña siempre en monedas: «87 po · 6 pp · 3 pc» (`oro()` y `monedas()` de `lib/formato.ts`). En el despacho se edita con tres casillas: oro, plata y cobre. Aquí `pp` son piezas de plata; el platino de Foundry se convierte a oro al importar.
   - **Contenedores:** `inventario.dentro_de` es el objeto que lo lleva (la mochila). Lo de Foundry lo trae (`dentro`) y lo enlazan `importar_foundry` y `foundry_subir`. En el despacho se elige con «Dentro de», sin dejar ciclos. El jugador lo lee con `get_mi_equipo`, que es `get_mi_petate` (de Roleros, no se toca) más `dentro_de`. En el Equipo, el contenedor se despliega con lo que lleva.
 - **Ficha = JSON libre:** listas como objetos con clave estable y en minúsculas ascii (`dotes.dote-xxx`), pintadas con `ordenados()`, y comparadas con `canon()`. El editor no se pinta hasta tener la ficha.
+- **Asistente PF1e y multiclase** ([lib/reglas/aplicar.ts](src/lib/reglas/aplicar.ts)): una fila por clase con su nivel y «+ Otra clase». La primera es la del nivel 1 del PJ (su dado de golpe, al máximo; el resto, la media).
+  - Se suman el ataque base, las salvaciones base y los PG de cada clase. Rasgos, habilidades de bardo y druida, CA del monje, Ágil y magia van por el nivel en esa clase.
+  - Escribe `clase` como Foundry: «Pícaro 3 / Espadachín 1», con `nivel` = total; con una sola clase, solo el nombre.
+  - Rasgos con la clase delante («Espadachín 1. …»). Un «Conjuros al día» por cada clase que lanza: el primero sigue en `clase-por-dia`, para no perder lo revelado.
+  - Lee la ficha con `clasesDe()` (también la multiclase importada de Foundry y los nombres en inglés). Si no se entiende, tira del registro `asistente.clase.clases`; los registros de antes solo tienen `clave`.
+  - Lo que no está en `lib/reglas` (el magus, las clases de prestigio) lo avisa: al aplicar, la clase se reescribe solo con las conocidas.
 - **Unidades de Pathfinder:** pies, libras, galones y °F.
 - **Service worker:** nunca cachea Supabase; la navegación va con `cache: "no-cache"`; si cambias su estrategia, sube `VERSION`.
 
@@ -277,7 +283,7 @@ bot-voces/              bot de Discord que dice quién habla; corre en el PC del
 **Hecho**
 - Portada (solo jugadores de la Hermandad), ficha con importación del JSON de Foundry, petate, crónica por canales, tablón con apuntarse, diario y retrato (arriba de la ficha, como en la hoja de Foundry: a la izquierda con los PG debajo y las características a la derecha y junto a cada intervención del personaje en la crónica; sin aro dorado, porque suelen ser fichas de Foundry con su propio marco).
 - Despacho:
-  - jugadores y editor de ficha (con el asistente PF1e);
+  - jugadores y editor de ficha (con el asistente PF1e, también multiclase);
   - crónica con cola de lo pendiente y resolución con oro, objetos y traspasos;
   - tablón de misiones: «Tablón» enseña el corcho como lo ven los jugadores (solo las clavadas), «Informes» revisa los encargos entregados y «Gestionar» las edita;
   - canales, Discord (quién es quién) y Foundry (clave, actores y cola).
