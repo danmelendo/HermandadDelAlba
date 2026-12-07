@@ -3,7 +3,7 @@ import { CLASES, ataqueBase, ataques, salvacionBase, signo, type Clase } from ".
 import { RAZAS, type Raza } from "../lib/reglas/razas";
 import { HABILIDADES, type Atributo } from "../lib/ficha";
 
-/* «Clases y razas» en Reglas: las del Manual básico (y el pistolero), sacadas
+/* Clases y razas en Reglas (dos categorías más del índice): las del Manual básico (y el pistolero), sacadas
    de src/lib/reglas/, las mismas que usa el asistente del despacho. Cada una en
    su página (/reglas/clase-barbaro, /reglas/raza-enano), con la tabla de nivel
    1 a 20 (ataque base, salvaciones y rasgos de cada nivel) y los conjuros al día. */
@@ -18,7 +18,7 @@ const limpio = (t: string) => t.replace(/\s*\((?:ya sumad|súmalo)[^)]*\)/g, "")
 
 /** Lo que se busca en cada una: nombre y todo lo que dice. */
 const textoClase = (c: Clase) => [c.nombre, c.ingles, c.rol, ...c.rasgos.flatMap((r) => [r.nombre, r.ingles ?? "", r.texto])].join(" ");
-const textoRaza = (r: Raza) => [r.nombre, r.ingles, r.idiomas, ...r.rasgos.flatMap((x) => [x.nombre, x.texto])].join(" ");
+const textoRaza = (r: Raza) => [r.nombre, r.ingles, r.rol, r.idiomas, ...r.rasgos.flatMap((x) => [x.nombre, x.texto])].join(" ");
 
 export const esClaseORaza = (id?: string) => !!id && /^(clase|raza)-/.test(id);
 
@@ -30,40 +30,50 @@ export function filtrarClasesRazas(casa?: (texto: string) => boolean) {
   };
 }
 
-/** En el índice de Reglas: un botón por clase y por raza. */
+const corto = (a: Atributo) => ATRIBUTO[a].slice(0, 3);
+const ATAQUE_CORTO = { alto: "ataque alto", medio: "ataque medio", bajo: "ataque bajo" } as const;
+const metaClase = (c: Clase) => `d${c.dg} · ${ATAQUE_CORTO[c.ataque]} · ${c.buenas.map((s) => SALVACION[s].slice(0, s === "fort" ? 4 : 3)).join(", ")}`;
+const modsRaza = (r: Raza) => (r.libre ? "+2 a elegir" : Object.entries(r.mods).map(([k, v]) => `${signo(v!)} ${corto(k as Atributo)}`).join(", "));
+const metaRaza = (r: Raza) => `${modsRaza(r)} · ${r.velocidad} pies`;
+
+/** Las dos categorías del índice, con lo que casa con lo buscado: para los saltos de arriba. */
+export function camposClasesRazas(casa?: (texto: string) => boolean) {
+  const { clases, razas } = filtrarClasesRazas(casa);
+  return [
+    { id: "cat-pf-clases", nombre: "Clases", icono: "🛡", n: clases.length },
+    { id: "cat-pf-razas", nombre: "Razas", icono: "🧝", n: razas.length },
+  ].filter((c) => c.n > 0);
+}
+
+/** En el índice de Reglas, como dos categorías más: una tarjeta por clase y otra por raza. */
 export function IndiceClasesRazas({ casa, abrir }: { casa?: (texto: string) => boolean; abrir: (id: string) => void }) {
   const { clases, razas } = filtrarClasesRazas(casa);
-  if (!clases.length && !razas.length) return null;
+  const tarjeta = (id: string, titulo: string, texto: string, meta: string) => (
+    <button key={id} id={`regla-${id}`} type="button" className="pagina regla-carta" onClick={() => abrir(id)}>
+      <span className="regla-carta-titulo">{titulo}</span>
+      <span className="regla-carta-texto">{texto}</span>
+      <span className="regla-carta-meta">{meta}</span>
+    </button>
+  );
   return (
-    <section className="reglas-campo" id="cat-clases-y-razas">
-      <h2 className="reglas-campo-titulo"><span aria-hidden>🛡</span> Clases y razas <small>{clases.length + razas.length}</small></h2>
-      <div className="pagina pf-indice">
-        {clases.length > 0 && (
-          <>
-            <p className="etiqueta">Clases · nivel 1 a 20</p>
-            <div className="pf-botones">
-              {clases.map((c) => (
-                <button key={c.clave} id={`regla-clase-${c.clave}`} type="button" className="chip" onClick={() => abrir(`clase-${c.clave}`)}>
-                  {c.nombre} <small>d{c.dg}</small>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {razas.length > 0 && (
-          <>
-            <p className="etiqueta">Razas</p>
-            <div className="pf-botones">
-              {razas.map((r) => (
-                <button key={r.clave} id={`regla-raza-${r.clave}`} type="button" className="chip" onClick={() => abrir(`raza-${r.clave}`)}>
-                  {r.nombre}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+    <>
+      {clases.length > 0 && (
+        <section className="reglas-campo" id="cat-pf-clases">
+          <h2 className="reglas-campo-titulo"><span aria-hidden>🛡</span> Clases <small>{clases.length}</small></h2>
+          <div className="reglas-cartas">
+            {clases.map((c) => tarjeta(`clase-${c.clave}`, c.nombre, c.rol, metaClase(c)))}
+          </div>
+        </section>
+      )}
+      {razas.length > 0 && (
+        <section className="reglas-campo" id="cat-pf-razas">
+          <h2 className="reglas-campo-titulo"><span aria-hidden>🧝</span> Razas <small>{razas.length}</small></h2>
+          <div className="reglas-cartas">
+            {razas.map((r) => tarjeta(`raza-${r.clave}`, r.nombre, r.rol, metaRaza(r)))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -87,7 +97,7 @@ export function PaginaClaseRaza({ id, abrir, volver }: { id: string; abrir: (id:
     <>
       <div className="fila regla-migas">
         <button type="button" className="boton chico claro" onClick={volver}>← Índice</button>
-        <span className="regla-migas-campo">🛡 {esClase ? "Clases" : "Razas"} · {i + 1} de {lista.length}</span>
+        <span className="regla-migas-campo">{esClase ? "🛡 Clases" : "🧝 Razas"} · {i + 1} de {lista.length}</span>
       </div>
       {esClase ? <FichaClase c={CLASES[i]} /> : <FichaRaza r={RAZAS[i]} />}
       <nav className="regla-vecinas">
@@ -256,8 +266,9 @@ function FichaRaza({ r }: { r: Raza }) {
   const mods = Object.entries(r.mods).map(([k, v]) => `${signo(v!)} ${ATRIBUTO[k as Atributo]}`);
   return (
     <article className="pagina regla-abierta pf">
-      <p className="regla-abierta-campo etiqueta">🛡 Raza · Manual básico</p>
+      <p className="regla-abierta-campo etiqueta">🧝 Raza · Manual básico</p>
       <h2>{r.nombre} <span className="pf-ingles">{r.ingles}</span></h2>
+      <p className="pf-rol">{r.rol}</p>
       <dl className="renglones pf-datos">
         <div><dt>Características</dt><dd>{r.libre ? "+2 a una, a elegir" : mods.join(", ")}</dd></div>
         <div><dt>Tamaño</dt><dd>{r.tamano === "P" ? "Pequeño" : "Mediano"}</dd></div>

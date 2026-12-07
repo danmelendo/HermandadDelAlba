@@ -1215,12 +1215,8 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .regla-master.oculta > .regla-cabeza, .regla-master.oculta > .nota { opacity: 0.7; }
 .regla-master .form-master, .reglas-nueva .form-master { margin-top: 0; padding-top: 0; border-top: 0; }
 .regla-master .nota { margin: 6px 0 0; }
-/* Clases y razas de PF1e (ClasesRazas.tsx): botones en el índice y cada una en su página. */
-.pf-indice .etiqueta { margin: 0 0 6px; }
-.pf-botones { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.pf-botones:last-child { margin-bottom: 0; }
-.pf-botones .chip { padding: 4px 11px; scroll-margin: 60px; }
-.pf-botones small { color: var(--tinta-tenue); font-size: 0.78em; }
+/* Clases y razas de PF1e (ClasesRazas.tsx): tarjetas en el índice y cada una en su página. */
+.regla-carta-meta { margin-top: auto; padding-top: 2px; font: 600 0.7rem var(--titulo); letter-spacing: 0.05em; color: var(--tinta-tenue); }
 .pf-ingles { font: italic 400 0.86rem var(--texto); color: var(--tinta-tenue); text-transform: none; letter-spacing: 0; }
 .pf-rol { margin: 0 0 8px; font-style: italic; }
 .pf-datos > div { grid-template-columns: 8.2em 1fr; }

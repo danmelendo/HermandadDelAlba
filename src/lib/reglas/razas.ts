@@ -12,6 +12,8 @@ export type Raza = {
   clave: string;
   nombre: string;
   ingles: string;
+  /** Cómo es, en una frase (para Reglas). */
+  rol: string;
   mods: Partial<Record<Atributo, number>>;
   /** +2 a un atributo a elegir (humano, semielfo, semiorco). */
   libre?: boolean;
@@ -35,6 +37,7 @@ const pequeno: Rasgo = {
 export const RAZAS: Raza[] = [
   {
     clave: "enano", nombre: "Enano", ingles: "Dwarf",
+    rol: "Pueblo recio y tenaz de las montañas y las profundidades, maestro de la piedra y el metal.",
     mods: { con: 2, sab: 2, car: -2 }, tamano: "M", velocidad: 20, velocidadFija: true,
     rasgos: [
       { nombre: "Lento y firme", texto: "Velocidad 20 pies, que nunca se reduce por armadura ni carga." },
@@ -51,6 +54,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "elfo", nombre: "Elfo", ingles: "Elf",
+    rol: "Pueblo longevo y grácil, de sentidos agudos y con una afinidad natural por la magia.",
     mods: { des: 2, int: 2, con: -2 }, tamano: "M", velocidad: 30,
     habilidades: { percepcion: 2 },
     rasgos: [
@@ -64,6 +68,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "gnomo", nombre: "Gnomo", ingles: "Gnome",
+    rol: "Pequeños, curiosos y excéntricos, con algo de la magia de las hadas en la sangre.",
     mods: { con: 2, car: 2, fue: -2 }, tamano: "P", velocidad: 20,
     habilidades: { percepcion: 2, sigilo: 4 },
     rasgos: [
@@ -81,6 +86,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "mediano", nombre: "Mediano", ingles: "Halfling",
+    rol: "Pequeños, ágiles y con suerte, que pasan desapercibidos donde otros no podrían.",
     mods: { des: 2, car: 2, fue: -2 }, tamano: "P", velocidad: 20, salvaciones: 1,
     habilidades: { percepcion: 2, acrobacias: 2, trepar: 2, sigilo: 4 },
     rasgos: [
@@ -95,6 +101,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "semielfo", nombre: "Semielfo", ingles: "Half-elf",
+    rol: "Hijos de elfo y humano, adaptables y a caballo entre dos mundos.",
     mods: {}, libre: true, tamano: "M", velocidad: 30,
     habilidades: { percepcion: 2 },
     rasgos: [
@@ -109,6 +116,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "semiorco", nombre: "Semiorco", ingles: "Half-orc",
+    rol: "Hijos de orco y humano, fuertes e intimidantes, que se ganan su sitio a pulso.",
     mods: {}, libre: true, tamano: "M", velocidad: 30,
     habilidades: { intimidar: 2 },
     rasgos: [
@@ -122,6 +130,7 @@ export const RAZAS: Raza[] = [
   },
   {
     clave: "humano", nombre: "Humano", ingles: "Human",
+    rol: "El pueblo más numeroso y versátil: ambicioso, adaptable y capaz de cualquier oficio.",
     mods: {}, libre: true, tamano: "M", velocidad: 30,
     rasgos: [
       { nombre: "Dote adicional", texto: "Una dote más a nivel 1." },

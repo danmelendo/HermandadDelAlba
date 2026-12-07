@@ -8,7 +8,7 @@ import { haceCuanto } from "../lib/formato";
 import { sinFormato } from "../lib/discordmd";
 import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { Ojo } from "../components/Ojo";
-import { IndiceClasesRazas, PaginaClaseRaza, esClaseORaza, filtrarClasesRazas } from "../components/ClasesRazas";
+import { IndiceClasesRazas, PaginaClaseRaza, camposClasesRazas, esClaseORaza } from "../components/ClasesRazas";
 
 /* Las reglas de la campaña: el compendio de PF1e (reglas/*.md, subido con
    scripts/reglas-subir.mjs) y lo que escriba el máster, con el formato de
@@ -61,8 +61,9 @@ function trozo(texto: string, q: string): React.ReactNode {
 
 // Lo buscado se conserva al abrir un apartado y volver al índice.
 let buscado = "";
+const saltar = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-/** Índice de tarjetas por categoría, con buscador, y las clases y razas de PF1e.
+/** Índice de tarjetas por categoría, con buscador; al final, las clases y las razas de PF1e como dos categorías más.
     Lo usan el jugador y la vista previa del máster. abrir recibe el id de la
     página: el número de un apartado o «clase-…» / «raza-…». */
 function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: string) => void; ultima?: string }) {
@@ -70,8 +71,8 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
   const q = normal(buscar.trim());
   const vistas = useMemo(() => (q ? reglas.filter((r) => normal(r.titulo).includes(q) || normal(sinFormato(r.texto)).includes(q)) : reglas), [reglas, q]);
   const casa = useMemo(() => (q ? (t: string) => normal(t).includes(q) : undefined), [q]);
-  const pf = useMemo(() => filtrarClasesRazas(casa), [casa]);
-  const halladas = vistas.length + pf.clases.length + pf.razas.length;
+  const pf = useMemo(() => camposClasesRazas(casa), [casa]);
+  const halladas = vistas.length + pf.reduce((n, c) => n + c.n, 0);
   const grupos = porCategoria(vistas);
   useEffect(() => { buscado = buscar; }, [buscar]);
   // Al volver de un apartado, su tarjeta a la vista.
@@ -86,19 +87,22 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
         <h2>Reglas</h2>
         <input className="campo" type="search" placeholder="Buscar en las reglas…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         {!reglas.length && <p className="nota">Todavía no hay reglas escritas: de momento, las clases y razas.</p>}
-        {!q && porCategoria(reglas).length > 1 && (
+        {!q && (
           <div className="reglas-saltos">
             {porCategoria(reglas).map(([c, rs]) => (
-              <button key={c} type="button" className="chip"
-                onClick={() => document.getElementById(`cat-${normal(c).replace(/\W+/g, "-")}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <button key={c} type="button" className="chip" onClick={() => saltar(`cat-${normal(c).replace(/\W+/g, "-")}`)}>
                 {icono(c)} {c} <small>{rs.length}</small>
+              </button>
+            ))}
+            {pf.map((c) => (
+              <button key={c.id} type="button" className="chip" onClick={() => saltar(c.id)}>
+                {c.icono} {c.nombre} <small>{c.n}</small>
               </button>
             ))}
           </div>
         )}
         {q && <p className="nota">{halladas ? `${halladas} ${halladas === 1 ? "página" : "páginas"} con «${buscar.trim()}».` : `Nada que diga «${buscar.trim()}».`}</p>}
       </section>
-      <IndiceClasesRazas casa={casa} abrir={abrir} />
       {grupos.map(([c, rs]) => (
         <section key={c} className="reglas-campo" id={`cat-${normal(c).replace(/\W+/g, "-")}`}>
           <h2 className="reglas-campo-titulo"><span aria-hidden>{icono(c)}</span> {c} <small>{rs.length}</small></h2>
@@ -112,6 +116,7 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
           </div>
         </section>
       ))}
+      <IndiceClasesRazas casa={casa} abrir={abrir} />
     </>
   );
 }
