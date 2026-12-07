@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { borrarRegla, guardarRegla, ordenarReglas, reglasJugador, reglasMaster, type Regla, type ReglaMaster } from "../lib/api";
@@ -8,7 +8,7 @@ import { haceCuanto } from "../lib/formato";
 import { sinFormato } from "../lib/discordmd";
 import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { Ojo } from "../components/Ojo";
-import { IndiceClasesRazas, PaginaClaseRaza, camposClasesRazas, esClaseORaza } from "../components/ClasesRazas";
+import { IndiceClasesRazas, PaginaClaseRaza, campoClaseRaza, camposClasesRazas, esClaseORaza } from "../components/ClasesRazas";
 
 /* Las reglas de la campaña: el compendio de PF1e (reglas/*.md, subido con
    scripts/reglas-subir.mjs) y lo que escriba el máster, con el formato de
@@ -59,12 +59,14 @@ function trozo(texto: string, q: string): React.ReactNode {
   );
 }
 
-// Lo buscado se conserva al abrir un apartado y volver al índice.
+// Lo buscado y la pestaña elegida se conservan al abrir un apartado y volver al índice.
 let buscado = "";
-const saltar = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+let pestanaElegida: string | undefined;
+const idCategoria = (c: string) => `cat-${normal(c).replace(/\W+/g, "-")}`;
 
 /** Índice de tarjetas por categoría, con buscador; al final, las clases y las razas de PF1e como categorías más.
-    Lo usan el jugador y la vista previa del máster. abrir recibe el id de la
+    Arriba, una pestaña por categoría (en la tabla de madera, como las del jugador): se ve una cada vez;
+    buscando, lo que case de todas. Lo usan el jugador y la vista previa del máster. abrir recibe el id de la
     página: el número de un apartado o «clase-…» / «raza-…». */
 function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: string) => void; ultima?: string }) {
   const [buscar, setBuscar] = useState(buscado);
@@ -73,8 +75,21 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
   const casa = useMemo(() => (q ? (t: string) => normal(t).includes(q) : undefined), [q]);
   const pf = useMemo(() => camposClasesRazas(casa), [casa]);
   const halladas = vistas.length + pf.reduce((n, c) => n + c.n, 0);
-  const grupos = porCategoria(vistas);
+  const pestanas = [
+    ...porCategoria(reglas).map(([c]) => ({ id: idCategoria(c), nombre: c, aparte: false })),
+    ...camposClasesRazas().map((c, i) => ({ id: c.id, nombre: c.corto, aparte: i === 0 })),
+  ];
+  // Al volver de un apartado, la pestaña de su categoría; si no, la de la última vez (o la primera).
+  const [pestana, setPestana] = useState(() => {
+    const deUltima = ultima == null ? undefined
+      : esClaseORaza(ultima) ? campoClaseRaza(ultima)
+      : reglas.filter((r) => String(r.id) === ultima).map((r) => idCategoria(r.categoria?.trim() || SIN_CATEGORIA))[0];
+    return [deUltima, pestanaElegida].find((p) => p && pestanas.some((x) => x.id === p)) ?? pestanas[0]?.id;
+  });
+  const elegir = (p: string) => { setPestana(p); setBuscar(""); };
+  const grupos = porCategoria(vistas).filter(([c]) => q || idCategoria(c) === pestana);
   useEffect(() => { buscado = buscar; }, [buscar]);
+  useEffect(() => { pestanaElegida = pestana; }, [pestana]);
   // Al volver de un apartado, su tarjeta a la vista.
   useEffect(() => {
     if (ultima != null) document.getElementById(`regla-${ultima}`)?.scrollIntoView({ block: "center" });
@@ -87,24 +102,20 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
         <h2>Reglas</h2>
         <input className="campo" type="search" placeholder="Buscar en las reglas…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         {!reglas.length && <p className="nota">Todavía no hay reglas escritas: de momento, las clases y razas.</p>}
-        {!q && (
-          <div className="reglas-saltos">
-            {porCategoria(reglas).map(([c, rs]) => (
-              <button key={c} type="button" className="chip" onClick={() => saltar(`cat-${normal(c).replace(/\W+/g, "-")}`)}>
-                {icono(c)} {c} <small>{rs.length}</small>
-              </button>
-            ))}
-            {pf.map((c) => (
-              <button key={c.id} type="button" className="chip" onClick={() => saltar(c.id)}>
-                {c.icono} {c.nombre} <small>{c.n}</small>
-              </button>
-            ))}
-          </div>
-        )}
-        {q && <p className="nota">{halladas ? `${halladas} ${halladas === 1 ? "página" : "páginas"} con «${buscar.trim()}».` : `Nada que diga «${buscar.trim()}».`}</p>}
+        {q && <p className="nota">{halladas ? `${halladas} ${halladas === 1 ? "página" : "páginas"} con «${buscar.trim()}» (de todos los tipos).` : `Nada que diga «${buscar.trim()}».`}</p>}
       </section>
+      <nav className="pestanas reglas-pestanas" aria-label="Tipos de regla">
+        {pestanas.map((p) => (
+          <Fragment key={p.id}>
+            {p.aparte && <span className="reglas-pestanas-corte" aria-hidden />}
+            <button type="button" className={`pestana${!q && p.id === pestana ? " activa" : ""}`} aria-pressed={!q && p.id === pestana} onClick={() => elegir(p.id)}>
+              {p.nombre}
+            </button>
+          </Fragment>
+        ))}
+      </nav>
       {grupos.map(([c, rs]) => (
-        <section key={c} className="reglas-campo" id={`cat-${normal(c).replace(/\W+/g, "-")}`}>
+        <section key={c} className="reglas-campo" id={idCategoria(c)}>
           <h2 className="reglas-campo-titulo"><span aria-hidden>{icono(c)}</span> {c} <small>{rs.length}</small></h2>
           <div className="reglas-cartas">
             {rs.map((r) => (
@@ -116,7 +127,7 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
           </div>
         </section>
       ))}
-      <IndiceClasesRazas casa={casa} abrir={abrir} />
+      <IndiceClasesRazas casa={casa} abrir={abrir} solo={q ? undefined : pestana} />
     </>
   );
 }

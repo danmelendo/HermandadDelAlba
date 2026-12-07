@@ -37,12 +37,14 @@ const deRaza = (r: Raza): Tarjeta => ({ id: `raza-${r.clave}`, nombre: r.nombre,
 const alfabetico = (cs: Clase[]) => [...cs].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
 /** Cuatro categorías más del índice: las clases del Manual básico, las de otros libros, las híbridas y las razas. */
-const CAMPOS: { id: string; nombre: string; icono: string; tarjetas: Tarjeta[] }[] = [
-  { id: "cat-pf-clases", nombre: "Clases", icono: "🛡", tarjetas: CLASES.filter((c) => !c.libro).map(deClase) },
-  { id: "cat-pf-avanzadas", nombre: "Clases avanzadas", icono: "⚜", tarjetas: alfabetico(CLASES.filter((c) => c.libro && !c.padres)).map(deClase) },
-  { id: "cat-pf-hibridas", nombre: "Clases híbridas", icono: "🗡", tarjetas: alfabetico(CLASES.filter((c) => c.padres)).map(deClase) },
-  { id: "cat-pf-razas", nombre: "Razas", icono: "🧝", tarjetas: RAZAS.map(deRaza) },
+const CAMPOS: { id: string; nombre: string; corto: string; icono: string; tarjetas: Tarjeta[] }[] = [
+  { id: "cat-pf-clases", nombre: "Clases", corto: "Clases", icono: "🛡", tarjetas: CLASES.filter((c) => !c.libro).map(deClase) },
+  { id: "cat-pf-avanzadas", nombre: "Clases avanzadas", corto: "Avanzadas", icono: "⚜", tarjetas: alfabetico(CLASES.filter((c) => c.libro && !c.padres)).map(deClase) },
+  { id: "cat-pf-hibridas", nombre: "Clases híbridas", corto: "Híbridas", icono: "🗡", tarjetas: alfabetico(CLASES.filter((c) => c.padres)).map(deClase) },
+  { id: "cat-pf-razas", nombre: "Razas", corto: "Razas", icono: "🧝", tarjetas: RAZAS.map(deRaza) },
 ];
+/** La categoría (su id) de una página de clase o de raza: «clase-mago» → «cat-pf-clases». */
+export const campoClaseRaza = (id: string) => CAMPOS.find((c) => c.tarjetas.some((t) => t.id === id))?.id;
 const iconoClase = (c: Clase) => (c.padres ? "🗡" : c.libro ? "⚜" : "🛡");
 
 /** Las categorías con lo que casa con lo buscado (todo si no se busca nada), sin las que se quedan vacías. */
@@ -53,11 +55,11 @@ export function camposClasesRazas(casa?: (texto: string) => boolean) {
   }).filter((c) => c.n > 0);
 }
 
-/** En el índice de Reglas, como categorías más: una tarjeta por clase y otra por raza. */
-export function IndiceClasesRazas({ casa, abrir }: { casa?: (texto: string) => boolean; abrir: (id: string) => void }) {
+/** En el índice de Reglas, como categorías más: una tarjeta por clase y otra por raza. solo: la de la pestaña elegida. */
+export function IndiceClasesRazas({ casa, abrir, solo }: { casa?: (texto: string) => boolean; abrir: (id: string) => void; solo?: string }) {
   return (
     <>
-      {camposClasesRazas(casa).map((campo) => (
+      {camposClasesRazas(casa).filter((campo) => !solo || campo.id === solo).map((campo) => (
         <section key={campo.id} className="reglas-campo" id={campo.id}>
           <h2 className="reglas-campo-titulo"><span aria-hidden>{campo.icono}</span> {campo.nombre} <small>{campo.n}</small></h2>
           <div className="reglas-cartas">

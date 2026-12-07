@@ -1168,9 +1168,11 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .reglas { display: flex; flex-direction: column; gap: 10px; }
 .reglas-indice .campo { width: 100%; }
 .reglas-indice > .nota { margin: 8px 0 0; }
-.reglas-saltos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.reglas-saltos .chip { padding: 3px 9px; font-size: 0.86rem; }
-.reglas-saltos small { color: var(--tinta-tenue); font-size: 0.78em; }
+/* Los tipos de regla: la tabla de madera de las pestañas del jugador, en varias filas;
+   las de clases y razas, en una fila aparte. */
+.reglas-pestanas { flex-wrap: wrap; margin: 2px 0 4px; padding: 0 4px; }
+.reglas-pestanas .pestana { flex: 1 1 auto; padding: 10px 7px 9px; }
+.reglas-pestanas-corte { flex: 0 0 100%; height: 0; border-top: 1px solid rgba(255, 220, 170, 0.14); }
 /* Cada categoría (campo): su título sobre el cuero y sus apartados en tarjetas. */
 .reglas-campo { scroll-margin-top: 10px; }
 .reglas-campo-titulo {
