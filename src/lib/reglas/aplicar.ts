@@ -131,7 +131,7 @@ export function aplicar(datos: FichaDatos, e: Eleccion): { datos: FichaDatos; ca
       const conocidos = m.conocidos?.[nivel - 1]?.map((n, i) => (n === null || n === undefined ? null : `${i}: ${n}`)).filter(Boolean);
       const texto = [
         `Por día — ${porDia.join(" · ")}.`,
-        conocidos?.length ? `Conocidos — ${conocidos.join(" · ")}.` : "",
+        conocidos?.length ? `${m.preparados ? "Preparados" : "Conocidos"} — ${conocidos.join(" · ")}.` : "",
         m.extra ?? "",
         `CD = 10 + nivel del conjuro ${am < 0 ? "−" : "+"} ${Math.abs(am)} (${CORTO[m.atributo]}).`,
       ].filter(Boolean).join(" ");

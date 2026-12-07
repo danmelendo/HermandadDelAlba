@@ -3,7 +3,8 @@ import { CLASES, ataqueBase, ataques, salvacionBase, signo, type Clase } from ".
 import { RAZAS, type Raza } from "../lib/reglas/razas";
 import { HABILIDADES, type Atributo } from "../lib/ficha";
 
-/* Clases y razas en Reglas (dos categorías más del índice): las del Manual básico (y el pistolero), sacadas
+/* Clases y razas en Reglas (cuatro categorías más del índice): las clases del Manual básico, las
+   avanzadas (pistolero y Guía del jugador avanzada), las híbridas (Guía de clases avanzada) y las razas, sacadas
    de src/lib/reglas/, las mismas que usa el asistente del despacho. Cada una en
    su página (/reglas/clase-barbaro, /reglas/raza-enano), con la tabla de nivel
    1 a 20 (ataque base, salvaciones y rasgos de cada nivel) y los conjuros al día. */
@@ -33,12 +34,16 @@ type Tarjeta = { id: string; nombre: string; rol: string; meta: string; texto: s
 const deClase = (c: Clase): Tarjeta => ({ id: `clase-${c.clave}`, nombre: c.nombre, rol: c.rol, meta: metaClase(c), texto: textoClase(c) });
 const deRaza = (r: Raza): Tarjeta => ({ id: `raza-${r.clave}`, nombre: r.nombre, rol: r.rol, meta: metaRaza(r), texto: textoRaza(r) });
 
-/** Tres categorías más del índice: las clases del Manual básico, las de otros libros y las razas. */
+const alfabetico = (cs: Clase[]) => [...cs].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+/** Cuatro categorías más del índice: las clases del Manual básico, las de otros libros, las híbridas y las razas. */
 const CAMPOS: { id: string; nombre: string; icono: string; tarjetas: Tarjeta[] }[] = [
   { id: "cat-pf-clases", nombre: "Clases", icono: "🛡", tarjetas: CLASES.filter((c) => !c.libro).map(deClase) },
-  { id: "cat-pf-avanzadas", nombre: "Clases avanzadas", icono: "⚜", tarjetas: CLASES.filter((c) => c.libro).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map(deClase) },
+  { id: "cat-pf-avanzadas", nombre: "Clases avanzadas", icono: "⚜", tarjetas: alfabetico(CLASES.filter((c) => c.libro && !c.padres)).map(deClase) },
+  { id: "cat-pf-hibridas", nombre: "Clases híbridas", icono: "🗡", tarjetas: alfabetico(CLASES.filter((c) => c.padres)).map(deClase) },
   { id: "cat-pf-razas", nombre: "Razas", icono: "🧝", tarjetas: RAZAS.map(deRaza) },
 ];
+const iconoClase = (c: Clase) => (c.padres ? "🗡" : c.libro ? "⚜" : "🛡");
 
 /** Las categorías con lo que casa con lo buscado (todo si no se busca nada), sin las que se quedan vacías. */
 export function camposClasesRazas(casa?: (texto: string) => boolean) {
@@ -121,10 +126,11 @@ function FichaClase({ c }: { c: Clase }) {
   const m = c.magia;
   return (
     <article className="pagina regla-abierta pf">
-      <p className="regla-abierta-campo etiqueta">{c.libro ? "⚜" : "🛡"} Clase · {c.libro ?? "Manual básico"}</p>
+      <p className="regla-abierta-campo etiqueta">{iconoClase(c)} {c.padres ? "Clase híbrida" : "Clase"} · {c.libro ?? "Manual básico"}</p>
       <h2>{c.nombre} <span className="pf-ingles">{c.ingles}</span></h2>
       <p className="pf-rol">{c.rol}</p>
       <dl className="renglones pf-datos">
+        {c.padres && <div><dt>Mezcla de</dt><dd>{c.padres}.</dd></div>}
         <div><dt>Dado de golpe</dt><dd>d{c.dg}</dd></div>
         <div><dt>Rangos</dt><dd>{c.rangos} + mod. de Int por nivel</dd></div>
         <div><dt>Ataque base</dt><dd>{ATAQUE[c.ataque]}</dd></div>
@@ -198,7 +204,7 @@ function FichaClase({ c }: { c: Clase }) {
         m.extra ?? "",
         m.conocidos?.some((f) => f[0] != null) ? "Los de nivel 0 se lanzan a voluntad." : "",
       ]} />}
-      {m?.conocidos && <TablaConjuros titulo="Conjuros conocidos" filas={m.conocidos} />}
+      {m?.conocidos && <TablaConjuros titulo={m.preparados ? "Conjuros preparados" : "Conjuros conocidos"} filas={m.conocidos} />}
 
       <h3 className="pf-titulo">Rasgos de clase</h3>
       {NIVELES.filter((n) => deNivel(n).length).map((n) => (
@@ -211,7 +217,7 @@ function FichaClase({ c }: { c: Clase }) {
           ))}
         </section>
       ))}
-      <p className="nota pf-fuente">Fuente: el Manual básico{c.libro ? ` y ${c.libro}` : ""} de Pathfinder 1e, resumido. El detalle de cada rasgo, en <a href={`https://www.d20pfsrd.com/classes/${c.libro ? "base-classes" : "core-classes"}/${c.ingles.toLowerCase()}/`} target="_blank" rel="noreferrer">d20pfsrd</a>.</p>
+      <p className="nota pf-fuente">Fuente: el Manual básico{c.libro ? ` y ${c.libro}` : ""} de Pathfinder 1e, resumido. El detalle de cada rasgo, en <a href={`https://www.d20pfsrd.com/classes/${c.padres ? "hybrid-classes" : c.libro ? "base-classes" : "core-classes"}/${c.ingles.toLowerCase()}/`} target="_blank" rel="noreferrer">d20pfsrd</a>.</p>
     </article>
   );
 }
@@ -219,11 +225,12 @@ function FichaClase({ c }: { c: Clase }) {
 function descripcionMagia(c: Clase): string {
   const m = c.magia!;
   if (m.lista === "al") return "extractos, de Inteligencia: los prepara cada día y funcionan como pociones que solo le sirven a él.";
-  const arcana = ["ar", "br", "su", "bj"].includes(m.lista);
+  const arcana = ["ar", "br", "su", "bj", "sa"].includes(m.lista);
   const primero = m.porDia.findIndex((f) => f.some((x) => x != null)) + 1;
   return [
     `${arcana ? "arcanos" : "divinos"}, de ${ATRIBUTO[m.atributo]}`,
-    m.conocidos ? "espontáneos: conoce unos pocos y lanza el que quiera" : "los prepara cada día",
+    m.preparados ? "prepara unos pocos cada día y lanza el que quiera de ellos con los espacios del día"
+      : m.conocidos ? "espontáneos: conoce unos pocos y lanza el que quiera" : "los prepara cada día",
     primero > 1 ? `desde el nivel ${primero}` : "",
   ].filter(Boolean).join("; ") + ".";
 }

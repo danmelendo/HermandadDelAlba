@@ -2,16 +2,19 @@ import type { Atributo } from "../ficha";
 import type { Rasgo } from "./razas";
 
 /* Las 11 clases del Manual básico de Pathfinder 1e, el pistolero (Combate
-   definitivo) y las 6 de la Guía del jugador avanzada, del nivel 1 al 20. Habilidades de clase con las claves de
+   definitivo), las 6 de la Guía del jugador avanzada y las 10 híbridas de la
+   Guía de clases avanzada, del nivel 1 al 20. Habilidades de clase con las claves de
    HABILIDADES. Las usan el asistente del despacho (escribe en la ficha los
    rasgos hasta el nivel del PJ) y el apartado «Clases y razas» de Reglas.
    «(ya sumado)» en un texto es una nota para quien lee la ficha: el asistente
    ya lo ha puesto en su sitio. Reglas lo quita. */
 
 export type Salvacion = "fort" | "ref" | "vol";
-/** ar: hechicero y mago; br: bardo; cl: clérigo (y oráculo); dr: druida; pa: paladín; ex: explorador;
-    al: alquimista; bj: bruja; in: inquisidor; su: invocador (de estas cuatro no hay conjuros en conjuros.ts). */
-export type ListaConjuros = "ar" | "br" | "cl" | "dr" | "pa" | "ex" | "al" | "bj" | "in" | "su";
+/** ar: hechicero y mago (y arcanista); br: bardo (y escaldo); cl: clérigo (oráculo y sacerdote guerrero);
+    dr: druida (y cazador); pa: paladín; ex: explorador;
+    al: alquimista (e investigador); bj: bruja; in: inquisidor; su: invocador; sa: iracundo de sangre; ch: chamán
+    (de estas seis no hay conjuros en conjuros.ts). */
+export type ListaConjuros = "ar" | "br" | "cl" | "dr" | "pa" | "ex" | "al" | "bj" | "in" | "su" | "sa" | "ch";
 
 export type Magia = {
   lista: ListaConjuros;
@@ -21,6 +24,8 @@ export type Magia = {
   porDia: (number | null)[][];
   /** Conjuros conocidos (bardo y hechicero), misma forma. */
   conocidos?: (number | null)[][];
+  /** Lo de `conocidos` son los que prepara cada día y luego lanza a su gusto con los espacios (arcanista). */
+  preparados?: boolean;
   /** Conjuros de dominio (clérigo) o de escuela (mago): +1 por nivel de conjuro. */
   extra?: string;
   /** Si no son conjuros: «Extractos» (alquimista). */
@@ -48,6 +53,8 @@ export type Clase = {
   rapido?: number;
   /** Libro, si no es del Manual básico. */
   libro?: string;
+  /** Las dos clases de las que sale, si es híbrida: «hechicero y mago». */
+  padres?: string;
 };
 
 const CONOCIMIENTOS = ["arcano", "dungeons", "geografia", "historia", "ingenieria", "local", "naturaleza", "nobleza", "planos", "religion"].map((c) => `conocimiento-${c}`);
@@ -111,6 +118,28 @@ const MEDIO: (number | null)[][] = [
   [null, 2, 1, 1], [null, 2, 2, 1], [null, 3, 2, 1, 0], [null, 3, 2, 1, 1], [null, 3, 2, 2, 1],
   [null, 3, 3, 2, 1], [null, 4, 3, 2, 1], [null, 4, 3, 2, 2], [null, 4, 3, 3, 2], [null, 4, 4, 3, 3],
 ];
+/** Arcanista: espacios al día, del 1 al 9 (los preparados son los conocidos del hechicero). */
+const ARCANISTA: (number | null)[][] = [
+  [null, 2], [null, 3], [null, 4], [null, 4, 2], [null, 4, 3], [null, 4, 4, 2], [null, 4, 4, 3], [null, 4, 4, 4, 2], [null, 4, 4, 4, 3], [null, 4, 4, 4, 4, 2],
+  [null, 4, 4, 4, 4, 3], [null, 4, 4, 4, 4, 4, 2], [null, 4, 4, 4, 4, 4, 3], [null, 4, 4, 4, 4, 4, 4, 2], [null, 4, 4, 4, 4, 4, 4, 3],
+  [null, 4, 4, 4, 4, 4, 4, 4, 2], [null, 4, 4, 4, 4, 4, 4, 4, 3], [null, 4, 4, 4, 4, 4, 4, 4, 4, 2], [null, 4, 4, 4, 4, 4, 4, 4, 4, 3], [null, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+];
+/** Iracundo de sangre: del 1 al 4, desde el nivel 4, espontáneo. */
+const IRACUNDO: (number | null)[][] = [
+  [], [], [], [null, 1], [null, 1], [null, 1], [null, 1, 1], [null, 1, 1], [null, 2, 1], [null, 2, 1, 1],
+  [null, 2, 1, 1], [null, 2, 2, 1], [null, 3, 2, 1, 1], [null, 3, 2, 1, 1], [null, 3, 2, 2, 1],
+  [null, 3, 3, 2, 1], [null, 4, 3, 2, 1], [null, 4, 3, 2, 2], [null, 4, 3, 3, 2], [null, 4, 4, 3, 2],
+];
+const IRACUNDO_CONOCIDOS: (number | null)[][] = [
+  [], [], [], [null, 2], [null, 3], [null, 4], [null, 4, 2], [null, 4, 3], [null, 5, 4], [null, 5, 4, 2],
+  [null, 5, 4, 3], [null, 6, 5, 4], [null, 6, 5, 4, 2], [null, 6, 5, 4, 3], [null, 6, 6, 5, 4],
+  [null, 6, 6, 5, 4], [null, 6, 6, 5, 4], [null, 6, 6, 6, 5], [null, 6, 6, 6, 5], [null, 6, 6, 6, 5],
+];
+/** Sacerdote guerrero: los de 6 niveles, con oraciones (3 a nivel 1, 4 hasta el 5 y luego 5). */
+const SACERDOTE: (number | null)[][] = SEIS.map((f, i) => [i === 0 ? 3 : i < 5 ? 4 : 5, ...f.slice(1)]);
+/** Un valor por nivel, del 1 al 20, para las tablas propias. */
+const dePor = (valores: (n: number) => string) => Array.from({ length: 20 }, (_, i) => valores(i + 1));
+const HIBRIDAS = "Guía de clases avanzada";
 
 export const CLASES: Clase[] = [
   {
@@ -598,6 +627,294 @@ export const CLASES: Clase[] = [
       R(20, "Revelación final", "El último poder de su misterio, el más fuerte.", "Final revelation"),
     ],
     magia: { lista: "cl", atributo: "car", porDia: ESPONTANEO, conocidos: ESPONTANEO_CONOCIDOS, extra: "Usa la lista de conjuros del clérigo." },
+  },
+  /* ------------------------------ Guía de clases avanzada: las híbridas -- */
+  {
+    clave: "arcanista", nombre: "Arcanista", ingles: "Arcanist", libro: HIBRIDAS, padres: "hechicero y mago", dg: 6, rangos: 2, ataque: "bajo", buenas: ["vol"],
+    rol: "Lanzador arcano que prepara sus conjuros como un mago, los lanza con la soltura de un hechicero y retuerce la magia con sus proezas.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas; ninguna armadura ni escudo (estorban sus conjuros).",
+    habilidades: ["tasacion", "artesania", "volar", ...CONOCIMIENTOS, "linguistica", "profesion", "conocimiento-conjuros", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Reserva arcana", "Puntos de magia: caben 3 + nivel y cada día empieza con 3 + ½ nivel. Al lanzar un conjuro puede gastar 1 (acción gratuita) para +1 al nivel de lanzador o +1 a la CD. Sus proezas también gastan de aquí.", "Arcane reservoir"),
+      R(1, "Proeza arcana", "Elige una proeza (golpe de fuerza, arco de llamas, salto dimensional, escudo de energía, estudio rápido, magia potente…). CD 10 + ½ nivel + Car. Otra en cada nivel impar hasta el 19.", "Arcanist exploit"),
+      ...serie(desde(3, 2, 19), (n) => R(n, "Proeza arcana", "Otra proeza.")),
+      R(1, "Trucos", "Prepara trucos (la columna 0 de los preparados) y los lanza a voluntad.", "Cantrips"),
+      R(1, "Consumir conjuros", "Acción de movimiento: gasta un espacio de conjuro del día (no de trucos) y gana tantos puntos de reserva como su nivel. Tantas veces al día como su mod. de Car (mínimo 1).", "Consume spells"),
+      R(11, "Proezas mayores", "Desde ahora puede elegir proezas mayores en lugar de proezas.", "Greater exploits"),
+      R(20, "Supremacía mágica", "Lanza un conjuro preparado sin gastar espacio, pagando 1 + su nivel en puntos de reserva; ese conjuro va con +2 al nivel de lanzador y a la CD.", "Magical supremacy"),
+    ],
+    magia: { lista: "ar", atributo: "int", porDia: ARCANISTA, conocidos: ESPONTANEO_CONOCIDOS, preparados: true, extra: "Libro de conjuros: empieza con todos los trucos y 3 + mod. de Int de nivel 1, y apunta 2 más por nivel. Usa la lista del hechicero y el mago." },
+  },
+  {
+    clave: "cazador", nombre: "Cazador", ingles: "Hunter", libro: HIBRIDAS, padres: "druida y explorador", dg: 8, rangos: 6, ataque: "medio", buenas: ["fort", "ref"],
+    rol: "Cazador que pelea como uno solo con su compañero animal: comparten tácticas y él toma los rasgos de las bestias.",
+    alineamiento: "Neutral en al menos un eje, como el druida.",
+    competencias: "Armas sencillas y marciales; armaduras ligeras e intermedias y escudos (salvo paveses).",
+    habilidades: ["trepar", "artesania", "trato-animales", "sanar", "intimidar", ...con("dungeons", "geografia", "naturaleza"), "percepcion", "profesion", "montar", "conocimiento-conjuros", "sigilo", "supervivencia", "nadar"],
+    rasgos: [
+      R(1, "Compañero animal", "Un compañero animal como el de un druida de su nivel. Puede enseñarle trucos de hostigador en lugar de los normales.", "Animal companion"),
+      R(1, "Foco animal", "Acción rápida: toma el aspecto de un animal (águila, oso, toro, tigre, mono, ratón, lobo, rana…), con bonificadores que suben a los niveles 8 y 15, tantos minutos al día como su nivel. A su compañero le da otro aspecto, sin límite de tiempo.", "Animal focus"),
+      R(1, "Entrenamiento natural", "Cuenta sus niveles de cazador como de druida y de explorador para las dotes y opciones de su compañero animal.", "Nature training"),
+      R(1, "Oraciones", "Conjuros de nivel 0 que puede lanzar a voluntad.", "Orisons"),
+      R(1, "Empatía salvaje", "1d20 + nivel + mod. de Car para mejorar la actitud de un animal (−4 con bestias mágicas de Int 1 o 2).", "Wild empathy"),
+      R(2, "Compañero preciso", "Dote adicional: Disparo preciso o Flanqueo exterior (que también gana su compañero).", "Precise companion"),
+      R(2, "Rastrear", "+½ nivel a Supervivencia para seguir rastros.", "Track"),
+      R(3, "Tácticas de cazador", "Su compañero gana todas sus dotes de trabajo en equipo, aunque no cumpla los requisitos.", "Hunter tactics"),
+      R(3, "Dote de trabajo en equipo", "Una dote de trabajo en equipo; otra cada 3 niveles. Puede cambiar la última que ganó (acción estándar, tantas veces al día como su mod. de Sab).", "Teamwork feat"),
+      ...serie(desde(6, 3, 18), (n) => R(n, "Dote de trabajo en equipo", "Otra dote de trabajo en equipo.")),
+      R(4, "Vínculo empático mejorado", "Vínculo empático con su compañero. Acción rápida: ve por sus ojos (mientras tanto, está cegado).", "Improved empathic link"),
+      R(5, "Paso forestal", "Atraviesa la maleza sin frenarse ni hacerse daño (la mágica, no).", "Woodland stride"),
+      ...serie([7, 13, 19], (n, i) => R(n, "Truco adicional", i === 0 ? "Su compañero aprende un truco más; otro a los niveles 13 y 19." : "Otro truco para su compañero.", i === 0 ? "Bonus trick" : undefined)),
+      R(8, "Segundo foco animal", "Puede tomar dos aspectos a la vez.", "Second animal focus"),
+      R(8, "Rastreo veloz", "Sigue rastros a su velocidad sin penalizador, y al doble con −10.", "Swift tracker"),
+      R(10, "Revivir al compañero", "Como aptitud sortílega, devuelve la vida a su compañero animal muerto (como revivir a los muertos; como resurrección desde el nivel 16), a cambio de un nivel negativo que no se puede quitar y dura 24 horas.", "Raise animal companion"),
+      R(11, "Hablar con el amo", "Él y su compañero se entienden como si hablaran la misma lengua.", "Speak with master"),
+      R(14, "Vínculo empático mayor", "El vínculo llega a 10 millas, y a menos de 1 milla pueden hablarse por telepatía.", "Greater empathic link"),
+      R(17, "Uno con lo salvaje", "Los animales de los tipos de sus focos no le atacan ni a él ni a su compañero si no les obligan o les atacan; pueden desmoralizarlos como acción rápida.", "One with the wild"),
+      R(20, "Cazador maestro", "Sigue rastros a toda velocidad sin penalizador, y cada día elige un foco animal que le dura todo el día, además de los normales.", "Master hunter"),
+    ],
+    magia: { lista: "dr", atributo: "sab", porDia: SEIS, conocidos: SEIS_CONOCIDOS, extra: "Usa la lista del druida, más los conjuros de explorador que no están en ella (a su nivel de explorador)." },
+  },
+  {
+    clave: "chaman", nombre: "Chamán", ingles: "Shaman", libro: HIBRIDAS, padres: "bruja y oráculo", dg: 8, rangos: 4, ataque: "medio", buenas: ["vol"],
+    rol: "Lanzador divino unido a un espíritu que le habla por medio de su animal, y que cada día puede pedir prestados los dones de otros espíritus.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas; armaduras ligeras e intermedias.",
+    habilidades: ["artesania", "diplomacia", "volar", "trato-animales", "sanar", ...con("naturaleza", "planos", "religion"), "profesion", "montar", "conocimiento-conjuros", "supervivencia"],
+    rasgos: [
+      R(1, "Espíritu", "Se vincula a un espíritu (batalla, huesos, llama, cielos, vida, saber, naturaleza, piedra, olas, viento…): le da una aptitud, conjuros para su magia del espíritu y maleficios propios. La aptitud mejora a los niveles 8 (mayor) y 16 (verdadera).", "Spirit"),
+      R(8, "Espíritu mayor", "Gana la aptitud mayor de su espíritu.", "Greater spirit"),
+      R(16, "Espíritu verdadero", "Gana la aptitud verdadera de su espíritu.", "True spirit"),
+      R(1, "Animal espiritual", "Un familiar unido a su espíritu, que le hace falta para preparar los conjuros (1 hora de comunión al día). Desde el nivel 3 puede transmitir sus conjuros de toque y sus maleficios.", "Spirit animal"),
+      R(1, "Oraciones", "Conjuros de nivel 0 que puede preparar y lanzar a voluntad.", "Orisons"),
+      R(1, "Magia del espíritu", "Un espacio al día de cada nivel de conjuro que puede lanzar (no de oraciones) para lanzar sin preparar un conjuro de su espíritu (o de su espíritu errante) de ese nivel.", "Spirit magic"),
+      R(2, "Maleficio", "Elige un maleficio de chamán o de su espíritu. Usarlo es acción estándar; CD 10 + ½ nivel + Sab. Otro a los niveles 4, 8, 10, 12, 16, 18 y 20.", "Hex"),
+      ...serie([4, 8, 10, 12, 16, 18, 20], (n) => R(n, "Maleficio", "Otro maleficio.")),
+      R(4, "Espíritu errante", "Cada día puede vincularse además a otro espíritu y ganar su aptitud; sus conjuros entran en su magia del espíritu.", "Wandering spirit"),
+      R(12, "Espíritu errante mayor", "Gana también la aptitud mayor de su espíritu errante."),
+      R(20, "Espíritu errante verdadero", "Gana también la aptitud verdadera de su espíritu errante."),
+      R(6, "Maleficio errante", "Cada día gana un maleficio de su espíritu o de su espíritu errante; dos desde el nivel 14.", "Wandering hex"),
+      R(14, "Maleficio errante (2)", "Dos maleficios errantes al día."),
+      R(20, "Manifestación", "Se convierte en la encarnación de su espíritu, con los poderes que describe.", "Manifestation"),
+    ],
+    magia: { lista: "ch", atributo: "sab", porDia: COMPLETO, extra: "Más un espacio de cada nivel para la magia del espíritu. Tiene su propia lista de conjuros." },
+  },
+  {
+    clave: "escaldo", nombre: "Escaldo", ingles: "Skald", libro: HIBRIDAS, padres: "bárbaro y bardo", dg: 8, rangos: 4, ataque: "medio", buenas: ["fort", "vol"],
+    rol: "Poeta guerrero que con sus cantos enciende la furia de sus aliados y pelea a su lado.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y marciales; armaduras ligeras e intermedias y escudos (salvo paveses). Con armadura ligera o intermedia y con escudo lanza sus conjuros sin fallo arcano.",
+    habilidades: ["acrobacias", "tasacion", "enganar", "trepar", "artesania", "diplomacia", "escapismo", "trato-animales", "intimidar", ...CONOCIMIENTOS, "linguistica", "percepcion", "interpretar", "profesion", "montar", "averiguar-intenciones", "conocimiento-conjuros", "nadar", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Conocimiento de bardo", "+½ nivel (mínimo +1) a todas las pruebas de Conocimiento, y puede hacerlas sin estar entrenado.", "Bardic knowledge"),
+      R(1, "Trucos", "Conjuros de nivel 0 que puede lanzar a voluntad.", "Cantrips"),
+      R(1, "Canto de furia", "Asaltos al día: 3 + mod. de Car, +2 por nivel a partir del 2. Empezar es acción estándar (de movimiento desde el nivel 7 y rápida desde el 13); mantenerlo, gratuita.", "Raging song"),
+      R(1, "Furia inspirada", "Su primer canto: los aliados que le oyen y lo aceptan ganan +2 a Fue y Con y +1 a Voluntad, con −1 a la CA y las limitaciones de la furia del bárbaro. Voluntad +1 cada 4 niveles; Fue y Con, +4 a nivel 8 y +6 a nivel 16.", "Inspired rage"),
+      ...serie(desde(4, 4), (n, i) => R(n, `Furia inspirada +${i + 2}`, `La furia inspirada da +${i + 2} a Voluntad${n === 8 ? " y +4 a Fue y Con" : n === 16 ? " y +6 a Fue y Con" : ""}.`)),
+      R(1, "Escribir pergamino", "Dote adicional: puede hacer pergaminos.", "Scribe Scroll"),
+      R(2, "Interpretación versátil", "Elige un tipo de Interpretar: puede usar su bonificador en lugar de los de dos habilidades asociadas. Otro tipo a los niveles 7, 12 y 17.", "Versatile performance"),
+      ...serie([7, 12, 17], (n) => R(n, "Interpretación versátil", "Otro tipo de Interpretar.")),
+      R(2, "Versado", "+4 a las salvaciones contra interpretaciones de bardo, efectos sónicos y los que dependen del idioma.", "Well-versed"),
+      R(3, "Poder de furia", "Aprende un poder de furia del bárbaro que ganan él y quienes estén en su furia inspirada (no uno que se active con acción estándar o gastando asaltos de furia). Otro cada 3 niveles.", "Rage power"),
+      ...serie(desde(6, 3, 18), (n) => R(n, "Poder de furia", "Otro poder de furia.")),
+      R(3, "Canto de marcha", "Gastando 1 asalto de canto, sus aliados a 60 pies pueden apresurarse durante 1 hora como si caminaran (sin daño ni fatiga por ello).", "Song of marching"),
+      R(4, "Esquiva asombrosa", "No queda desprevenido ni pierde la Des a la CA contra atacantes invisibles.", "Uncanny dodge"),
+      R(8, "Esquiva asombrosa mejorada", "No se le puede flanquear, salvo quien tenga 4 niveles más que él de una clase con ataque furtivo.", "Improved uncanny dodge"),
+      ...serie([5, 11, 17], (n, i) => R(n, `Saber de conjuros ${i + 1}/día`, i === 0 ? "1/día lanza, con un espacio suyo del mismo nivel o más, un conjuro de la lista del bardo, del clérigo o del hechicero y mago. 2/día a nivel 11 y 3/día a nivel 17." : "Un uso más al día.", i === 0 ? "Spell kenning" : undefined)),
+      R(6, "Canto de fuerza", "Mientras canta, una vez por asalto, sus aliados suman ½ nivel suyo a una prueba de Fuerza o de una habilidad de Fuerza.", "Song of strength"),
+      ...serie([7, 13, 19], (n, i) => R(n, `Maestro del saber ${i + 1}/día`, i === 0 ? "Puede elegir 10 en las pruebas de Conocimiento en las que esté entrenado, y 1/día elegir 20 (2/día a nivel 13 y 3/día a nivel 19)." : "Puede elegir 20 una vez más al día.", i === 0 ? "Lore master" : undefined)),
+      ...serie(desde(9, 5), (n, i) => R(n, `Reducción de daño ${i + 1}/—`, i === 0 ? "RD 1/—, que también tienen los aliados en su furia inspirada. Sube a 2/— a nivel 14 y a 3/— a nivel 19." : `La reducción de daño pasa a ${i + 1}/—.`, i === 0 ? "Damage reduction" : undefined)),
+      R(10, "Canto funesto", "Los enemigos a 30 pies que le oyen quedan estremecidos mientras canta (miedo que afecta a la mente).", "Dirge of doom"),
+      R(14, "Canto de los caídos", "Gastando asaltos de canto, devuelve por un tiempo a la lucha a un aliado muerto (con los límites de revivir a los muertos): pelea tambaleante y vuelve a morir cuando acaba el canto.", "Song of the fallen"),
+      R(20, "Escaldo maestro", "Su furia inspirada ya no baja la CA ni limita las habilidades de los aliados, y les da un ataque más en el ataque completo, como acelerar.", "Master skald"),
+    ],
+    magia: { lista: "br", atributo: "car", porDia: SEIS, conocidos: SEIS_CONOCIDOS, extra: "Usa la lista de conjuros del bardo." },
+  },
+  {
+    clave: "espadachin", nombre: "Espadachín", ingles: "Swashbuckler", libro: HIBRIDAS, padres: "guerrero y pistolero", dg: 10, rangos: 4, ataque: "alto", buenas: ["ref"],
+    rol: "Duelista ágil y descarado que pelea con un arma ligera de estocada y vive de su garbo.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y marciales; armaduras ligeras y broquel.",
+    habilidades: ["acrobacias", "enganar", "trepar", "artesania", "diplomacia", "escapismo", "intimidar", ...con("local", "nobleza"), "percepcion", "interpretar", "profesion", "montar", "averiguar-intenciones", "juego-de-manos", "nadar"],
+    rasgos: [
+      R(1, "Garbo", "Empieza cada día con tantos puntos como su mod. de Car (mínimo 1), que es también el máximo. Recupera 1 al confirmar un crítico o dar el golpe de gracia en combate con un arma de espadachín (no contra indefensos, desprevenidos ni criaturas con menos DG que la mitad de su nivel).", "Panache"),
+      R(1, "Hazañas", "Gastando garbo (o con solo tenerlo) hace hazañas: tres a nivel 1, cuatro a nivel 3 y tres más a los niveles 7, 11, 15 y 19.", "Deeds"),
+      R(1, "Delicadeza de espadachín", "Con armas de espadachín (cuerpo a cuerpo, ligeras o de una mano y perforantes: daga, espada corta, estoque…) tiene Sutileza con las armas, y puede usar Car en vez de Int para los requisitos de las dotes de combate.", "Swashbuckler finesse"),
+      R(1, "Hazaña: Temeridad", "1 de garbo, tras tirar Acrobacias, Trepar, Escapismo, Volar, Montar o Nadar (antes de saber el resultado): suma 1d6; con un 6 tira otro, hasta tantas veces como su mod. de Des (mínimo 1).", "Derring-do"),
+      R(1, "Hazaña: Esquiva con garbo", "Si le atacan cuerpo a cuerpo, 1 de garbo como acción inmediata: se aparta 5 pies y suma su mod. de Car de esquiva a la CA contra ese ataque. Con armadura ligera o sin ella y carga ligera.", "Dodging panache"),
+      R(1, "Hazaña: Parada y respuesta", "Si le atacan cuerpo a cuerpo, 1 de garbo y un ataque de oportunidad: tira un ataque (−2 por cada categoría de tamaño que le saque el enemigo); si supera el del enemigo, lo para. Si aún le queda garbo, contraataca al momento (acción inmediata).", "Opportune parry and riposte"),
+      ...serie(desde(2, 4), (n, i) => R(n, `Vida encantada ${i + 3}/día`, i === 0 ? "Acción inmediata, antes de tirar una salvación: suma su mod. de Car. 3/día, uno más cada 4 niveles." : "Un uso más al día.", i === 0 ? "Charmed life" : undefined)),
+      R(3, "Hazaña: Levantarse de un salto", "Con al menos 1 de garbo, se levanta del suelo como acción de movimiento sin provocar; gastando 1, como acción rápida.", "Kip-up"),
+      R(3, "Hazaña: Esgrima amenazadora", "Con al menos 1 de garbo, al acertar con su arma puede intentar desmoralizar con Intimidar como acción rápida.", "Menacing swordplay"),
+      R(3, "Hazaña: Golpe preciso", "Con al menos 1 de garbo, suma su nivel al daño con armas de espadachín (daño de precisión; con la otra mano libre o con broquel). Gastando 1 (acción rápida), dobla ese daño en el siguiente ataque.", "Precise strike"),
+      R(3, "Hazaña: Iniciativa del espadachín", "Con al menos 1 de garbo, +2 a la iniciativa; con Desenvainado rápido, saca un arma de espadachín al tirar iniciativa.", "Swashbuckler initiative"),
+      ...serie(desde(3, 4), (n, i) => R(n, `Ágil +${i + 1}`, i === 0 ? "+1 de esquiva a la CA con armadura ligera o sin ella (lo pierde si pierde la Des a la CA). Sube 1 cada 4 niveles." : `Ágil pasa a +${i + 1}.`, i === 0 ? "Nimble" : undefined)),
+      ...serie(desde(4, 4), (n, i) => R(n, "Dote adicional", i === 0 ? "Una dote de combate; otra cada 4 niveles. Al ganar una puede cambiar otra anterior de estas, si no es requisito de nada." : "Otra dote de combate.", i === 0 ? "Bonus feat" : undefined)),
+      ...serie(desde(5, 4, 17), (n, i) => R(n, `Entrenamiento con armas +${i + 1}`, i === 0 ? "+1 al ataque y al daño con armas de espadachín, y con ellas tiene Crítico mejorado. Sube 1 cada 4 niveles." : `El bonificador pasa a +${i + 1}.`, i === 0 ? "Swashbuckler weapon training" : undefined)),
+      R(7, "Hazaña: Finta superior", "Con al menos 1 de garbo, acción estándar: falla a propósito un ataque y el enemigo pierde la Des a la CA hasta el principio de su siguiente turno.", "Superior feint"),
+      R(7, "Hazaña: Gracia del espadachín", "Con al menos 1 de garbo, cruza con Acrobacias casillas amenazadas o de enemigos a toda velocidad, sin penalizador.", "Swashbuckler's grace"),
+      R(7, "Hazaña: Golpe dirigido", "1 de garbo, ataque completo: un solo ataque a una parte del cuerpo: brazos (no hace daño, pero suelta lo que lleve), cabeza (confuso 1 asalto), piernas (derribado) o torso y alas (tambaleante 1 asalto).", "Targeted strike"),
+      R(11, "Hazaña: Herida sangrante", "Al acertar, 1 de garbo (acción gratuita): sangrado igual a su mod. de Des (mínimo 1); o 2 de garbo: 1 punto de sangrado de Fue, Des o Con.", "Bleeding wound"),
+      R(11, "Hazaña: Evasivo", "Con al menos 1 de garbo, tiene evasión, esquiva asombrosa y esquiva asombrosa mejorada.", "Evasive"),
+      R(11, "Hazaña: Hoja sutil", "Con al menos 1 de garbo, no se le puede desarmar, robar ni romper el arma de espadachín.", "Subtle blade"),
+      R(15, "Hazaña: Defensa vertiginosa", "1 de garbo, acción rápida: lucha a la defensiva con +4 de esquiva a la CA y −2 al ataque.", "Dizzying defense"),
+      R(15, "Hazaña: Estocada perfecta", "Con al menos 1 de garbo, acción de asalto completo: un ataque contra la CA de toque que ignora la reducción de daño.", "Perfect thrust"),
+      R(15, "Hazaña: Ventaja del espadachín", "Con al menos 1 de garbo, puede elegir 10 en Acrobacias, Trepar, Escapismo, Volar, Montar y Nadar aunque le distraigan o le amenacen.", "Swashbuckler's edge"),
+      R(19, "Hazaña: Engañar a la muerte", "Al bajar a 0 PG o menos, gasta todo su garbo (mínimo 1) y se queda en 1 PG.", "Cheat death"),
+      R(19, "Hazaña: Puñalada mortal", "1 de garbo, al confirmar un crítico con su arma: Fort (CD 10 + ½ nivel + Des) o muere.", "Deadly stab"),
+      R(19, "Hazaña: Puñalada aturdidora", "2 de garbo, al acertar: Fort (CD 10 + ½ nivel + Des) o aturdido 1 asalto.", "Stunning stab"),
+      R(20, "Maestría con armas de espadachín", "Con armas de espadachín confirma solos los críticos, y su multiplicador sube 1 (×2 pasa a ×3…).", "Swashbuckler weapon mastery"),
+    ],
+  },
+  {
+    clave: "investigador", nombre: "Investigador", ingles: "Investigator", libro: HIBRIDAS, padres: "alquimista y pícaro", dg: 8, rangos: 6, ataque: "medio", buenas: ["ref", "vol"],
+    rol: "Detective que resuelve misterios con ingenio y extractos alquímicos, y que golpea donde ha estudiado el punto débil.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas, ballesta de mano, estoque, cachiporra, arco corto, espada corta y bastón espada; armaduras ligeras.",
+    habilidades: ["acrobacias", "tasacion", "enganar", "trepar", "artesania", "diplomacia", "inutilizar-mecanismo", "disfrazarse", "escapismo", "sanar", "intimidar", ...CONOCIMIENTOS, "linguistica", "percepcion", "interpretar", "profesion", "averiguar-intenciones", "juego-de-manos", "conocimiento-conjuros", "sigilo", "usar-objeto-magico"],
+    rasgos: [
+      R(1, "Alquimia", "+nivel a Artesanía (alquimia) e identifica pociones al tocarlas. Prepara extractos de su libro de fórmulas (de la lista del alquimista): al bebérselos funcionan como el conjuro, con su nivel como nivel de lanzador. Solo le sirven a él.", "Alchemy"),
+      R(1, "Inspiración", "Una reserva de ½ nivel + mod. de Int (mínimo 1) usos al día. Suma 1d6 a una prueba de habilidad o de característica (tras tirar, antes de saber el resultado); en un ataque o una salvación cuesta 2 usos. Es gratis en Conocimiento, Lingüística y Conocimiento de conjuros si está entrenado.", "Inspiration"),
+      R(1, "Encontrar trampas", "+½ nivel (mínimo +1) a Percepción para encontrar trampas y a Inutilizar mecanismo, con el que puede desactivar trampas mágicas.", "Trapfinding"),
+      R(2, "Saber sobre venenos", "No se envenena por accidente; identifica venenos con Conocimiento (naturaleza) y puede neutralizar una dosis con 1 minuto y Artesanía (alquimia).", "Poison lore"),
+      R(2, "Resistencia al veneno +2", "+2 a las salvaciones contra veneno; +4 a nivel 5, +6 a nivel 8 e inmune a nivel 11.", "Poison resistance"),
+      R(5, "Resistencia al veneno +4", "+4 contra veneno."),
+      R(8, "Resistencia al veneno +6", "+6 contra veneno."),
+      R(11, "Inmunidad al veneno", "Inmune a todos los venenos.", "Poison immunity"),
+      R(3, "Talento de investigador", "Elige un talento (inspiración ampliada, inspiración de combate, estudio rápido, un descubrimiento de alquimista…). Otro en cada nivel impar hasta el 19.", "Investigator talent"),
+      ...serie(desde(5, 2, 19), (n) => R(n, "Talento de investigador", "Otro talento.")),
+      R(3, "Memoria aguda", "Puede hacer cualquier prueba de Conocimiento sin estar entrenado.", "Keen recollection"),
+      ...serie(desde(3, 3), (n, i) => R(n, `Sentido de las trampas +${i + 1}`, i === 0 ? "+1 a Reflejos y de esquiva a la CA contra trampas. Sube 1 cada 3 niveles." : `El sentido de las trampas pasa a +${i + 1}.`, i === 0 ? "Trap sense" : undefined)),
+      R(4, "Combate estudiado", "Acción de movimiento: estudia a un enemigo y gana +½ nivel de perspicacia al ataque cuerpo a cuerpo y al daño contra él, durante tantos asaltos como su mod. de Int (mínimo 1) o hasta que use el golpe estudiado. No puede volver a estudiarlo en 24 horas (salvo gastando un uso de inspiración).", "Studied combat"),
+      ...serie(desde(4, 2), (n, i) => R(n, `Golpe estudiado +${i + 1}d6`, i === 0 ? "Al acertar al enemigo estudiado, puede acabar el combate estudiado (acción gratuita) para sumar 1d6 de daño de precisión. Sube 1d6 cada 2 niveles." : `El golpe estudiado hace +${i + 1}d6.`, i === 0 ? "Studied strike" : undefined)),
+      R(4, "Alquimia rápida", "Hace objetos alquímicos en la mitad de tiempo y aplica veneno a un arma como acción de movimiento.", "Swift alchemy"),
+      R(20, "Inspiración verdadera", "La inspiración es gratis en todas las pruebas de habilidad (aunque no esté entrenado) y de característica, y siempre suma 2d6 en vez de 1d6.", "True inspiration"),
+    ],
+    magia: { lista: "al", atributo: "int", porDia: SEIS, titulo: "Extractos", extra: "Libro de fórmulas: empieza con 2 de nivel 1 + mod. de Int y apunta una nueva cada nivel. Usa la lista del alquimista." },
+  },
+  {
+    clave: "iracundo", nombre: "Iracundo de sangre", ingles: "Bloodrager", libro: HIBRIDAS, padres: "bárbaro y hechicero", dg: 10, rangos: 4, ataque: "alto", buenas: ["fort"], rapido: 1,
+    rol: "Guerrero con magia en la sangre que, en su furia, despierta el poder de su linaje y lanza conjuros sin dejar de golpear.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y marciales; armaduras ligeras e intermedias y escudos (salvo paveses). Con armadura ligera o intermedia lanza sus conjuros sin fallo arcano.",
+    habilidades: ["acrobacias", "trepar", "artesania", "trato-animales", "intimidar", ...con("arcano"), "percepcion", "montar", "conocimiento-conjuros", "supervivencia", "nadar"],
+    rasgos: [
+      R(1, "Movimiento rápido", "+10 pies a la velocidad con armadura ligera o intermedia y sin carga pesada (ya sumado).", "Fast movement"),
+      R(1, "Furia de sangre", "Asaltos al día: 4 + mod. de Con, +2 por nivel a partir del 2. Entrar es acción gratuita. En furia: +4 a Fue y Con, +2 a Voluntad y −2 a la CA, con las limitaciones de la furia del bárbaro. Al acabar queda fatigado el doble de asaltos de los que duró, y mientras lo esté no puede volver a entrar.", "Bloodrage"),
+      R(1, "Linaje", "Un linaje (aberrante, abisal, arcano, celestial, destinado, dracónico, elemental, feérico, infernal, no muerto…) que despierta en su furia: le da poderes a los niveles 1, 4, 8, 12, 16 y 20, dotes adicionales y conjuros.", "Bloodline"),
+      R(1, "Poder de linaje", "El primer poder de su linaje (solo funciona en furia).", "Bloodline power"),
+      ...serie(desde(4, 4), (n) => R(n, "Poder de linaje", "Otro poder de su linaje.")),
+      R(2, "Esquiva asombrosa", "No queda desprevenido ni pierde la Des a la CA contra atacantes invisibles.", "Uncanny dodge"),
+      R(3, "Santuario de sangre", "+2 a las salvaciones contra los conjuros que lanzan él o sus aliados.", "Blood sanctuary"),
+      R(4, "Lanzar en furia", "Puede lanzar sus conjuros de iracundo en furia (también a la defensiva y con pruebas de concentración); los de otras clases, no.", "Blood casting"),
+      R(4, "Prescindir de materiales", "Dote adicional: no necesita componentes materiales baratos.", "Eschew Materials"),
+      R(5, "Esquiva asombrosa mejorada", "No se le puede flanquear, salvo quien tenga 4 niveles más que él de una clase con ataque furtivo.", "Improved uncanny dodge"),
+      ...serie(desde(6, 3, 18), (n, i) => R(n, "Dote de linaje", i === 0 ? "Una dote adicional de la lista de su linaje; otra cada 3 niveles." : "Otra dote de su linaje.", i === 0 ? "Bloodline feat" : undefined)),
+      ...serie([7, 10, 13, 16], (n, i) => R(n, "Conjuro de linaje", `Aprende el conjuro de nivel ${i + 1} de su linaje (no cuenta para los conocidos).`, i === 0 ? "Bloodline spell" : undefined)),
+      ...serie(desde(7, 3), (n, i) => R(n, `Reducción de daño ${i + 1}/—`, i === 0 ? "Resta 1 al daño de cada golpe o ataque (no al de energía). Sube 1 cada 3 niveles." : `La reducción de daño pasa a ${i + 1}/—.`, i === 0 ? "Damage reduction" : undefined)),
+      R(11, "Furia de sangre mayor", "En furia, +6 a Fue y Con y +3 a Voluntad. Al entrar puede lanzarse a sí mismo, gratis, un conjuro suyo de nivel 2 o menos de alcance personal o de toque (gasta el espacio).", "Greater bloodrage"),
+      R(14, "Voluntad indomable", "En furia, +4 a Voluntad contra encantamientos (además del de la furia).", "Indomitable will"),
+      R(17, "Furia de sangre incansable", "Ya no queda fatigado al acabar la furia.", "Tireless bloodrage"),
+      R(20, "Furia de sangre poderosa", "En furia, +8 a Fue y Con y +4 a Voluntad, y el conjuro de la furia mayor puede ser de cualquier nivel.", "Mighty bloodrage"),
+    ],
+    magia: { lista: "sa", atributo: "car", porDia: IRACUNDO, conocidos: IRACUNDO_CONOCIDOS, extra: "Tiene su propia lista de conjuros." },
+  },
+  {
+    clave: "luchador", nombre: "Luchador", ingles: "Brawler", libro: HIBRIDAS, padres: "guerrero y monje", dg: 10, rangos: 4, ataque: "alto", buenas: ["fort", "ref"],
+    rol: "Púgil versátil que pelea con los puños o con armas cortas y saca de su repertorio la técnica que pide cada momento.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas, hacha de mano, espada corta y las del grupo de armas cercanas del guerrero; armaduras ligeras y escudos (salvo paveses).",
+    habilidades: ["acrobacias", "trepar", "artesania", "escapismo", "trato-animales", "intimidar", ...con("dungeons", "local"), "percepcion", "profesion", "montar", "averiguar-intenciones", "nadar"],
+    rasgos: [
+      R(1, "Astucia de luchador", "Si su Int es menor de 13, cuenta como 13 para los requisitos de las dotes de combate.", "Brawler's cunning"),
+      R(1, "Flexibilidad marcial", "Acción de movimiento: gana durante 1 minuto una dote de combate que no tenga (cumpliendo sus requisitos). 3 + ½ nivel veces al día. Mejora a los niveles 6, 10, 12 y 20.", "Martial flexibility"),
+      R(6, "Flexibilidad marcial (rápida)", "Dos dotes a la vez: una como acción rápida, o dos como acción de movimiento."),
+      R(10, "Flexibilidad marcial (gratuita)", "Tres dotes a la vez: una como acción gratuita, dos como rápida o tres como de movimiento."),
+      R(12, "Flexibilidad marcial (inmediata)", "Una dote como acción inmediata, o tres como acción rápida."),
+      R(20, "Flexibilidad marcial total", "Tantas dotes como quiera a la vez, como acción rápida."),
+      R(1, "Entrenamiento marcial", "Cuenta sus niveles de luchador como de guerrero y de monje para los requisitos de las dotes (sin ganar Puñetazo aturdidor).", "Martial training"),
+      R(1, "Impacto sin armas", "Dote adicional Impacto sin armas mejorado. Suma toda su Fue al daño sin armas y elige si es letal o no letal. El daño sube con el nivel (ver su tabla).", "Unarmed strike"),
+      R(2, "Dote de combate adicional", "Una dote de combate; otra a los niveles 5, 8, 11, 14, 17 y 20. Desde el 5, al ganar una puede cambiar otra anterior de estas.", "Bonus combat feat"),
+      ...serie(desde(5, 3), (n) => R(n, "Dote de combate adicional", "Otra dote de combate.")),
+      R(2, "Ráfaga de luchador", "Ataque completo como si tuviera Combate con dos armas, con impactos sin armas, armas cercanas o de monje (ver su tabla). Puede cambiar ataques por desarmar, romper el arma o derribar.", "Brawler's flurry"),
+      R(8, "Ráfaga de luchador mejorada", "La ráfaga cuenta como Combate con dos armas mejorado: un ataque más."),
+      R(15, "Ráfaga de luchador mayor", "La ráfaga cuenta como Combate con dos armas mayor: otro ataque más."),
+      ...serie(desde(3, 4), (n, i) => R(n, `Entrenamiento en maniobras ${i + 1}`, i === 0 ? "+1 a una maniobra de combate y a la DMC contra ella. Cada 4 niveles elige otra, y las que ya tenía suben +1." : "Otra maniobra, y las que ya tenía suben +1.", i === 0 ? "Maneuver training" : undefined)),
+      ...serie([4, 9, 13, 18], (n, i) => R(n, `Bonificador a la CA +${i + 1}`, i === 0 ? "+1 de esquiva a la CA y a la DMC con armadura ligera o sin ella y carga ligera. Sube a +2 a nivel 9, +3 a nivel 13 y +4 a nivel 18." : `El bonificador pasa a +${i + 1}.`, i === 0 ? "AC bonus" : undefined)),
+      ...serie([4, 10, 16], (n, i) => R(n, `Noqueo ${i + 1}/día`, i === 0 ? "Lo anuncia antes de atacar: si acierta y hace daño, Fort (CD 10 + ½ nivel + Fue o Des, el mayor) o queda inconsciente 1d6 asaltos. 2/día a nivel 10 y 3/día a nivel 16." : "Un uso más al día.", i === 0 ? "Knockout" : undefined)),
+      R(5, "Golpe de luchador (mágico)", "Sus impactos sin armas cuentan como mágicos para superar la reducción de daño.", "Brawler's strike"),
+      R(9, "Golpe de luchador (hierro frío y plata)", "Sus impactos sin armas cuentan como de hierro frío y de plata."),
+      R(12, "Golpe de luchador (alineamiento)", "Sus impactos sin armas cuentan como de un alineamiento que elige para siempre (caótico, maligno, bueno o legal)."),
+      R(17, "Golpe de luchador (adamantina)", "Sus impactos sin armas cuentan como de adamantina."),
+      R(5, "Maestría con armas cercanas", "Con las armas cercanas hace el daño sin armas de un luchador de 4 niveles menos, si es mayor que el del arma.", "Close weapon mastery"),
+      R(16, "Golpe asombroso", "Acción estándar: maniobra contra un enemigo de su tamaño o menor; si sale, le hace el daño del golpe, lo aparta 10 pies y lo derriba.", "Awesome blow"),
+      R(20, "Golpe asombroso mejorado", "El golpe asombroso es un ataque en vez de una acción estándar, sirve contra cualquier tamaño y un 20 natural puede confirmarse como crítico.", "Improved awesome blow"),
+    ],
+    tabla: {
+      titulo: "Ráfaga, golpe y CA",
+      nota: "Golpe: daño sin armas de un luchador Mediano. Pequeño: 1d4, 1d6, 1d8, 1d10, 2d6 y 2d8; Grande: 1d8, 2d6, 2d8, 3d6, 3d8 y 4d8 (a los niveles 1, 4, 8, 12, 16 y 20). CA: de esquiva, a la CA y a la DMC.",
+      columnas: [
+        { titulo: "Ráfaga", valores: dePor((n) => (n < 2 ? "—" : rafaga(n))) },
+        { titulo: "Golpe", valores: dePor((n) => ["1d6", "1d8", "1d10", "2d6", "2d8", "2d10"][Math.floor(n / 4)]) },
+        { titulo: "CA", valores: dePor((n) => { const b = n >= 18 ? 4 : n >= 13 ? 3 : n >= 9 ? 2 : n >= 4 ? 1 : 0; return b ? `+${b}` : "—"; }) },
+      ],
+    },
+  },
+  {
+    clave: "matador", nombre: "Matador", ingles: "Slayer", libro: HIBRIDAS, padres: "explorador y pícaro", dg: 10, rangos: 6, ataque: "alto", buenas: ["fort", "ref"],
+    rol: "Cazador de hombres que estudia a su presa y la abate con golpes certeros.",
+    alineamiento: "Cualquiera.",
+    competencias: "Armas sencillas y marciales; armaduras ligeras e intermedias y escudos (salvo paveses).",
+    habilidades: ["acrobacias", "enganar", "trepar", "artesania", "disfrazarse", "sanar", "intimidar", ...con("dungeons", "geografia", "local"), "percepcion", "profesion", "montar", "averiguar-intenciones", "sigilo", "supervivencia", "nadar"],
+    rasgos: [
+      ...serie([1, 5, 10, 15, 20], (n, i) => R(n, `Objetivo estudiado +${i + 1}`, i === 0 ? "Acción de movimiento: estudia a un enemigo a la vista y gana +1 a Engañar, Conocimiento, Percepción, Averiguar intenciones y Supervivencia contra él, +1 al ataque y al daño y +1 a las CD de sus aptitudes. Sube +1 a los niveles 5, 10, 15 y 20, y cada vez puede tener un objetivo estudiado más a la vez. Tras un ataque furtivo puede estudiar a su víctima como acción inmediata." : `El bonificador pasa a +${i + 1}, con ${i + 1} objetivos a la vez.`, i === 0 ? "Studied target" : undefined)),
+      R(1, "Rastrear", "+½ nivel (mínimo +1) a Supervivencia para seguir rastros.", "Track"),
+      R(2, "Talento de matador", "Elige un talento, de pícaro o de explorador (estilo de combate, ataque sangrante, sigilo rápido, rastreador…). Otro en cada nivel par.", "Slayer talent"),
+      ...serie(desde(4, 2), (n) => R(n, "Talento de matador", "Otro talento.")),
+      R(10, "Talentos avanzados", "Desde ahora puede elegir talentos avanzados en lugar de talentos.", "Advanced talents"),
+      ...serie(desde(3, 3, 18), (n, i) => R(n, `Ataque furtivo +${i + 1}d6`, i === 0 ? "+1d6 de daño de precisión contra quien no puede defenderse bien (desprevenido, flanqueado, sin su Des a la CA). Sube 1d6 cada 3 niveles." : `El ataque furtivo pasa a +${i + 1}d6.`, i === 0 ? "Sneak attack" : undefined)),
+      R(7, "Acechador", "El bonificador de objetivo estudiado vale también para Disfrazarse, Intimidar y Sigilo contra él, y puede estudiar como acción rápida.", "Stalker"),
+      R(11, "Rastreo veloz", "Sigue rastros a su velocidad sin penalizador, y al doble con −10.", "Swift tracker"),
+      ...serie([13, 17], (n, i) => R(n, `Avance del matador ${i + 1}/día`, i === 0 ? "Acción de movimiento: se mueve hasta el doble de su velocidad, y puede ir con Sigilo con −10. 2/día a nivel 17." : "Un uso más al día.", i === 0 ? "Slayer's advance" : undefined)),
+      R(14, "Presa", "Acción estándar: convierte a un objetivo estudiado en su presa. Al rastrearla puede elegir 10 aunque se mueva, gana +2 de perspicacia al ataque contra ella y confirma solos los críticos. Una presa a la vez; otra a las 24 horas, o a la hora si la anterior ha muerto.", "Quarry"),
+      R(19, "Presa mejorada", "Elige presa como acción gratuita, puede elegir 20 al rastrearla, el bonificador sube a +4 y, si la presa muere o la deja, elige otra a los 10 minutos.", "Improved quarry"),
+      R(20, "Matador maestro", "Acción estándar: un ataque contra un objetivo estudiado; si acierta, Fort (CD 10 + ½ nivel + Int) o, a su elección, muere, queda inconsciente 1d4 horas o paralizado 2d6 asaltos. La misma criatura no puede volver a sufrirlo en 24 horas.", "Master slayer"),
+    ],
+  },
+  {
+    clave: "sacerdote", nombre: "Sacerdote guerrero", ingles: "Warpriest", libro: HIBRIDAS, padres: "clérigo y guerrero", dg: 8, rangos: 2, ataque: "medio", buenas: ["fort", "vol"],
+    rol: "Campeón armado de su dios, que pelea con su arma sagrada y se cura y se bendice sin dejar de luchar.",
+    alineamiento: "A un paso, como mucho, del de su dios.",
+    competencias: "Armas sencillas y marciales y el arma predilecta de su dios (si es el impacto sin armas, gana Impacto sin armas mejorado); todas las armaduras y escudos (salvo paveses).",
+    habilidades: ["trepar", "artesania", "diplomacia", "trato-animales", "sanar", "intimidar", ...con("ingenieria", "religion"), "profesion", "montar", "averiguar-intenciones", "conocimiento-conjuros", "supervivencia", "nadar"],
+    rasgos: [
+      R(1, "Aura", "Un aura del alineamiento de su dios (si es caótico, maligno, bueno o legal), como la del clérigo.", "Aura"),
+      R(1, "Bendiciones", "Dos bendiciones de los dominios de su dios, con su poder menor. Entre todas, 3 + ½ nivel usos al día; CD 10 + ½ nivel + Sab. A nivel 10, también los poderes mayores.", "Blessings"),
+      R(10, "Bendiciones mayores", "Gana el poder mayor de sus dos bendiciones."),
+      R(1, "Arma de enfoque", "Dote adicional: Soltura con un arma, la que quiera.", "Focus weapon"),
+      R(1, "Oraciones", "Conjuros de nivel 0 que puede preparar y lanzar a voluntad.", "Orisons"),
+      R(1, "Arma sagrada", "Con su arma de enfoque (o la predilecta de su dios) hace el daño de su tabla, si es mayor que el del arma.", "Sacred weapon"),
+      ...serie(desde(4, 4), (n, i) => R(n, `Arma sagrada +${i + 1}`, i === 0 ? "Acción rápida: da a su arma sagrada +1 de mejora (o propiedades que valgan lo mismo: flamígera, afilada, misericordiosa…), tantos asaltos al día como su nivel. Sube +1 cada 4 niveles." : `Puede dar a su arma sagrada hasta +${i + 1}.`)),
+      ...serie(desde(2, 3), (n, i) => R(n, `Fervor ${i + 1}d6`, i === 0 ? "½ nivel + mod. de Sab usos al día. Gastando uno: se cura 1d6 a sí mismo (acción rápida) o a quien toca (acción estándar); si es malvado, daña a los vivos en su lugar. También, como acción rápida, se lanza a sí mismo uno de sus conjuros preparados de 1 asalto o menos. Sube 1d6 cada 3 niveles." : `El fervor cura ${i + 1}d6.`, i === 0 ? "Fervor" : undefined)),
+      ...serie(desde(3, 3, 18), (n, i) => R(n, "Dote adicional", i === 0 ? "Una dote de combate; otra cada 3 niveles. Para sus requisitos cuenta su nivel como ataque base, y su nivel −3 como nivel de guerrero." : "Otra dote de combate.", i === 0 ? "Bonus feat" : undefined)),
+      R(4, "Canalizar energía", "Gastando 2 usos de fervor (acción estándar), canaliza como un clérigo: el daño o la curación de su fervor en una explosión de 30 pies (Vol mitad, CD 10 + ½ nivel + Sab). Necesita su símbolo sagrado.", "Channel energy"),
+      ...serie(desde(7, 3), (n, i) => R(n, `Armadura sagrada +${i + 1}`, i === 0 ? "Acción rápida: da a su armadura +1 de mejora (o propiedades que valgan lo mismo), tantos minutos al día como su nivel. Sube +1 cada 3 niveles." : `Puede dar a su armadura hasta +${i + 1}.`, i === 0 ? "Sacred armor" : undefined)),
+      R(20, "Aspecto de la guerra", "1/día, acción rápida, durante 1 minuto: su ataque base es igual a su nivel, tiene RD 10/—, se mueve a toda velocidad con cualquier armadura y carga, y sus bendiciones no gastan usos.", "Aspect of war"),
+    ],
+    magia: { lista: "cl", atributo: "sab", porDia: SACERDOTE, extra: "Usa la lista de conjuros del clérigo, hasta el nivel 6." },
+    tabla: {
+      titulo: "Arma sagrada, armadura y fervor",
+      nota: "Daño del arma sagrada según su tamaño (Mediano, Pequeño, Grande). Arma y Arm.: lo que puede sumar a su arma y a su armadura sagradas. Fervor: lo que cura o daña.",
+      columnas: [
+        { titulo: "Med.", valores: dePor((n) => ["1d6", "1d8", "1d10", "2d6", "2d8"][Math.floor(n / 5)]) },
+        { titulo: "Peq.", valores: dePor((n) => ["1d4", "1d6", "1d8", "1d10", "2d6"][Math.floor(n / 5)]) },
+        { titulo: "Gr.", valores: dePor((n) => ["1d8", "2d6", "2d8", "3d6", "3d8"][Math.floor(n / 5)]) },
+        { titulo: "Arma", valores: dePor((n) => (n < 4 ? "—" : `+${Math.floor(n / 4)}`)) },
+        { titulo: "Arm.", valores: dePor((n) => (n < 7 ? "—" : `+${Math.floor((n - 4) / 3)}`)) },
+        { titulo: "Fervor", valores: dePor((n) => (n < 2 ? "—" : `${Math.floor((n + 1) / 3)}d6`)) },
+      ],
+    },
   },
 ];
 
