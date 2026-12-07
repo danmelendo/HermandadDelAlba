@@ -5,7 +5,8 @@ import type { Atributo } from "../ficha";
    habilidades que siempre se aplican van en `habilidades` (claves de HABILIDADES);
    las que dependen de la situación se quedan en el texto del rasgo. */
 
-export type Rasgo = { nombre: string; texto: string; nivel?: number };
+/** ingles: el nombre original, para buscarlo en d20pfsrd (solo se enseña en Reglas). */
+export type Rasgo = { nombre: string; texto: string; nivel?: number; ingles?: string };
 
 export type Raza = {
   clave: string;

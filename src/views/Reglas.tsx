@@ -8,6 +8,7 @@ import { haceCuanto } from "../lib/formato";
 import { sinFormato } from "../lib/discordmd";
 import { CampoTexto, TextoDiscord } from "../components/TextoDiscord";
 import { Ojo } from "../components/Ojo";
+import { IndiceClasesRazas, PaginaClaseRaza, esClaseORaza, filtrarClasesRazas } from "../components/ClasesRazas";
 
 /* Las reglas de la campaña: el compendio de PF1e (reglas/*.md, subido con
    scripts/reglas-subir.mjs) y lo que escriba el máster, con el formato de
@@ -61,11 +62,16 @@ function trozo(texto: string, q: string): React.ReactNode {
 // Lo buscado se conserva al abrir un apartado y volver al índice.
 let buscado = "";
 
-/** Índice de tarjetas por categoría, con buscador. Lo usan el jugador y la vista previa del máster. */
-function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: number) => void; ultima?: number }) {
+/** Índice de tarjetas por categoría, con buscador, y las clases y razas de PF1e.
+    Lo usan el jugador y la vista previa del máster. abrir recibe el id de la
+    página: el número de un apartado o «clase-…» / «raza-…». */
+function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: string) => void; ultima?: string }) {
   const [buscar, setBuscar] = useState(buscado);
   const q = normal(buscar.trim());
   const vistas = useMemo(() => (q ? reglas.filter((r) => normal(r.titulo).includes(q) || normal(sinFormato(r.texto)).includes(q)) : reglas), [reglas, q]);
+  const casa = useMemo(() => (q ? (t: string) => normal(t).includes(q) : undefined), [q]);
+  const pf = useMemo(() => filtrarClasesRazas(casa), [casa]);
+  const halladas = vistas.length + pf.clases.length + pf.razas.length;
   const grupos = porCategoria(vistas);
   useEffect(() => { buscado = buscar; }, [buscar]);
   // Al volver de un apartado, su tarjeta a la vista.
@@ -74,12 +80,12 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
     else window.scrollTo(0, 0);
   }, [ultima]);
 
-  if (!reglas.length) return <section className="pagina"><h2>Reglas</h2><p className="nota">Todavía no hay reglas escritas.</p></section>;
   return (
     <>
       <section className="pagina reglas-indice">
         <h2>Reglas</h2>
         <input className="campo" type="search" placeholder="Buscar en las reglas…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        {!reglas.length && <p className="nota">Todavía no hay reglas escritas: de momento, las clases y razas.</p>}
         {!q && porCategoria(reglas).length > 1 && (
           <div className="reglas-saltos">
             {porCategoria(reglas).map(([c, rs]) => (
@@ -90,14 +96,15 @@ function IndiceReglas({ reglas, abrir, ultima }: { reglas: Regla[]; abrir: (id: 
             ))}
           </div>
         )}
-        {q && <p className="nota">{vistas.length ? `${vistas.length} ${vistas.length === 1 ? "apartado" : "apartados"} con «${buscar.trim()}».` : `Nada que diga «${buscar.trim()}».`}</p>}
+        {q && <p className="nota">{halladas ? `${halladas} ${halladas === 1 ? "página" : "páginas"} con «${buscar.trim()}».` : `Nada que diga «${buscar.trim()}».`}</p>}
       </section>
+      <IndiceClasesRazas casa={casa} abrir={abrir} />
       {grupos.map(([c, rs]) => (
         <section key={c} className="reglas-campo" id={`cat-${normal(c).replace(/\W+/g, "-")}`}>
           <h2 className="reglas-campo-titulo"><span aria-hidden>{icono(c)}</span> {c} <small>{rs.length}</small></h2>
           <div className="reglas-cartas">
             {rs.map((r) => (
-              <button key={r.id} id={`regla-${r.id}`} type="button" className="pagina regla-carta" onClick={() => abrir(r.id)}>
+              <button key={r.id} id={`regla-${r.id}`} type="button" className="pagina regla-carta" onClick={() => abrir(String(r.id))}>
                 <span className="regla-carta-titulo">{r.titulo}</span>
                 <span className="regla-carta-texto">{q ? trozo(r.texto, q) : entradilla(r.texto)}</span>
               </button>
@@ -168,15 +175,15 @@ export function Reglas() {
   const navigate = useNavigate();
   const router = useRouter();
   const reglas = useQuery({ queryKey: ["reglas", jugadorId], queryFn: () => reglasJugador(jugadorId), enabled: nubeConfigurada });
-  const [ultima, setUltima] = useState<number>();
-  const id = reglaId ? Number(reglaId) : undefined;
+  const [ultima, setUltima] = useState<string>();
+  const id = reglaId || undefined;
   useEffect(() => { if (id != null) setUltima(id); }, [id]);
 
-  const abrir = (n: number) => {
+  const abrir = (n: string) => {
     const deIndice = id == null;
     if (deIndice) desdeIndice = true;
     // Entre apartados se reemplaza: atrás siempre vuelve al índice.
-    navigate({ to: "/j/$jugadorId/reglas/$reglaId", params: { jugadorId, reglaId: String(n) }, replace: !deIndice });
+    navigate({ to: "/j/$jugadorId/reglas/$reglaId", params: { jugadorId, reglaId: n }, replace: !deIndice });
   };
   const volver = () => {
     if (desdeIndice) { desdeIndice = false; router.history.back(); }
@@ -186,9 +193,11 @@ export function Reglas() {
   if (!reglas.data) return <p className="tenue-claro">{reglas.error?.message ?? "Cargando…"}</p>;
   return (
     <div className="reglas">
-      {id != null
-        ? <ApartadoRegla reglas={reglas.data} id={id} abrir={abrir} volver={volver} />
-        : <IndiceReglas reglas={reglas.data} abrir={abrir} ultima={ultima} />}
+      {id == null
+        ? <IndiceReglas reglas={reglas.data} abrir={abrir} ultima={ultima} />
+        : esClaseORaza(id)
+          ? <PaginaClaseRaza id={id} abrir={abrir} volver={volver} />
+          : <ApartadoRegla reglas={reglas.data} id={Number(id)} abrir={(n) => abrir(String(n))} volver={volver} />}
     </div>
   );
 }
@@ -245,8 +254,8 @@ export function MasterReglas() {
   const reglas = useQuery({ queryKey: ["reglas-master"], queryFn: reglasMaster, enabled: esMaster });
   const [editando, setEditando] = useState<number | "nueva" | null>(null);
   const [previa, setPrevia] = useState(false);
-  const [leyendo, setLeyendo] = useState<number>();
-  const [ultima, setUltima] = useState<number>();
+  const [leyendo, setLeyendo] = useState<string>();
+  const [ultima, setUltima] = useState<string>();
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const refrescar = () => qc.invalidateQueries({ queryKey: ["reglas-master"] });
   const ver = useMutation({ mutationFn: (r: ReglaMaster) => guardarRegla({ ...r, visible: !r.visible }), onSuccess: refrescar });
@@ -284,9 +293,11 @@ export function MasterReglas() {
 
       {!reglas.data && <p className="tenue-claro">{reglas.error?.message ?? "Cargando…"}</p>}
       {previa ? (
-        leyendo != null
-          ? <ApartadoRegla reglas={visibles} id={leyendo} abrir={setLeyendo} volver={() => setLeyendo(undefined)} />
-          : <IndiceReglas reglas={visibles} abrir={(n) => { setLeyendo(n); setUltima(n); }} ultima={ultima} />
+        leyendo == null
+          ? <IndiceReglas reglas={visibles} abrir={(n) => { setLeyendo(n); setUltima(n); }} ultima={ultima} />
+          : esClaseORaza(leyendo)
+            ? <PaginaClaseRaza id={leyendo} abrir={setLeyendo} volver={() => setLeyendo(undefined)} />
+            : <ApartadoRegla reglas={visibles} id={Number(leyendo)} abrir={(n) => setLeyendo(String(n))} volver={() => setLeyendo(undefined)} />
       ) : (
         grupos.map(([c, rs]) => {
           const abierta = abiertas.has(c) || rs.some((r) => r.id === editando);
