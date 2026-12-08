@@ -1,6 +1,6 @@
 import type { FichaDatos } from "../api";
 import { conSigno, CORTO, esObjeto, HABILIDADES, modificador, type Atributo, type DatosHabilidad } from "../ficha";
-import { adicionales, ataqueBase, CLASES, clasesDe, salvacionBase, type Clase } from "./clases";
+import { adicionales, ataqueBase, CLASES, clasesDe, libroDeClase, salvacionBase, type Clase } from "./clases";
 import { RAZAS, type Raza } from "./razas";
 
 /* Asistente de ficha: escribe en la ficha lo que dan la raza y la clase.
@@ -183,11 +183,20 @@ export function aplicar(datos: FichaDatos, e: Eleccion): { datos: FichaDatos; ca
     const conj = obj(d.conjuros);
     for (const [k, v] of Object.entries(conj)) if (esObjeto(v) && (v as ItemLista).origen === "clase") delete conj[k];
     let puestos = 0;
+    // Y los libros de conjuros (magia.libros), para preparar y lanzar en la app. Los que puso el
+    // asistente se rehacen; los demás (de Foundry, o puestos a mano) se quedan.
+    const magia = obj(d.magia);
+    const libros = obj(magia.libros);
+    for (const [k, v] of Object.entries(libros)) if (esObjeto(v) && v.origen === "asistente") delete libros[k];
+    const LIBROS = ["primary", "secondary", "tertiary"].filter((k) => !(k in libros));
     for (const { c, nivel } of elegidas) {
       const m = c.magia;
       const fila = m?.porDia[nivel - 1] ?? [];
       if (!m || !fila.some((x) => x !== null && x !== undefined)) continue;
       const am = mod(m.atributo);
+      const libro = libroDeClase(c, nivel, am);
+      const k = LIBROS.shift();
+      if (libro && k) libros[k] = { ...libro, origen: "asistente" };
       const porDia = fila.map((n, i) => (n === null || n === undefined ? null : `${i}: ${n + adicionales(am, i)}${i > 0 && adicionales(am, i) ? ` (${n}+${adicionales(am, i)})` : ""}`)).filter(Boolean);
       const conocidos = m.conocidos?.[nivel - 1]?.map((n, i) => (n === null || n === undefined ? null : `${i}: ${n}`)).filter(Boolean);
       const texto = [
@@ -202,6 +211,7 @@ export function aplicar(datos: FichaDatos, e: Eleccion): { datos: FichaDatos; ca
       puestos++;
     }
     d.conjuros = conj;
+    if (Object.keys(libros).length || "magia" in d) d.magia = { ...magia, libros };
   }
 
   d.atributos = at;

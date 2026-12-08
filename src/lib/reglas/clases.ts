@@ -951,3 +951,28 @@ export const salvacionBase = (c: Clase, s: Salvacion, nivel: number) =>
 export const adicionales = (mod: number, nivelConjuro: number) =>
   nivelConjuro === 0 || mod < nivelConjuro ? 0 : Math.floor((mod - nivelConjuro) / 4) + 1;
 
+/** Un libro de conjuros de la ficha (magia.libros.<libro>), para preparar, lanzar y descansar en la app.
+    clase: la etiqueta de pf1 (la del catálogo de conjuros: «warpriest»). lista: conoce toda la lista de
+    su clase (los divinos que preparan); si no, prepara de su libro (mago, bruja, alquimista). */
+export type LibroConjuros = {
+  clase: string; nombre: string; tipo: "arcane" | "divine" | "alchemy"; modo: "prepared" | "spontaneous" | "hybrid";
+  lista: boolean; espacios: Record<string, number>;
+};
+const DIVINAS: ListaConjuros[] = ["cl", "dr", "pa", "ex", "ch", "in"];
+
+/** El libro de conjuros de una clase a un nivel, con los adicionales por atributo; null si aún no lanza. */
+export function libroDeClase(c: Clase, nivel: number, mod: number): LibroConjuros | null {
+  const m = c.magia;
+  const fila = m?.porDia[nivel - 1];
+  if (!m || !fila?.some((x) => x !== null && x !== undefined)) return null;
+  const espacios: Record<string, number> = {};
+  fila.forEach((x, i) => {
+    if (x === null || x === undefined) return;
+    const t = x + adicionales(mod, i);
+    if (t > 0) espacios[i] = t;
+  });
+  const modo = m.conocidos ? (m.preparados ? "hybrid" : "spontaneous") : "prepared";
+  const tipo = m.lista === "al" ? "alchemy" : DIVINAS.includes(m.lista) ? "divine" : "arcane";
+  return { clase: c.ingles.toLowerCase(), nombre: c.nombre, tipo, modo, lista: modo === "prepared" && tipo === "divine", espacios };
+}
+

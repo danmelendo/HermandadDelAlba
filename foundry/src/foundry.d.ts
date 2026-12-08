@@ -6,5 +6,6 @@ declare const foundry: any;
 declare const ui: any;
 declare const CONST: any;
 declare function fromUuidSync(uuid: string): any;
+declare function fromUuid(uuid: string): Promise<any>;
 interface ImportMetaEnv { readonly VITE_SUPABASE_URL: string; readonly VITE_SUPABASE_ANON_KEY: string }
 interface ImportMeta { readonly env: ImportMetaEnv }

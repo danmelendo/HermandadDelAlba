@@ -1480,3 +1480,41 @@ details.entrada > .entrada-texto b { color: var(--rubrica); font-weight: 600; }
 .informe-oro { display: flex; flex-direction: column; gap: 4px; }
 .informe-oro .campo { width: 7em; }
 .informe-oro .fila { justify-content: flex-start; gap: 8px; }
+
+/* ---------------------------------------------------- conjuros del día -- */
+.libro-conjuros + .libro-conjuros { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--borde-suave); }
+.libro-conjuros h3 { margin: 0; font-family: var(--titulo); font-size: 0.86rem; letter-spacing: 0.04em; color: var(--rubrica); }
+.libro-conjuros > .nota { margin: 2px 0 4px; }
+.nivel-conjuros h4 { margin: 12px 0 2px; font-family: var(--titulo); font-size: 0.74rem; letter-spacing: 0.05em; font-weight: 700; color: var(--tinta); }
+.nivel-conjuros h4 .tenue-inline, .nivel-conjuros h4 .lleno { font-family: var(--texto); font-size: 0.92rem; letter-spacing: 0; font-weight: 400; text-transform: none; }
+.nivel-conjuros h4 .lleno { color: var(--musgo); }
+.nivel-conjuros .hueco { margin: 2px 0; }
+.conjuro-dia, .opcion, .eleccion { display: flex; align-items: flex-start; gap: 8px; }
+.conjuro-dia > details, .conjuro-dia > .conjuro-nombre, .opcion > details, .eleccion > .entrada-nombre { flex: 1; min-width: 0; }
+.bolas { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; max-width: 50%; padding-top: 1px; }
+.bola { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--rubrica); background: var(--rubrica); box-shadow: inset 0 0 0 3px var(--pergamino); cursor: pointer; }
+.bola.lanzada { background: transparent; box-shadow: none; border-style: dashed; opacity: 0.6; }
+.bola:disabled { cursor: wait; }
+.bolas.solo-ver .bola { width: 18px; height: 18px; cursor: default; }
+.espacios-nivel { justify-content: flex-start; margin: 2px 0 4px; }
+.eleccion { align-items: center; padding: 4px 0; }
+.eleccion .veces { min-width: 1.4em; text-align: center; font-weight: 700; }
+.boton.chico.cuadrado { min-width: 32px; padding: 0 6px; }
+.buscar-conjuro { margin-top: 6px; }
+.buscar-conjuro .campo { flex: 1; min-width: 0; }
+.opciones { max-height: 55vh; overflow-y: auto; margin: 6px 0; padding: 0 8px; border: 1px solid var(--borde-suave); border-radius: 4px; }
+.opcion { padding: 4px 0; }
+.acciones-preparar, .descansar { margin-top: 12px; padding-top: 8px; border-top: 1px dotted var(--borde); }
+.descansar .nota { flex: 1; margin: 0; }
+details.plegable-simple { margin-top: 10px; }
+details.plegable-simple > summary { cursor: pointer; color: var(--tinta-tenue); font-style: italic; }
+.magia-master { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--borde-suave); }
+.magia-master h3 { margin: 0; font-family: var(--titulo); font-size: 0.86rem; color: var(--rubrica); }
+.libro-master { margin-top: 8px; padding: 8px; border: 1px dashed var(--borde); border-radius: 4px; }
+.libro-master .fila { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 6px; }
+.libro-master .derecha { margin-left: auto; }
+.espacios-master { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 6px; }
+.espacios-master label { display: flex; align-items: center; gap: 4px; font-family: var(--titulo); font-size: 0.72rem; }
+.espacios-master .campo { width: 100%; min-width: 0; padding: 4px; text-align: center; }
+.nuevo-libro { flex-wrap: wrap; justify-content: flex-start; margin-top: 8px; }
+.nuevo-libro .campo.nivel { width: 4em; }

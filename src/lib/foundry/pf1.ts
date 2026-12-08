@@ -319,16 +319,43 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
      preparado, todos. Los arcanos (libro de conjuros, fórmulas) y los espontáneos
      traen solo los que conocen: de esos, todos. */
   const libros = o(o(attr.spells).spellbooks);
-  const preparados = (i: Obj) => {
-    const p = o(o(i.system).preparation);
-    return Math.max(num(p.max) ?? num(p.maxAmount) ?? 0, num(p.value) ?? num(p.preparedAmount) ?? 0);
-  };
-  const soloPreparados = new Set(Object.entries(libros).filter(([libro, v]) => {
-    const b = o(v);
-    return txt(b.spellPreparationMode) === "prepared" && !["arcane", "alchemy"].includes(txt(b.kind))
-      && items.some((i) => i.type === "spell" && txt(o(i.system).spellbook) === libro && preparados(i) > 0);
-  }).map(([libro]) => libro));
+  const prep = (i: Obj) => o(o(i.system).preparation);
+  const preparadoDe = (i: Obj) => num(prep(i).max) ?? num(prep(i).maxAmount) ?? 0;
+  const preparados = (i: Obj) => Math.max(preparadoDe(i), num(prep(i).value) ?? num(prep(i).preparedAmount) ?? 0);
+  const esDeLista = (b: Obj) => txt(b.spellPreparationMode) === "prepared" && !["arcane", "alchemy"].includes(txt(b.kind));
+  const soloPreparados = new Set(Object.entries(libros).filter(([libro, v]) =>
+    esDeLista(o(v)) && items.some((i) => i.type === "spell" && txt(o(i.system).spellbook) === libro && preparados(i) > 0),
+  ).map(([libro]) => libro));
   const conjuroAprendido = (i: Obj) => !soloPreparados.has(txt(o(i.system).spellbook)) || preparados(i) > 0;
+
+  /* ---- conjuros por día (magia.libros): para preparar, lanzar y descansar en la
+     app. Los espacios, los de Foundry (el actor vivo, del módulo, trae `max`); el
+     JSON exportado no los trae: en los libros que preparan, lo que hay preparado
+     (o `value`, si es más). Si faltan, los pone el máster en el despacho. */
+  const magiaLibros: Record<string, Record<string, unknown>> = {};
+  for (const [k, v] of Object.entries(libros)) {
+    const b = o(v);
+    if (b.inUse !== true) continue;
+    const tag = txt(b.class);
+    const cls = clases.find((c) => txt(o(c.system).tag) === tag);
+    const modo = txt(b.spellPreparationMode) || "prepared";
+    const delLibro = items.filter((i) => i.type === "spell" && txt(o(i.system).spellbook) === k);
+    const espacios: Record<string, number> = {};
+    const gastados: Record<string, number> = {};
+    for (let n = 0; n <= 9; n++) {
+      const s = o(o(b.spells)[`spell${n}`]);
+      const max = num(s.max);
+      const valor = num(s.value);
+      const hechos = delLibro.filter((i) => num(o(i.system).level) === n).reduce((t, i) => t + preparadoDe(i), 0);
+      const e = max ?? (modo === "prepared" ? Math.max(valor ?? 0, hechos) : null);
+      if (e) espacios[n] = e;
+      if (max !== null && valor !== null && modo !== "prepared" && n > 0 && max > valor) gastados[n] = max - valor;
+    }
+    magiaLibros[k] = {
+      clase: tag, nombre: cls ? txt(cls.name) : tag, tipo: txt(b.kind), modo, lista: esDeLista(b), espacios,
+      ...(Object.keys(gastados).length ? { gastados } : {}),
+    };
+  }
 
   /* ---- listas: dotes, rasgos, raciales, conjuros */
   const lista = (prefijo: string, filtro: (i: Obj) => boolean, extra?: (i: Obj) => Partial<Item>) => {
@@ -352,8 +379,20 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   }
   const conjuros = lista("conjuro", (i) => i.type === "spell" && conjuroAprendido(i), (i) => {
     const nv = num(o(i.system).level);
-    const prep = preparados(i);
-    return { ...(nv === null ? {} : { nivel: nv }), ...(prep > 0 ? { preparado: prep } : {}) };
+    const libro = txt(o(i.system).spellbook);
+    const veces = preparadoDe(i) || preparados(i);
+    const quedan = num(prep(i).value);
+    const lanzados = nv && veces && quedan !== null ? Math.max(0, veces - quedan) : 0;
+    // Del compendio del que salió: para buscarlo en el catálogo y para que el módulo lo cree.
+    const uuid = txt(o(i._stats).compendiumSource) || txt(o(o(i.flags).core).sourceId);
+    return {
+      ...(nv === null ? {} : { nivel: nv }),
+      ...(libro ? { libro } : {}),
+      ...(uuid.startsWith("Compendium.") ? { uuid } : {}),
+      ...(txt(i._id) ? { fid: txt(i._id) } : {}),
+      ...(veces > 0 ? { preparado: veces } : {}),
+      ...(lanzados > 0 ? { lanzados } : {}),
+    };
   });
   const sinTraer = items.filter((i) => i.type === "spell").length - Object.keys(conjuros).length;
   if (sinTraer > 0) avisos.push(`De la lista de conjuros de su clase solo se traen los preparados (${Object.keys(conjuros).length}); los otros ${sinTraer} se quedan en Foundry.`);
@@ -412,10 +451,11 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     rasgos,
     dotes,
     conjuros,
+    ...(Object.keys(magiaLibros).length ? { magia: { libros: magiaLibros } } : {}),
     [PENALIZADOR]: penArmadura,
     // Versión del conversor (clave oculta): con 2 o más ya trae las habilidades propias,
-    // y fusionar_ficha_foundry deja de conservar las viejas.
-    conversor: 2,
+    // y fusionar_ficha_foundry deja de conservar las viejas. Con 3, los conjuros por día.
+    conversor: 3,
   };
   const bio = textoConFormato(o(det.biography).value);
   if (bio) ficha.trasfondo = bio;

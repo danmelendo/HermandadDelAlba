@@ -28,6 +28,9 @@
    · PG ocultos (pg.ts): si el módulo «PF1 PG ocultos» tapa los PG de un
      personaje a su jugador, la ficha sube marcada y con la estimación de
      Health Estimate, y la app tampoco le da la cifra.
+   · Conjuros del día (conjuros.ts): lo que el jugador prepara, lanza o
+     descansa en la app llega por la cola y se aplica al actor (preparados,
+     por lanzar y espacios gastados); los conjuros nuevos, desde el compendio.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
@@ -37,13 +40,14 @@ import { datosDeObjeto } from "./objetos";
 import { CODEX, diariosCodex, hayCodex, subirCodex } from "./codex";
 import { ponerPropios } from "./propios";
 import { conPgOcultos, esAjusteDePg } from "./pg";
+import { aplicarConjuros } from "./conjuros";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 type Obj = Record<string, any>;
-type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "cambiar_objeto" | "borrar_objeto"; datos: Obj };
+type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "cambiar_objeto" | "borrar_objeto" | "conjuros"; datos: Obj };
 
 const log = (...a: unknown[]) => console.log(`${MOD} |`, ...a);
 const clave = (): string => (game.settings.get(MOD, "clave") ?? "").trim();
@@ -129,6 +133,11 @@ async function aplicar(op: Op): Promise<string | null> {
     // pf1 guarda los PG actuales como diferencia con el máximo.
     const max = actor.system.attributes?.hp?.max ?? 0;
     await actor.update({ "system.attributes.hp.offset": Number(d.actual) - max });
+    return null;
+  }
+
+  if (op.op === "conjuros") {
+    log(`Conjuros de ${actor.name}: ${await aplicarConjuros(actor, d)}`);
     return null;
   }
 

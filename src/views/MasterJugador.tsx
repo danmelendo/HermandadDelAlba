@@ -51,6 +51,7 @@ const Asistente = lazy(() => import("../components/Asistente"));
 const SelectorConjuros = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorConjuros })));
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
 const SelectorDotes = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorDotes })));
+const MagiaMaster = lazy(() => import("../components/MagiaMaster"));
 
 /* ------------------------------------------------------------ utilidades -- */
 
@@ -466,6 +467,7 @@ function Editor({
               {s.clave === "conjuros" && (
                 <Suspense fallback={null}>
                   <SelectorConjuros datos={datos} poner={poner} />
+                  <MagiaMaster datos={datos} poner={poner} vinculada={vinculada} />
                 </Suspense>
               )}
               {s.clave === "dotes" && (

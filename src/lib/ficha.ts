@@ -22,8 +22,12 @@ export type Seccion =
   | { tipo: "texto"; clave: string; titulo: string };
 
 /** Elemento de lista. origen = lo puso el asistente ("raza" o "clase"); orden = posición al pintarlo. */
-/** preparado: veces que el conjuro está preparado (lo trae Foundry). */
-export type Item = { nombre?: string; texto?: string; total?: number; origen?: string; orden?: number; nivel?: number; preparado?: number };
+/** En los conjuros: libro (el de magia.libros), uuid (el del compendio de Foundry, como en el
+    catálogo), fid (el id del objeto en el actor de Foundry), preparado (las veces) y lanzados (hoy). */
+export type Item = {
+  nombre?: string; texto?: string; total?: number; origen?: string; orden?: number; nivel?: number;
+  libro?: string; uuid?: string; fid?: string; preparado?: number; lanzados?: number;
+};
 
 export const IDENTIDAD: Campo[] = [
   { clave: "raza", etiqueta: "Raza", tipo: "texto" },

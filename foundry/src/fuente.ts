@@ -24,6 +24,8 @@ export function fuente(actor: any): FuentePf1 {
       hp: { max: at.hp?.max, value: at.hp?.value, offset: at.hp?.offset },
       ac: at.ac, bab: at.bab, cmb: at.cmb, cmd: at.cmd, savingThrows: at.savingThrows,
       init: at.init, speed: at.speed, acp: at.acp,
+      // Los libros de conjuros, con los espacios por día que calcula Foundry (max).
+      spells: at.spells,
     },
     details: s.details,
     skills: s.skills,

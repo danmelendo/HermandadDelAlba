@@ -465,6 +465,34 @@ export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro:
   ok(await supabase.rpc("importar_foundry", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));
 }
 
+/* ------------------------------------------------- conjuros del día ---- */
+
+/** Un conjuro del catálogo (los compendios de Foundry): el nivel es el de la clase pedida. */
+export type ConjuroCatalogo = { uuid: string; nombre: string; ingles: string | null; escuela: string | null; nivel: number };
+export type ConjuroEntero = Omit<ConjuroCatalogo, "nivel"> & { clases: Record<string, number>; datos: Record<string, string>; texto: string };
+
+/** La lista de conjuros de una clase (la etiqueta de pf1: «warpriest») hasta un nivel. */
+export async function catalogoConjuros(clase: string, hasta: number): Promise<ConjuroCatalogo[]> {
+  return ok(await supabase.rpc("catalogo_conjuros", { p_clase: clase, p_hasta: hasta })) ?? [];
+}
+
+export async function catalogoConjuro(uuid: string): Promise<ConjuroEntero | null> {
+  return ok(await supabase.rpc("catalogo_conjuro", { p_uuid: uuid }));
+}
+
+/** Lo preparado en un libro, entero: de la ficha (clave) o del catálogo (uuid). */
+export async function prepararConjuros(jugadorId: string, libro: string, lista: ({ clave: string; veces: number } | { uuid: string; veces: number })[]): Promise<void> {
+  ok(await supabase.rpc("preparar_conjuros", { p_jugador: jugadorId, p_libro: libro, p_lista: lista }));
+}
+
+export async function lanzarConjuro(jugadorId: string, clave: string, deshacer = false): Promise<void> {
+  ok(await supabase.rpc("lanzar_conjuro", { p_jugador: jugadorId, p_clave: clave, p_deshacer: deshacer }));
+}
+
+export async function descansarConjuros(jugadorId: string): Promise<void> {
+  ok(await supabase.rpc("descansar_conjuros", { p_jugador: jugadorId }));
+}
+
 /** Lo mismo desde el despacho, a cualquier ficha de la campaña (nueva, guardada o de PNJ). No la marca como asignada. */
 export async function importarFoundryMaster(jugadorId: string, ficha: FichaDatos, oro: number | null, objetos: { id: string; item: string; cantidad: number; notas?: string | null; dentro?: string }[] | null): Promise<void> {
   ok(await supabase.rpc("importar_foundry_master", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));

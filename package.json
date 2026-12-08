@@ -16,6 +16,7 @@
     "build:voces": "tsc --noEmit -p foundry/voces && vite build -c vite.voces.config.ts && node scripts/empaquetar-voces.mjs",
     "build:pg-ocultos": "node scripts/empaquetar-pg-ocultos.mjs",
     "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs",
+    "foundry:conjuros": "node --env-file=.env scripts/foundry-conjuros.mjs",
     "codex:desplegar": "node --env-file=.env scripts/codex-desplegar.mjs"
   },
   "dependencies": {

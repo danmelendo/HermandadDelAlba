@@ -4,6 +4,8 @@ import { useParams } from "@tanstack/react-router";
 import { fichaRevelada, type FichaDatos, imagenFichaJugador } from "../lib/api";
 import { Retrato } from "../components/Retrato";
 import { TextoConImagenes } from "../components/Trasfondo";
+import { Descripcion } from "../components/Descripcion";
+import { ConjurosDia, hayLibros } from "../components/Conjuros";
 import { ImportarFoundry } from "../components/ImportarFoundry";
 import { ExportarFoundry } from "../components/ExportarFoundry";
 import { OrdenesPermanentes } from "../components/Ordenes";
@@ -106,25 +108,6 @@ function Cabeza({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
   );
 }
 
-/* La descripción de un rasgo, dote o conjuro, legible: un párrafo por línea y
-   las etiquetas de las reglas («Beneficio:», «Normal:», «Especial:»…) en negrita. */
-const ETIQUETA = /^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü/() ]{1,30}):\s+/;
-function Descripcion({ texto }: { texto: string }) {
-  const parrafos = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  return (
-    <div className="entrada-texto">
-      {parrafos.map((l, i) => {
-        const m = ETIQUETA.exec(l);
-        return (
-          <p key={i}>
-            {m ? <><b>{m[1]}:</b> {l.slice(m[0].length)}</> : l}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
-
 function Cuerpo({ f, fuera = [], jugadorId }: { f: FichaDatos; fuera?: string[]; jugadorId?: string }) {
   return (
     <>
@@ -205,6 +188,14 @@ function Cuerpo({ f, fuera = [], jugadorId }: { f: FichaDatos; fuera?: string[];
         }
 
         if (s.tipo === "lista") {
+          // Con conjuros por día (magia.libros): preparar, lanzar y descansar.
+          if (s.clave === "conjuros" && jugadorId && hayLibros(f)) {
+            return (
+              <Seccion key={s.clave} titulo={s.titulo} vacia={false}>
+                <ConjurosDia f={f} jugadorId={jugadorId} />
+              </Seccion>
+            );
+          }
           const items = ordenados(f[s.clave]).map(([, it]) => it);
           return (
             <Seccion key={s.clave} titulo={s.titulo} vacia={items.length === 0}>

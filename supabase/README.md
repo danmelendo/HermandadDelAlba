@@ -48,6 +48,7 @@
   42. [20270113000000_pg_ocultos.sql](migrations/20270113000000_pg_ocultos.sql): PG ocultos. Redefine `get_ficha_revelada` (compartida con Roleros): si la ficha trae `pg.oculto` (lo pone hermandad-sync 1.6.0 cuando el módulo «PF1 PG ocultos» de Foundry tapa los PG de ese personaje), le quita al jugador `pg.actual`; ve `pg.estimacion` (la de Health Estimate) y el máximo. Sin la marca, igual que antes.
   43. [20270114000000_varias_fichas.sql](migrations/20270114000000_varias_fichas.sql): varias fichas por persona y un Foundry por máster (vale también para Roleros). `jugadores.persona` agrupa las fichas de una persona; solo una activa (la principal; índice único). `crear_ficha`, `hacer_principal` (pasa también sus avisos push y su autor de Discord) y `ficha_principal` (el móvil salta a la principal). Nombre y color se copian a todas sus fichas (trigger). `foundry_claves` pasa a una fila por Foundry (`id`, `nombre`, `principal`) y `foundry_actores` a clave Foundry + actor (`conexion_id`); redefine `foundry_campana`, `foundry_subir`, `foundry_pendientes`, `foundry_hecho`, `foundry_propios`, `foundry_misiones`, `foundry_cofres`, `foundry_codex*` y `get_mis_cofres`, y añade `foundry_conexion` y `foundry_principal` (la usa la función `codex`).
   44. [20270115000000_importar_foundry_master.sql](migrations/20270115000000_importar_foundry_master.sql): traer la ficha de Foundry desde el despacho. `importar_foundry_master` (máster de la campaña; cualquier ficha, también guardadas, de PNJ o con ficha secreta, y sin marcarla como asignada). Redefine `importar_foundry` (igual, pero si la ficha no cabe lo dice) y las dos guardan con `importar_foundry_guardar` (interna, sin permisos).
+  45. [20270116000000_conjuros.sql](migrations/20270116000000_conjuros.sql): conjuros del día. `conjuros_catalogo` (sin políticas; lo carga `npm run foundry:conjuros`) y `catalogo_conjuros` / `catalogo_conjuro`; `preparar_conjuros`, `lanzar_conjuro` y `descansar_conjuros` (jugador), sobre `magia.libros` y los conjuros de la ficha. Añade `conjuros` a las operaciones de `foundry_cola` (el estado entero, para el módulo 1.7.0).
 - La primera **redefine `get_ficha_revelada`** (devuelve la ficha entera salvo en campañas con `ficha_secreta`, que son de Roleros) y crea las ayudas de la ficha secreta (`ficha_secreta`, `revelado`, `ruta_tirada`, `ve_tirada`), que usan las siguientes. Roleros tiene una migración propia que va **después** de todas estas (`20270112000000_por_escrito.sql`). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -95,6 +96,7 @@ npm run sql -- supabase/migrations/20270112000000_objetos_propios.sql
 npm run sql -- supabase/migrations/20270113000000_pg_ocultos.sql
 npm run sql -- supabase/migrations/20270114000000_varias_fichas.sql
 npm run sql -- supabase/migrations/20270115000000_importar_foundry_master.sql
+npm run sql -- supabase/migrations/20270116000000_conjuros.sql
 ```
 
 ## Máster de la campaña
