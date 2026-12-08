@@ -25,9 +25,30 @@ function Seccion({ titulo, vacia, children }: { titulo: string; vacia: boolean; 
   );
 }
 
+// Los colores de Health Estimate; cualquier otra cosa se ignora.
+const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i;
+
+/* Con «PF1 PG ocultos» en Foundry, get_ficha_revelada no trae los PG actuales
+   (pg.oculto): como allí, la estimación de Health Estimate y el máximo. */
+function PgOcultos({ pg, max }: { pg: Record<string, unknown>; max: number }) {
+  const est: Record<string, unknown> = esObjeto(pg.estimacion) ? pg.estimacion : {};
+  const texto = typeof est.texto === "string" && est.texto.trim() ? est.texto.trim() : null;
+  const color = typeof est.color === "string" && COLOR.test(est.color.trim()) ? est.color.trim() : null;
+  return (
+    <>
+      <p className="pg pg-oculto" title="Tus PG los lleva el máster: ves cómo estás, no la cifra">
+        {color && <span className="pg-punto" style={{ background: color }} aria-hidden="true" />}
+        <span className="pg-estimacion">{texto ?? "?"}</span>
+      </p>
+      <p className="pg-max-solo">Máximo {max}</p>
+    </>
+  );
+}
+
 function Pg({ f }: { f: FichaDatos }) {
   const pg = esObjeto(f.pg) ? f.pg : {};
   const max = typeof pg.max === "number" ? pg.max : 0;
+  if (pg.oculto === true) return <PgOcultos pg={pg} max={max} />;
   const act = typeof pg.actual === "number" ? pg.actual : max;
   return (
     <>

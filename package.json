@@ -14,6 +14,7 @@
     "push": "node --env-file=.env scripts/push-activar.mjs",
     "build:foundry": "tsc --noEmit -p foundry && vite build -c vite.foundry.config.ts && node scripts/empaquetar-modulo.mjs",
     "build:voces": "tsc --noEmit -p foundry/voces && vite build -c vite.voces.config.ts && node scripts/empaquetar-voces.mjs",
+    "build:pg-ocultos": "node scripts/empaquetar-pg-ocultos.mjs",
     "foundry:resincronizar": "node --env-file=.env scripts/foundry-resincronizar.mjs",
     "codex:desplegar": "node --env-file=.env scripts/codex-desplegar.mjs"
   },

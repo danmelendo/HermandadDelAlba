@@ -104,8 +104,14 @@
   .hv-tarjeta, .hv-tarjeta.hv-sale { animation-duration: 1ms; }
 }
 
-/* Las cámaras de Foundry (la tira de abajo o de un lado) sobran: salen aquí. */
-body.hv-sin-camaras #camera-views { display: none !important; }
+/* Las cámaras de Foundry (la tira de abajo o de un lado, y en v13 las sacadas a
+   su propia ventana, «camera-views-<usuario>») sobran: salen aquí. */
+body.hv-sin-camaras #camera-views,
+body.hv-sin-camaras [id^="camera-views-"] { display: none !important; }
+
+/* v13: el diálogo es un formulario estándar; que la tabla no se apriete. */
+.hv-mapa table { border-collapse: collapse; }
+.hv-mapa td:first-child { width: 45%; }
 
 /* Ventana de «quién es quién». */
 .hv-mapa table { width: 100%; }

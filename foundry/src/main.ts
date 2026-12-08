@@ -1,5 +1,5 @@
 /* =============================================================================
-   La Hermandad del Alba · módulo de Foundry (v12, pf1 11.11)
+   La Hermandad del Alba · módulo de Foundry (v13.351 y v12, pf1 11.11)
 
    El nexo entre Foundry y la app. Solo trabaja en el navegador del máster
    conectado (el «GM activo»), con la clave que da el despacho (Canales,
@@ -25,6 +25,9 @@
    · Objetos de la casa (propios.ts): la descripción y los bonos que les pone
      el máster en la app («+1 de mejora a Carisma») van a sus objetos como
      descripción y «cambios» de pf1. Se comparan en cada vuelta, sin cola.
+   · PG ocultos (pg.ts): si el módulo «PF1 PG ocultos» tapa los PG de un
+     personaje a su jugador, la ficha sube marcada y con la estimación de
+     Health Estimate, y la app tampoco le da la cifra.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
@@ -33,6 +36,7 @@ import { AJUSTE_TABLON, misionesFoundry } from "./tablon";
 import { datosDeObjeto } from "./objetos";
 import { CODEX, diariosCodex, hayCodex, subirCodex } from "./codex";
 import { ponerPropios } from "./propios";
+import { conPgOcultos, esAjusteDePg } from "./pg";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -67,7 +71,7 @@ const personajes = () => game.actors.filter((a: any) => a.type === "character" &
 async function subir(actor: any) {
   const c = convertirPf1(fuente(actor));
   const r = await rpc("foundry_subir", {
-    p_clave: clave(), p_actor: actor.id, p_nombre: actor.name, p_ficha: c.ficha, p_oro: c.oro, p_objetos: c.objetos,
+    p_clave: clave(), p_actor: actor.id, p_nombre: actor.name, p_ficha: conPgOcultos(c.ficha, actor), p_oro: c.oro, p_objetos: c.objetos,
   });
   if (r === "sin_vincular") log(`${actor.name}: subido; falta decir en la app de qué jugador es (despacho → Canales, Discord y Foundry).`);
   return r;
@@ -309,7 +313,11 @@ const cambia = (actor: any) => (actor && esAlmacen(actor) ? programarCofres() : 
 Hooks.on("updateActor", (actor: any) => cambia(actor));
 for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item: any) => cambia(item?.parent));
 // El tablón de encargos: un ajuste del mundo (se crea la primera vez que se guarda).
-for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, (ajuste: any) => { if (ajuste?.key === AJUSTE_TABLON) programarMisiones(); });
+// Los de «PF1 PG ocultos» o Health Estimate: cambia lo que ve el jugador de sus PG → todos los personajes.
+for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, (ajuste: any) => {
+  if (ajuste?.key === AJUSTE_TABLON) programarMisiones();
+  if (esAjusteDePg(ajuste?.key)) for (const a of personajes()) programar(a);
+});
 // Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén.
 for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
   Hooks.on(h, (doc: any) => { if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres(); });

@@ -61,6 +61,13 @@ function conValor(datos: FichaDatos, ruta: string[], valor: unknown): FichaDatos
 const leer = (datos: FichaDatos, ruta: string[]): unknown =>
   ruta.reduce<unknown>((acc, k) => (esObjeto(acc) ? acc[k] : undefined), datos);
 
+/** Con «PF1 PG ocultos» en Foundry (pg.oculto), lo que ve el jugador: la estimación y el máximo. Si no, null. */
+function pgOcultosVe(pg: unknown): string | null {
+  if (!esObjeto(pg) || pg.oculto !== true) return null;
+  const texto = esObjeto(pg.estimacion) && typeof pg.estimacion.texto === "string" ? pg.estimacion.texto.trim() : "";
+  return texto ? `«${texto}» y el máximo` : "el máximo";
+}
+
 /* Comparación sin orden de claves: Postgres (jsonb) devuelve las claves
    reordenadas, y un JSON.stringify directo veía cambios donde no los había
    (el aviso de "Cambios sin guardar" no se iba al guardar). */
@@ -277,12 +284,14 @@ function Editor({
         }
 
         if (s.tipo === "pg") {
+          const ve = pgOcultosVe(leer(datos, ["pg"]));
           return (
             <section key="pg" className="pagina">
               <div className="titulo-seccion">
                 <h2>{s.titulo}</h2>
-                <span className="nota">Siempre visibles</span>
+                <span className="nota">{ve ? "Ocultos al jugador" : "Siempre visibles"}</span>
               </div>
+              {ve && <p className="nota pg-nota">En Foundry, «PF1 PG ocultos» se los tapa: el jugador ve {ve}, también en la app.</p>}
               <div className="rejilla-campos">
                 {(["actual", "max"] as const).map((k) => (
                   <Celda key={k} etiqueta={k === "max" ? "Máximo" : "Actuales"}>

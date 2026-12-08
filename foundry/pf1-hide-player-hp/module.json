@@ -1,0 +1,41 @@
+{
+  "id": "pf1-hide-player-hp",
+  "title": "PF1 PG ocultos (Health Estimate)",
+  "description": "Oculta a los jugadores los puntos de golpe actuales de sus personajes en Pathfinder 1e. En su lugar ven la estimación de salud de Health Estimate y los PG máximos, sin poder modificarlos. Solo el DJ los ve y los cambia. Con hermandad-sync (1.6.0 o más), la app de la Hermandad del Alba también los oculta.",
+  "version": "0.3.1",
+  "authors": [
+    { "name": "danmelendo" }
+  ],
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13.351",
+    "maximum": "13"
+  },
+  "esmodules": ["scripts/module.js"],
+  "styles": ["styles/module.css"],
+  "languages": [
+    { "lang": "es", "name": "Español", "path": "lang/es.json" },
+    { "lang": "en", "name": "English", "path": "lang/en.json" }
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "pf1",
+        "type": "system",
+        "compatibility": { "minimum": "11", "verified": "11.11" }
+      }
+    ],
+    "requires": [
+      {
+        "id": "healthEstimate",
+        "type": "module",
+        "compatibility": { "verified": "34.3.9" }
+      }
+    ]
+  },
+  "license": "MIT",
+  "readme": "README.md",
+  "url": "https://github.com/danmelendo/HermandadDelAlba",
+  "manifest": "https://danmelendo.github.io/HermandadDelAlba/foundry/pf1-hide-player-hp.json",
+  "download": "https://danmelendo.github.io/HermandadDelAlba/foundry/pf1-hide-player-hp.zip"
+}

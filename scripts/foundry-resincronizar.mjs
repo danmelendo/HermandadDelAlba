@@ -66,7 +66,7 @@ if (!vinculos.length) {
 // 2. fuente() del módulo + el conversor de la app, en un solo script para la página.
 const paquete = await build({
   stdin: {
-    contents: `export { fuente } from "./foundry/src/fuente.ts"; export { convertirPf1 } from "./src/lib/foundry/pf1.ts";`,
+    contents: `export { fuente } from "./foundry/src/fuente.ts"; export { conPgOcultos } from "./foundry/src/pg.ts"; export { convertirPf1 } from "./src/lib/foundry/pf1.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -80,11 +80,23 @@ let fichas;
 try {
   const p = await navegador.newPage();
   await p.goto(`${FOUNDRY_URL.replace(/\/$/, "")}/join`, { waitUntil: "networkidle2", timeout: 90_000 });
+  // En v13 el formulario de entrada lo pinta la página después de cargar: hay que esperarlo.
+  await p.waitForSelector("select[name=userid]", { timeout: 60_000 }).catch(() => {
+    throw new Error("No sale la pantalla de entrada de Foundry (¿está el mundo abierto?)");
+  });
   const id = await p.$$eval("select[name=userid] option", (os, u) => os.find((o) => o.textContent.trim() === u)?.value, FOUNDRY_USUARIO);
   if (!id) throw new Error(`No hay ningún usuario «${FOUNDRY_USUARIO}» en Foundry (¿está el mundo abierto?)`);
   await p.select("select[name=userid]", id);
   if (FOUNDRY_CLAVE && (await p.$("input[name=password]"))) await p.type("input[name=password]", FOUNDRY_CLAVE);
-  await Promise.all([p.waitForNavigation({ timeout: 120_000 }).catch(() => null), p.click("button[name=join]")]);
+  // Entrar: v12 tiene button[name=join]; en v13, el botón de enviar de su formulario.
+  await Promise.all([
+    p.waitForNavigation({ timeout: 120_000 }).catch(() => null),
+    p.$eval("select[name=userid]", (s) => {
+      const boton = s.form?.querySelector("button[name=join], button[type=submit]");
+      if (boton) boton.click();
+      else s.form?.requestSubmit();
+    }),
+  ]);
   await p.waitForFunction(() => window.game?.ready, { timeout: 180_000 });
   // Babele: que acabe de traducir los compendios (si está activo).
   const babele = await p.waitForFunction(
@@ -97,8 +109,10 @@ try {
   fichas = await p.evaluate((vs) => vs.map((v) => {
     const actor = game.actors.get(v.actor_id);
     if (!actor) return { ...v, error: "no está en Foundry" };
-    const c = window.__hdaResincronizar.convertirPf1(window.__hdaResincronizar.fuente(actor));
-    return { ...v, nombre: actor.name, ficha: c.ficha, avisos: c.avisos };
+    const h = window.__hdaResincronizar;
+    const c = h.convertirPf1(h.fuente(actor));
+    // Como el módulo: con «PF1 PG ocultos», los PG marcados y la estimación de Health Estimate.
+    return { ...v, nombre: actor.name, ficha: h.conPgOcultos(c.ficha, actor), avisos: c.avisos };
   }), vinculos);
 } finally {
   await navegador.close();

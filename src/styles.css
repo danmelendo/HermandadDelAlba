@@ -1180,6 +1180,13 @@ details[open] .nota-leer .abierto { display: inline; }
 .ficha-cabeza .retrato.lamina { width: 100%; height: auto; aspect-ratio: 1; }
 .ficha-cabeza-pg { width: 100%; }
 .ficha-cabeza-pg .etiqueta { display: block; margin-bottom: 2px; }
+/* PG ocultos («PF1 PG ocultos» en Foundry): la estimación de Health Estimate
+   en vez de la cifra, con su color en un punto (sobre el pergamino, el verde
+   claro de Health Estimate no se leería como letra). */
+.pg.pg-oculto { display: block; margin-bottom: 2px; font: 700 0.95rem/1.2 var(--titulo); color: var(--tinta); overflow-wrap: break-word; }
+.pg-punto { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.35em; border-radius: 50%; vertical-align: 0.02em; box-shadow: 0 0 0 1px rgba(40, 25, 10, 0.45); }
+.pg-max-solo { margin: 0; font-size: 0.95rem; color: var(--tinta-tenue); }
+.pg-nota { margin: 0 0 10px; }
 .ficha-cabeza-der h2 { margin-top: 0; }
 .ficha-cabeza .casillas.atributos { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 300px) {

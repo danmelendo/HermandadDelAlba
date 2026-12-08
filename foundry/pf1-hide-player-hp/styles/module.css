@@ -1,0 +1,29 @@
+/* PF1 PG ocultos (Health Estimate) */
+
+/* The estimate replaces a number, so it is usually longer: let it shrink and wrap. */
+.pf1.sheet.actor .phh-masked.phh-estimate {
+  font-size: 0.85em;
+  font-weight: bold;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+
+.pf1.sheet.actor .phh-masked.phh-editable {
+  cursor: pointer;
+}
+
+.pf1.sheet.actor .phh-masked.phh-editable:hover {
+  text-decoration: underline dotted;
+}
+
+.pf1.sheet.actor input.phh-adjust {
+  width: 100%;
+  min-width: 3em;
+  text-align: center;
+}
+
+#token-hud input.phh-hud::placeholder {
+  opacity: 0.8;
+}

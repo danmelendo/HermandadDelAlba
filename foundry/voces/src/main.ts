@@ -1,5 +1,5 @@
 /* =============================================================================
-   La Hermandad del Alba · voces (Foundry v12)
+   La Hermandad del Alba · voces (Foundry v13.351 y v12)
 
    A la derecha de la pantalla, en un aro como el de los tokens, sale quien
    está hablando en el canal de voz de Discord:
@@ -364,20 +364,36 @@ function abrirMapa() {
     : conectado
       ? (canal ? `Bot conectado, en «${canal.nombre}» con ${miembros.length} persona(s).` : "Bot conectado, fuera de los canales de voz.")
       : `Bot desconectado (${ajuste("direccion")}). Sin él solo se ven los ya asignados.`;
+  const content = `<div class="hv-mapa"><p class="hv-estado">${esc(estado)}</p><table>${filas}</table></div>`;
+  const guardar = async (raiz: ParentNode) => {
+    const nuevo: Record<string, string> = {};
+    raiz.querySelectorAll<HTMLSelectElement>(".hv-mapa select").forEach((s) => { if (s.value) nuevo[s.value] = s.name; });
+    await game.settings.set(MOD, "mapa", nuevo);
+    ui.notifications.info("Voces: guardado.");
+  };
+  // DialogV2 (v12 y v13); el Dialog de antes, que en v13 está obsoleto, solo si no lo hay.
+  const DialogV2 = foundry.applications?.api?.DialogV2;
+  if (DialogV2) {
+    DialogV2.wait({
+      window: { title: "Voces · quién es quién en Discord", icon: "fas fa-headset" },
+      position: { width: 520 },
+      content,
+      rejectClose: false,
+      buttons: [
+        { action: "guardar", label: "Guardar", icon: "fas fa-save", default: true, callback: (_e: Event, boton: HTMLButtonElement) => guardar(boton.form ?? document) },
+        { action: "cancelar", label: "Cancelar", icon: "fas fa-times" },
+      ],
+    }).catch((e: unknown) => log("Diálogo de quién es quién:", e));
+    return;
+  }
   new Dialog({
     title: "Voces · quién es quién en Discord",
-    content: `<div class="hv-mapa"><p class="hv-estado">${esc(estado)}</p><table>${filas}</table></div>`,
+    content,
     buttons: {
       guardar: {
         icon: '<i class="fas fa-save"></i>',
         label: "Guardar",
-        callback: async (html: any) => {
-          const raiz: HTMLElement = html?.[0] ?? html;
-          const nuevo: Record<string, string> = {};
-          raiz.querySelectorAll<HTMLSelectElement>("select").forEach((s) => { if (s.value) nuevo[s.value] = s.name; });
-          await game.settings.set(MOD, "mapa", nuevo);
-          ui.notifications.info("Voces: guardado.");
-        },
+        callback: (html: any) => guardar(html?.[0] ?? html),
       },
       cancelar: { icon: '<i class="fas fa-times"></i>', label: "Cancelar" },
     },
@@ -390,8 +406,11 @@ function abrirMapa() {
 Hooks.once("init", () => {
   const r = (k: string, o: Record<string, unknown>) => game.settings.register(MOD, k, o);
   r("mapa", { scope: "world", config: false, type: Object, default: {} });
-  // Foundry exige que el menú sea una FormApplication; esta no pinta nada: abre el diálogo.
-  class MenuMapa extends FormApplication {
+  // El menú tiene que ser una aplicación: FormApplication en v12 (no admite otra) y ApplicationV2 en v13
+  // (FormApplication está obsoleta y avisa). No pinta nada: abre el diálogo.
+  const AppV2 = foundry.applications?.api?.ApplicationV2;
+  const Base = Number(game.release?.generation) >= 13 && AppV2 ? AppV2 : FormApplication;
+  class MenuMapa extends Base {
     render() { abrirMapa(); return this; }
   }
   game.settings.registerMenu(MOD, "menuMapa", {

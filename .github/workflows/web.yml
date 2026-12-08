@@ -48,6 +48,9 @@ jobs:
       - run: npm run build:voces
       - run: cd dist/foundry && zip -r hermandad-voces.zip hermandad-voces
       - run: cd bot-voces && zip -r ../dist/foundry/hermandad-voces-bot.zip . -x "node_modules/*" "config.json" "Caddyfile" "caddy.exe"
+      # «PF1 PG ocultos» (…/foundry/pf1-hide-player-hp.json), tal cual: no se compila.
+      - run: npm run build:pg-ocultos
+      - run: cd dist/foundry && zip -r pf1-hide-player-hp.zip pf1-hide-player-hp
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

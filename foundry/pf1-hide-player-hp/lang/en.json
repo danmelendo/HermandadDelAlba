@@ -1,0 +1,46 @@
+{
+  "PHH": {
+    "Hidden": "Hidden: only the GM can see this value",
+    "ClickToAdjust": "Click to add or subtract without seeing the value (e.g. -5 or +3)",
+    "AdjustHint": "-5 subtracts, +3 adds, =10 sets the value. Enter to apply, Esc to cancel.",
+    "Applied": "HP change applied.",
+    "MissingHealthEstimate": "PF1 Hidden HP: the Health Estimate module is not active. Players will see \"?\" instead of the health estimate.",
+    "Settings": {
+      "Enabled": {
+        "Name": "Hide current HP from players",
+        "Hint": "Players see the Health Estimate description and their maximum HP, never their current HP. The GM still sees everything."
+      },
+      "Scope": {
+        "Name": "Which actors",
+        "Hint": "Player characters: character-type actors owned by a player. Everything players own: also companions, familiars, summons…",
+        "Character": "Player characters",
+        "Owned": "Everything a player owns"
+      },
+      "HideTemp": {
+        "Name": "Also hide temporary HP",
+        "Hint": "Applies to both HP and Vigor."
+      },
+      "HideNonlethal": {
+        "Name": "Also hide nonlethal damage",
+        "Hint": "When off, players see their nonlethal damage."
+      },
+      "PlayerEdit": {
+        "Name": "Players can change their HP (blind)",
+        "Hint": "Off: players can neither see nor touch their current HP; any change they try (sheet, HUD, chat damage buttons, macros) is dropped and only the GM changes it. On: clicking the estimate opens an empty field that takes -5, +3 or =10, never showing the value."
+      },
+      "RestHeals": {
+        "Name": "Resting heals automatically",
+        "Hint": "When a player rests with pf1's rest button, they regain the HP it grants even though they can't change HP otherwise. They still don't see the number."
+      },
+      "HideBars": {
+        "Name": "Hide token HP bars",
+        "Hint": "Hides token bars showing HP, Vigor or Wounds from players, since they give the number away."
+      },
+      "HideCombatResource": {
+        "Name": "Hide HP in the combat tracker",
+        "Hint": "If the combat tracker resource is HP, Vigor or Wounds, it is removed for hidden characters."
+      }
+    },
+    "GMOnly": "Only the GM can change this character's HP."
+  }
+}

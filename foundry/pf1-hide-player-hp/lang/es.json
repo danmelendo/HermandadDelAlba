@@ -1,0 +1,46 @@
+{
+  "PHH": {
+    "Hidden": "Oculto: solo el DJ ve este valor",
+    "ClickToAdjust": "Haz clic para sumar o restar sin ver el valor (p. ej. -5 o +3)",
+    "AdjustHint": "-5 resta, +3 suma, =10 fija el valor. Intro para aplicar, Esc para cancelar.",
+    "Applied": "Cambio de PG aplicado.",
+    "MissingHealthEstimate": "PF1 PG ocultos: el módulo Health Estimate no está activo. Los jugadores verán \"?\" en lugar de la estimación de salud.",
+    "Settings": {
+      "Enabled": {
+        "Name": "Ocultar los PG actuales a los jugadores",
+        "Hint": "Los jugadores ven la estimación de Health Estimate y los PG máximos, nunca los PG actuales. El DJ lo sigue viendo todo."
+      },
+      "Scope": {
+        "Name": "A qué actores se aplica",
+        "Hint": "Personajes jugadores: actores de tipo personaje con un jugador como propietario. Todo lo de los jugadores: también compañeros, familiares, invocaciones…",
+        "Character": "Personajes jugadores",
+        "Owned": "Todo lo que pertenezca a un jugador"
+      },
+      "HideTemp": {
+        "Name": "Ocultar también los PG temporales",
+        "Hint": "Cuenta tanto para PG como para Vigor."
+      },
+      "HideNonlethal": {
+        "Name": "Ocultar también el daño no letal",
+        "Hint": "Si está desactivado, los jugadores verán su daño no letal."
+      },
+      "PlayerEdit": {
+        "Name": "Los jugadores pueden cambiar sus PG (a ciegas)",
+        "Hint": "Desactivado: los jugadores no pueden ver ni tocar sus PG actuales; cualquier cambio que intenten (ficha, HUD, botones de daño del chat, macros) se descarta y solo el DJ los modifica. Activado: al hacer clic en la estimación se abre un campo vacío donde escribir -5, +3 o =10, sin ver nunca el valor."
+      },
+      "RestHeals": {
+        "Name": "El descanso cura automáticamente",
+        "Hint": "Cuando un jugador descansa con el botón de descanso de PF1, recupera los PG que correspondan aunque no pueda cambiarlos de otra forma. Sigue sin ver la cifra."
+      },
+      "HideBars": {
+        "Name": "Ocultar las barras de PG del token",
+        "Hint": "Oculta a los jugadores las barras del token que muestran PG, Vigor o Heridas, porque dejan adivinar la cifra."
+      },
+      "HideCombatResource": {
+        "Name": "Ocultar los PG en el registro de combate",
+        "Hint": "Si el recurso del registro de combate son los PG, Vigor o Heridas, se quita para los personajes ocultos."
+      }
+    },
+    "GMOnly": "Solo el DJ puede cambiar los PG de este personaje."
+  }
+}
