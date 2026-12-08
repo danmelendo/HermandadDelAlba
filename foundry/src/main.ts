@@ -31,6 +31,10 @@
    · Conjuros del día (conjuros.ts): lo que el jugador prepara, lanza o
      descansa en la app llega por la cola y se aplica al actor (preparados,
      por lanzar y espacios gastados); los conjuros nuevos, desde el compendio.
+   · Habitaciones (espacios.ts): las de «HDA · Espacios» se suben como se ven
+     en su visor, con los muebles que se pueden poner en cada posición y lo
+     que puede hacer cada personaje; lo que el jugador cambia en la app
+     (muebles, nombre) llega por la cola y se guarda como en el visor.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
@@ -41,13 +45,14 @@ import { CODEX, diariosCodex, hayCodex, subirCodex } from "./codex";
 import { ponerPropios } from "./propios";
 import { conPgOcultos, esAjusteDePg } from "./pg";
 import { aplicarConjuros } from "./conjuros";
+import { aplicarEspacio, esDiarioDeEspacios, subirEspacios } from "./espacios";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 type Obj = Record<string, any>;
-type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "cambiar_objeto" | "borrar_objeto" | "conjuros"; datos: Obj };
+type Op = { id: number; actor: string; op: "oro" | "pg" | "crear_objeto" | "cambiar_objeto" | "borrar_objeto" | "conjuros" | "espacio"; datos: Obj };
 
 const log = (...a: unknown[]) => console.log(`${MOD} |`, ...a);
 const clave = (): string => (game.settings.get(MOD, "clave") ?? "").trim();
@@ -138,6 +143,11 @@ async function aplicar(op: Op): Promise<string | null> {
 
   if (op.op === "conjuros") {
     log(`Conjuros de ${actor.name}: ${await aplicarConjuros(actor, d)}`);
+    return null;
+  }
+
+  if (op.op === "espacio") {
+    log(`Habitación de ${actor.name}: ${await aplicarEspacio(actor, d)}`);
     return null;
   }
 
@@ -238,6 +248,7 @@ async function ciclo(todos: boolean) {
       for (const a of personajes()) await subir(a);
       await subirCofres();
       await subirMisiones();
+      programarEspacios(false); // quién puede entrar cambia también con los propietarios de los personajes
     }
   } catch (e) {
     console.error(`${MOD} |`, e);
@@ -258,6 +269,33 @@ async function arrancar() {
   ui.notifications?.info(`Hermandad del Alba: sincronizando ${personajes().length} personajes con la app.`);
   intervalo = setInterval(() => ciclo(false), 30_000);
   programarCodex(null);
+  programarEspacios(true);
+}
+
+/* Habitaciones de «HDA · Espacios»: al abrir el mundo, todas con sus imágenes;
+   después, a los 4 s de cada cambio en sus diarios. Aparte del ciclo, como el
+   Codex: la primera vez sube muchas imágenes. */
+let espaciosImagenes = false;
+let espaciosProgramado: ReturnType<typeof setTimeout> | undefined;
+let espaciosOcupado = false;
+function programarEspacios(imagenes: boolean) {
+  if (!game.modules.get(ESPACIOS)?.active || !soyQuienSincroniza() || !clave()) return;
+  espaciosImagenes ||= imagenes;
+  clearTimeout(espaciosProgramado);
+  espaciosProgramado = setTimeout(sincronizarEspacios, 4000);
+}
+async function sincronizarEspacios() {
+  if (espaciosOcupado) return programarEspacios(false);
+  espaciosOcupado = true;
+  const imagenes = espaciosImagenes;
+  espaciosImagenes = false;
+  try {
+    await subirEspacios(rpc, clave(), { url: SB_URL, key: SB_KEY }, imagenes, log);
+  } catch (e) {
+    console.error(`${MOD} | Habitaciones:`, e);
+  } finally {
+    espaciosOcupado = false;
+  }
 }
 
 /* Codex HDA: al abrir el mundo, todos los documentos (y fuera de la app los que ya
@@ -327,9 +365,13 @@ for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, (ajuste: any) =>
   if (ajuste?.key === AJUSTE_TABLON) programarMisiones();
   if (esAjusteDePg(ajuste?.key)) for (const a of personajes()) programar(a);
 });
-// Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén.
+// Habitaciones de «HDA · Espacios»: cambia a quién pertenece un almacén (cofres) o lo que se ve en una
+// (sus muebles, su nombre, sus permisos o el catálogo: con las imágenes, por si hay alguna nueva).
 for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
-  Hooks.on(h, (doc: any) => { if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres(); });
+  Hooks.on(h, (doc: any) => {
+    if (doc?.getFlag?.(ESPACIOS, "kind") === "space") programarCofres();
+    if (esDiarioDeEspacios(doc)) programarEspacios(true);
+  });
 // Codex HDA: un diario o una de sus páginas cambia → ese documento a la app; carpetas → todos.
 for (const h of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"])
   Hooks.on(h, (doc: any) => { if (doc?.flags?.[CODEX]) programarCodex(doc); });

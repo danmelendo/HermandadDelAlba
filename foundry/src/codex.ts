@@ -185,8 +185,8 @@ async function svgADibujo(blob: Blob): Promise<{ img: HTMLImageElement; ancho: n
   return { img, ancho: w, alto: h, soltar: () => URL.revokeObjectURL(url) };
 }
 
-/** Una imagen de Foundry (PNG, JPG, WebP o SVG) → WebP con su transparencia, como mucho 2400 px por lado. */
-export async function aWebp(blob: Blob): Promise<{ datos: Blob; ancho: number; alto: number; tipo: string }> {
+/** Una imagen de Foundry (PNG, JPG, WebP o SVG) → WebP con su transparencia, como mucho 2400 px por lado (o `maxLado`). */
+export async function aWebp(blob: Blob, maxLado = 2400): Promise<{ datos: Blob; ancho: number; alto: number; tipo: string }> {
   let fuente: CanvasImageSource, w: number, h: number, soltar: () => void;
   if (blob.type === "image/svg+xml") {
     const s = await svgADibujo(blob);
@@ -199,7 +199,7 @@ export async function aWebp(blob: Blob): Promise<{ datos: Blob; ancho: number; a
     h = bmp.height;
     soltar = () => bmp.close();
   }
-  const escala = Math.min(1, 2400 / Math.max(w, h));
+  const escala = Math.min(1, maxLado / Math.max(w, h));
   const ancho = Math.round(w * escala), alto = Math.round(h * escala);
   const lienzo = document.createElement("canvas");
   lienzo.width = ancho;
@@ -218,8 +218,8 @@ const enBase64 = (b: Blob) => new Promise<string>((ok, mal) => {
   r.readAsDataURL(b);
 });
 
-/** Sube una imagen (o un vídeo pequeño) si no está ya o ha cambiado. */
-async function subirRecurso(ruta: string, conocidos: Record<string, string>, clave: string, sb: { url: string; key: string }): Promise<void> {
+/** Sube una imagen (o un vídeo pequeño) si no está ya o ha cambiado. También la usan las habitaciones (espacios.ts). */
+export async function subirRecurso(ruta: string, conocidos: Record<string, string>, clave: string, sb: { url: string; key: string }, maxLado = 2400): Promise<void> {
   const url = `/${ruta.split("/").map(encodeURIComponent).join("/")}`;
   const cabeza = await fetch(url, { method: "HEAD" });
   if (!cabeza.ok) throw new Error(`No está en Foundry: ${ruta}`);
@@ -229,7 +229,7 @@ async function subirRecurso(ruta: string, conocidos: Record<string, string>, cla
   const original = /\.svg$/i.test(ruta) && bajado.type !== "image/svg+xml" ? new Blob([bajado], { type: "image/svg+xml" }) : bajado;
   let datos: Blob, ancho = 0, alto = 0, tipo = original.type;
   if (/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(original.type) || /\.(png|jpe?g|webp|svg)$/i.test(ruta)) {
-    ({ datos, ancho, alto, tipo } = await aWebp(original));
+    ({ datos, ancho, alto, tipo } = await aWebp(original, maxLado));
   } else if (/^video\/(webm|mp4)$/.test(original.type) && original.size <= 12 * 1024 * 1024) {
     datos = original;
   } else {

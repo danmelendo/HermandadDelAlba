@@ -1,8 +1,8 @@
 {
   "id": "hermandad-sync",
   "title": "La Hermandad del Alba · sincronización",
-  "description": "Une los personajes de jugador de Foundry (Pathfinder 1e) con la app de la Hermandad del Alba: sube sus fichas, oro y objetos, y aplica aquí lo que cambie en la app (oro, PG y objetos, que se crean desde los compendios con sus estadísticas, y la descripción y los bonos de los objetos de la casa, que van como cambios de pf1). También sube los cofres de las habitaciones (HDA · Espacios + Item Piles) para verlos en la app, y clava en su tablón los encargos del módulo HDA - Tablón de misiones. Además copia a la app los documentos del Codex HDA (libros, cartas, pergaminos, mapas y notas) para leerlos allí. Si el módulo «PF1 PG ocultos» tapa los PG de un personaje a su jugador, en la app tampoco los ve: solo la estimación de Health Estimate. Lo hace el máster conectado; si Foundry está apagado, los cambios esperan.",
-  "version": "1.7.1",
+  "description": "Une los personajes de jugador de Foundry (Pathfinder 1e) con la app de la Hermandad del Alba: sube sus fichas, oro y objetos, y aplica aquí lo que cambie en la app (oro, PG y objetos, que se crean desde los compendios con sus estadísticas, y la descripción y los bonos de los objetos de la casa, que van como cambios de pf1). También sube los cofres de las habitaciones (HDA · Espacios + Item Piles) para verlos en la app, y clava en su tablón los encargos del módulo HDA - Tablón de misiones. Sube las habitaciones de HDA · Espacios tal como se ven en su visor, y el jugador cambia desde la app los muebles de la suya (y su nombre, si la administra). Además copia a la app los documentos del Codex HDA (libros, cartas, pergaminos, mapas y notas) para leerlos allí. Si el módulo «PF1 PG ocultos» tapa los PG de un personaje a su jugador, en la app tampoco los ve: solo la estimación de Health Estimate. Lo hace el máster conectado; si Foundry está apagado, los cambios esperan.",
+  "version": "1.8.0",
   "authors": [{ "name": "danmelendo" }],
   "compatibility": { "minimum": "12", "verified": "13.351", "maximum": "13" },
   "relationships": {

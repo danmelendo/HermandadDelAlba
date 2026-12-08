@@ -370,6 +370,48 @@ export async function misCofres(jugadorId: string): Promise<Cofre[]> {
   return ok(await supabase.rpc("get_mis_cofres", { p_jugador: jugadorId })) ?? [];
 }
 
+/** Un dibujo de una habitación de «HDA · Espacios» (mueble o pieza), en el plano de 1920 × 1080 de su visor. */
+export type PiezaEspacio = {
+  imagen: string; // ruta de Foundry: la URL, en `recursos`
+  x: number; y: number; w: number; escala: number; giro: number; capa: number;
+  espejo?: boolean; opacidad?: number; desenfoque?: number; tinte?: string;
+  esquinas?: { x: number; y: number }[];
+};
+export type PermisoEspacio = "visit" | "inspect" | "deposit" | "withdraw" | "decorate" | "admin" | "propia";
+/** Una habitación de «HDA · Espacios» que puede visitar el personaje del jugador (la sube el módulo de Foundry). */
+export type Espacio = {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  titular: string | null;
+  permisos: Partial<Record<PermisoEspacio, boolean>>;
+  datos: {
+    fondo: { imagen: string; x: number; y: number; esquinas?: { x: number; y: number }[] };
+    /** Cada posición con su mueble (`actual`, o "empty") y los que se pueden poner, ya colocados. */
+    posiciones: { id: string; nombre: string; actual: string; opciones: { id: string; nombre: string; piezas: PiezaEspacio[] }[] }[];
+    expuestas: (PiezaEspacio & { id: string; nombre: string })[];
+  };
+  /** Textos de inspección de las piezas (solo si puede inspeccionar). */
+  textos: Record<string, string>;
+  recursos: Record<string, string>;
+  /** Hay cambios suyos que Foundry aún no ha aplicado. */
+  pendiente: boolean;
+  visto_at: string;
+};
+
+export async function misEspacios(jugadorId: string): Promise<Espacio[]> {
+  return ok(await supabase.rpc("get_mis_espacios", { p_jugador: jugadorId })) ?? [];
+}
+
+/** Cambia muebles: {posición: modelo o "empty"}. Se ve ya; a Foundry, por la cola. */
+export async function decorarEspacio(jugadorId: string, espacio: string, muebles: Record<string, string>): Promise<void> {
+  ok(await supabase.rpc("espacio_decorar", { p_jugador: jugadorId, p_espacio: espacio, p_muebles: muebles }));
+}
+
+export async function renombrarEspacio(jugadorId: string, espacio: string, nombre: string): Promise<void> {
+  ok(await supabase.rpc("espacio_renombrar", { p_jugador: jugadorId, p_espacio: espacio, p_nombre: nombre }));
+}
+
 export async function misAvisos(jugadorId: string): Promise<{ tiradas: number; resuelta_at: string | null }> {
   return ok(await supabase.rpc("mis_avisos", { p_jugador: jugadorId })) ?? { tiradas: 0, resuelta_at: null };
 }

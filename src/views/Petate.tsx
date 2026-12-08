@@ -1,7 +1,7 @@
-import { createContext, useContext } from "react";
+import { createContext, lazy, Suspense, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { miPetate, misCofres, miTiempoLibre, type Cofre, type ItemPetate } from "../lib/api";
+import { miPetate, misCofres, misEspacios, miTiempoLibre, type Cofre, type ItemPetate } from "../lib/api";
 import { categoria, misCodex } from "../lib/codex";
 import { haceCuanto, monedas, oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
@@ -10,7 +10,12 @@ import { DetalleObjeto, tieneDetalle } from "../components/ObjetoPropio";
 /* El equipo del jugador: la bolsa (en monedas) y los objetos. Lo que va dentro
    de otro (la mochila y lo que lleva) se despliega debajo de su contenedor, y
    un objeto de la casa (con descripción o bonos del máster), con lo suyo.
-   Debajo, sus cofres de la sede (los almacenes de Foundry), solo para mirar. */
+   Debajo, sus habitaciones de la sede («HDA · Espacios»: las ve como en
+   Foundry y, si puede, las decora) y sus cofres (los almacenes de Foundry),
+   solo para mirar. */
+
+// Solo se descarga si tiene alguna habitación.
+const Habitaciones = lazy(() => import("../components/Habitacion"));
 
 /** PO, PP y PC de un total en po. */
 function Bolsa({ total, etiqueta }: { total: number; etiqueta: string }) {
@@ -98,6 +103,7 @@ export function Petate() {
     refetchInterval: 60_000,
   });
   const cofres = useQuery({ queryKey: ["cofres", jugadorId], queryFn: () => misCofres(jugadorId), enabled: nubeConfigurada, refetchInterval: 60_000 });
+  const espacios = useQuery({ queryKey: ["espacios", jugadorId], queryFn: () => misEspacios(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
   // Los documentos del Codex que puede leer (la misma consulta que la sección «Documentos»).
   const docs = useQuery({ queryKey: ["codex", jugadorId], queryFn: () => misCodex(jugadorId), enabled: nubeConfigurada, refetchInterval: 120_000 });
 
@@ -133,6 +139,11 @@ export function Petate() {
     </section>
     <Documentos jugadorId={jugadorId} />
     <ProyectosEnMarcha jugadorId={jugadorId} />
+    {!!espacios.data?.length && (
+      <Suspense fallback={<p className="tenue-claro">Cargando la habitación…</p>}>
+        <Habitaciones espacios={espacios.data} jugadorId={jugadorId} />
+      </Suspense>
+    )}
     {lista.map((c) => <CofreVista key={c.id} c={c} />)}
     </>
   );
