@@ -315,17 +315,16 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   /* ---- conjuros aprendidos. Los lanzadores divinos que preparan (clérigo,
      druida, sacerdote de guerra…) conocen toda la lista de su clase, y hay quien
      la arrastra entera al actor (cientos de conjuros, con su descripción: la
-     ficha no cabe). De esos libros solo vienen los preparados; si no hay ninguno
-     preparado, todos. Los arcanos (libro de conjuros, fórmulas) y los espontáneos
-     traen solo los que conocen: de esos, todos. */
+     ficha no cabe). De esos libros solo vienen los preparados, aunque no haya
+     ninguno: lo demás lo elige el jugador del catálogo (conjuros_catalogo). Los
+     arcanos (libro de conjuros, fórmulas) y los espontáneos traen solo los que
+     conocen: de esos, todos. */
   const libros = o(o(attr.spells).spellbooks);
   const prep = (i: Obj) => o(o(i.system).preparation);
   const preparadoDe = (i: Obj) => num(prep(i).max) ?? num(prep(i).maxAmount) ?? 0;
   const preparados = (i: Obj) => Math.max(preparadoDe(i), num(prep(i).value) ?? num(prep(i).preparedAmount) ?? 0);
   const esDeLista = (b: Obj) => txt(b.spellPreparationMode) === "prepared" && !["arcane", "alchemy"].includes(txt(b.kind));
-  const soloPreparados = new Set(Object.entries(libros).filter(([libro, v]) =>
-    esDeLista(o(v)) && items.some((i) => i.type === "spell" && txt(o(i.system).spellbook) === libro && preparados(i) > 0),
-  ).map(([libro]) => libro));
+  const soloPreparados = new Set(Object.entries(libros).filter(([, v]) => esDeLista(o(v))).map(([libro]) => libro));
   const conjuroAprendido = (i: Obj) => !soloPreparados.has(txt(o(i.system).spellbook)) || preparados(i) > 0;
 
   /* ---- conjuros por día (magia.libros): para preparar, lanzar y descansar en la

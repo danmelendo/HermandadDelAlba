@@ -60,8 +60,9 @@ export async function aplicarConjuros(actor: Obj, d: Obj): Promise<string> {
     if (modo(k) === "prepared") continue;
     const niveles = actor.system?.attributes?.spells?.spellbooks?.[k]?.spells ?? {};
     for (let n = 1; n <= 9; n++) {
+      // Los niveles sin espacios traen max NaN (y el 0, Infinity): esos no se tocan.
       const max = niveles[`spell${n}`]?.max;
-      if (typeof max !== "number") continue;
+      if (typeof max !== "number" || !Number.isFinite(max)) continue;
       const value = Math.max(0, max - (Number((l as Obj)?.gastados?.[n]) || 0));
       if (niveles[`spell${n}`]?.value !== value) espacios[`system.attributes.spells.spellbooks.${k}.spells.spell${n}.value`] = value;
     }
