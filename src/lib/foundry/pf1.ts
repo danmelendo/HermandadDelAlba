@@ -312,6 +312,24 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
     };
   });
 
+  /* ---- conjuros aprendidos. Los lanzadores divinos que preparan (clérigo,
+     druida, sacerdote de guerra…) conocen toda la lista de su clase, y hay quien
+     la arrastra entera al actor (cientos de conjuros, con su descripción: la
+     ficha no cabe). De esos libros solo vienen los preparados; si no hay ninguno
+     preparado, todos. Los arcanos (libro de conjuros, fórmulas) y los espontáneos
+     traen solo los que conocen: de esos, todos. */
+  const libros = o(o(attr.spells).spellbooks);
+  const preparados = (i: Obj) => {
+    const p = o(o(i.system).preparation);
+    return Math.max(num(p.max) ?? num(p.maxAmount) ?? 0, num(p.value) ?? num(p.preparedAmount) ?? 0);
+  };
+  const soloPreparados = new Set(Object.entries(libros).filter(([libro, v]) => {
+    const b = o(v);
+    return txt(b.spellPreparationMode) === "prepared" && !["arcane", "alchemy"].includes(txt(b.kind))
+      && items.some((i) => i.type === "spell" && txt(o(i.system).spellbook) === libro && preparados(i) > 0);
+  }).map(([libro]) => libro));
+  const conjuroAprendido = (i: Obj) => !soloPreparados.has(txt(o(i.system).spellbook)) || preparados(i) > 0;
+
   /* ---- listas: dotes, rasgos, raciales, conjuros */
   const lista = (prefijo: string, filtro: (i: Obj) => boolean, extra?: (i: Obj) => Partial<Item>) => {
     const out: Record<string, Item> = {};
@@ -332,10 +350,13 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
       { nombre: r.nombre, ...(r.texto ? { texto: r.texto } : {}), origen: "foundry", orden: i } satisfies Item,
     ]));
   }
-  const conjuros = lista("conjuro", (i) => i.type === "spell", (i) => {
+  const conjuros = lista("conjuro", (i) => i.type === "spell" && conjuroAprendido(i), (i) => {
     const nv = num(o(i.system).level);
-    return nv === null ? {} : { nivel: nv };
+    const prep = preparados(i);
+    return { ...(nv === null ? {} : { nivel: nv }), ...(prep > 0 ? { preparado: prep } : {}) };
   });
+  const sinTraer = items.filter((i) => i.type === "spell").length - Object.keys(conjuros).length;
+  if (sinTraer > 0) avisos.push(`De la lista de conjuros de su clase solo se traen los preparados (${Object.keys(conjuros).length}); los otros ${sinTraer} se quedan en Foundry.`);
 
   /* ---- objetos (al petate), con lo que haya dentro de los contenedores */
   const objetos: ObjetoFoundry[] = [];
@@ -399,7 +420,36 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   const bio = textoConFormato(o(det.biography).value);
   if (bio) ficha.trasfondo = bio;
 
-  return { nombre, ficha: conTotales(ficha), oro, objetos, avisos };
+  return { nombre, ficha: conTotales(caber(ficha, avisos)), oro, objetos, avisos };
+}
+
+/** Lo que admite el servidor (importar_foundry y foundry_subir rechazan más de
+    300 000 bytes), con margen. */
+const MAX_BYTES = 250_000;
+const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/** Último recurso si la ficha no cabe: se acortan las descripciones, primero las
+    de los conjuros y luego las de rasgos y dotes. Lo normal es que no haga falta
+    (la lista entera de conjuros de la clase ya no viene). */
+function caber(ficha: Record<string, unknown>, avisos: string[]): Record<string, unknown> {
+  if (bytes(ficha) <= MAX_BYTES) return ficha;
+  const acortar = (clave: string, max: number) => {
+    const lista = o(ficha[clave]);
+    ficha[clave] = Object.fromEntries(Object.entries(lista).map(([k, v]) => {
+      const it = { ...o(v) };
+      const t = txt(it.texto);
+      if (max === 0) delete it.texto;
+      else if (t.length > max) it.texto = `${t.slice(0, max - 1)}…`;
+      return [k, it];
+    }));
+  };
+  const pasos: [string, number][] = [["conjuros", 1500], ["conjuros", 400], ["conjuros", 0], ["rasgos", 1500], ["dotes", 1500], ["raciales", 1500], ["rasgos", 300], ["dotes", 300]];
+  for (const [clave, max] of pasos) {
+    acortar(clave, max);
+    if (bytes(ficha) <= MAX_BYTES) break;
+  }
+  avisos.push("La ficha era demasiado grande: se han acortado las descripciones de los conjuros (y quizá de rasgos y dotes).");
+  return ficha;
 }
 
 /** Lee el texto de un fichero exportado. Lanza un error legible si no lo es. */

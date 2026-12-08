@@ -17,11 +17,11 @@ function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
   const libre = COLORES.find((c) => !existentes.some((j) => j.color?.toLowerCase() === c.toLowerCase())) ?? COLORES[0];
   const [nombre, setNombre] = useState("");
   const [color, setColor] = useState(libre);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<Jugador | null>(null);
   const crear = useMutation({
     mutationFn: () => crearJugador(nombre, color, campana.id, existentes),
     onSuccess: (j) => {
-      setHecho(j.nombre);
+      setHecho(j);
       setNombre("");
       qc.invalidateQueries({ queryKey: ["jugadores"] });
     },
@@ -46,7 +46,12 @@ function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
         <Colores valor={color} onCambio={setColor} />
         <button className="boton" disabled={!nombre.trim() || crear.isPending}>{crear.isPending ? "Añadiendo…" : "Añadir"}</button>
         {crear.error && <p className="error">{crear.error.message}</p>}
-        {hecho && <p className="ok">{hecho} ya puede elegirse en la portada, dentro de {campana.nombre}.</p>}
+        {hecho && (
+          <p className="ok">
+            {hecho.nombre} ya puede elegirse en la portada, dentro de {campana.nombre}.{" "}
+            <Link to="/master/$jugadorId" params={{ jugadorId: hecho.id }}>Abrir su ficha</Link> para rellenarla o traerla de Foundry.
+          </p>
+        )}
       </form>
     </details>
   );

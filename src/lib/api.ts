@@ -465,6 +465,11 @@ export async function importarFoundry(jugadorId: string, ficha: FichaDatos, oro:
   ok(await supabase.rpc("importar_foundry", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));
 }
 
+/** Lo mismo desde el despacho, a cualquier ficha de la campaña (nueva, guardada o de PNJ). No la marca como asignada. */
+export async function importarFoundryMaster(jugadorId: string, ficha: FichaDatos, oro: number | null, objetos: { id: string; item: string; cantidad: number; notas?: string | null; dentro?: string }[] | null): Promise<void> {
+  ok(await supabase.rpc("importar_foundry_master", { p_jugador: jugadorId, p_ficha: ficha, p_oro: oro, p_objetos: objetos }));
+}
+
 /* ---------------------------------------- mesa asíncrona: el máster ---- */
 
 /** Lo que cuelga de cada raíz, resumido (cuántas, la última y quién participa). */

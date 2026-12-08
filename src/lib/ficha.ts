@@ -22,7 +22,8 @@ export type Seccion =
   | { tipo: "texto"; clave: string; titulo: string };
 
 /** Elemento de lista. origen = lo puso el asistente ("raza" o "clase"); orden = posición al pintarlo. */
-export type Item = { nombre?: string; texto?: string; total?: number; origen?: string; orden?: number; nivel?: number };
+/** preparado: veces que el conjuro está preparado (lo trae Foundry). */
+export type Item = { nombre?: string; texto?: string; total?: number; origen?: string; orden?: number; nivel?: number; preparado?: number };
 
 export const IDENTIDAD: Campo[] = [
   { clave: "raza", etiqueta: "Raza", tipo: "texto" },

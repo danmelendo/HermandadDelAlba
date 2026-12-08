@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  actoresFoundry,
   imagenFichaMaster,
   subirImagenFicha,
   anadirItem,
@@ -38,6 +39,7 @@ import { useSesion } from "../lib/sesion";
 import { Ojo } from "../components/Ojo";
 import { ElegirCodex } from "../components/codex/ElegirCodex";
 import { Retrato } from "../components/Retrato";
+import { ImportarFoundry } from "../components/ImportarFoundry";
 import { Colores } from "../components/Colores";
 import { CampoTexto } from "../components/TextoDiscord";
 import { BotonImagen, TextoConImagenes } from "../components/Trasfondo";
@@ -210,6 +212,16 @@ function Editor({
     },
   });
   const nombreEsta = typeof original.nombre === "string" && original.nombre ? original.nombre : "esta ficha";
+  /* Traer la ficha de Foundry desde aquí (no en las vinculadas al módulo: allí
+     manda Foundry). Al terminar, el formulario se rehace con lo guardado. */
+  const actores = useQuery({ queryKey: ["actores-foundry", yo?.campana_id], queryFn: () => actoresFoundry(yo!.campana_id), enabled: !!yo });
+  const vinculada = actores.data?.some((a) => a.jugador_id === jugadorId) ?? true;
+  const [abrirImportar] = useState(nueva);
+  const recargar = async () => {
+    await qc.invalidateQueries({ queryKey: ["ficha-completa", jugadorId] });
+    const f = qc.getQueryData<{ datos: FichaDatos } | null>(["ficha-completa", jugadorId]);
+    if (f?.datos) setDatos(structuredClone(f.datos));
+  };
   const cuestionarioCompleto = preguntas.every((p) => respuestas.some((r) => r.pregunta_id === p.id));
 
   const setRev = useMemo(() => new Set(reveladas), [reveladas]);
@@ -233,7 +245,7 @@ function Editor({
         </div>
         <p className="sub">
           {nueva
-            ? "Ficha nueva: rellénala y guarda, o que el jugador la traiga de Foundry."
+            ? "Ficha nueva: rellénala y guarda, o tráela de Foundry."
             : enGuardada
               ? `Ficha guardada: ${nombreJugador} juega ahora con ${nombrePrincipal}.`
               : "El jugador ve su ficha entera."}
@@ -261,6 +273,16 @@ function Editor({
         })}
       </details>
 
+      {!vinculada && (
+        <ImportarFoundry
+          jugadorId={jugadorId}
+          master
+          abierto={abrirImportar}
+          onImportado={recargar}
+          puede={() => nueva || !sucio || confirm("Esta ficha tiene cambios sin guardar: al traer la de Foundry se pierden. ¿Seguir?")}
+        />
+      )}
+
       {enGuardada ? (
         <section className="pagina">
           <label className="asignar">
@@ -276,7 +298,7 @@ function Editor({
               <span className="jugador-nombre">Ficha asignada</span>
               <span className="nota">
                 {nueva
-                  ? "Guarda la ficha (o vincúlala a Foundry) antes de asignarla."
+                  ? "Guarda la ficha (o tráela de Foundry) antes de asignarla."
                   : `${nombreJugador} ve y juega ahora con ${nombrePrincipal}. Márcala y pasa a ser esta su ficha principal; ${nombrePrincipal} se guarda.`}
               </span>
             </span>
@@ -298,7 +320,7 @@ function Editor({
               {nueva
                 ? "Guarda la ficha antes de asignarla."
                 : !asignada
-                  ? "El jugador ve «Aún no hay ficha». Márcala cuando esté lista (al importarla de Foundry se marca sola)."
+                  ? "El jugador ve «Aún no hay ficha». Márcala cuando esté lista (si la trae él de Foundry, se marca sola)."
                   : cuestionarioCompleto
                     ? "El jugador ya ve su ficha."
                     : "Asignada, pero no la verá hasta que termine el registro de ingreso."}

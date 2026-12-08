@@ -1,15 +1,25 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { importarFoundry } from "../lib/api";
+import { importarFoundry, importarFoundryMaster } from "../lib/api";
 import { convertirPf1, leerExportacion, type Conversion } from "../lib/foundry/pf1";
 import { esObjeto, ordenados } from "../lib/ficha";
 import { oro } from "../lib/formato";
 
 /* El jugador sube el JSON que exporta Foundry (pf1). La conversión se hace en
    el navegador; el servidor (importar_foundry) solo la guarda. Si su personaje
-   ya está atado al módulo de Foundry, el servidor lo rechaza: manda el módulo. */
+   ya está atado al módulo de Foundry, el servidor lo rechaza: manda el módulo.
+   Con `master`, lo mismo desde el despacho, a cualquier ficha de la campaña
+   (importar_foundry_master): no la marca como asignada, y `onImportado` deja
+   que el editor recargue lo guardado. */
 
-export function ImportarFoundry({ jugadorId, abierto = false }: { jugadorId: string; abierto?: boolean }) {
+export function ImportarFoundry({ jugadorId, abierto = false, master = false, onImportado, puede }: {
+  jugadorId: string;
+  abierto?: boolean;
+  master?: boolean;
+  onImportado?: () => Promise<void> | void;
+  /** Antes de guardar (el editor pregunta si hay cambios sin guardar, que se perderían). */
+  puede?: () => boolean;
+}) {
   const qc = useQueryClient();
   const [conv, setConv] = useState<Conversion | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -17,11 +27,16 @@ export function ImportarFoundry({ jugadorId, abierto = false }: { jugadorId: str
   const [hecho, setHecho] = useState(false);
 
   const guardar = useMutation({
-    mutationFn: () => importarFoundry(jugadorId, conv!.ficha, petate ? conv!.oro : null, petate ? conv!.objetos : null),
-    onSuccess: () => {
+    mutationFn: () => (master ? importarFoundryMaster : importarFoundry)(jugadorId, conv!.ficha, petate ? conv!.oro : null, petate ? conv!.objetos : null),
+    onSuccess: async () => {
       setHecho(true);
       setConv(null);
-      ["ficha", "petate"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));
+      ["ficha", "petate", "inventario"].forEach((k) => qc.invalidateQueries({ queryKey: [k, jugadorId] }));
+      if (master) {
+        qc.invalidateQueries({ queryKey: ["jugadores"] });
+        qc.invalidateQueries({ queryKey: ["resumen-master"] });
+      }
+      await onImportado?.();
     },
   });
 
@@ -48,10 +63,13 @@ export function ImportarFoundry({ jugadorId, abierto = false }: { jugadorId: str
         <h2>Traer la ficha de Foundry</h2>
       </summary>
       <ol className="pasos">
-        <li>En Foundry, en la lista de actores, clic derecho sobre tu personaje → <b>Exportar datos</b> (<i>Export Data</i>).</li>
+        <li>En Foundry, en la lista de actores, clic derecho sobre {master ? "el" : "tu"} personaje → <b>Exportar datos</b> (<i>Export Data</i>).</li>
         <li>Se descarga un fichero <code>.json</code>. Elígelo aquí:</li>
       </ol>
-      <input className="campo" type="file" accept=".json,application/json" onChange={(e) => leer(e.target.files?.[0])} />
+      <input className="campo" type="file" accept=".json,application/json" onChange={(e) => {
+        leer(e.target.files?.[0]);
+        e.target.value = ""; // para poder volver a elegir el mismo fichero
+      }} />
       {error && <p className="error">{error}</p>}
 
       {conv && f && (
@@ -69,14 +87,17 @@ export function ImportarFoundry({ jugadorId, abierto = false }: { jugadorId: str
             <input type="checkbox" checked={petate} onChange={(e) => setPetate(e.target.checked)} />
             Cambiar también el oro y los objetos del equipo por los de Foundry
           </label>
-          <button className="boton" disabled={guardar.isPending} onClick={() => guardar.mutate()}>
-            {guardar.isPending ? "Guardando…" : "Guardar en mi ficha"}
+          <button className="boton" disabled={guardar.isPending} onClick={() => (!puede || puede()) && guardar.mutate()}>
+            {guardar.isPending ? "Guardando…" : master ? "Guardar en esta ficha" : "Guardar en mi ficha"}
           </button>
         </div>
       )}
       {guardar.error && <p className="error">{guardar.error.message}</p>}
       {hecho && <p className="ok">Ficha actualizada.</p>}
-      <p className="nota">Lo que no viene de Foundry (lo que hayas añadido aquí) se conserva.</p>
+      <p className="nota">
+        Lo que no viene de Foundry (lo que {master ? "se haya" : "hayas"} añadido aquí) se conserva.
+        {master && " No la marca como asignada: eso lo decides tú."}
+      </p>
     </details>
   );
 }
