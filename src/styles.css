@@ -471,6 +471,42 @@ form.pagina > .boton { align-self: flex-start; }
 .asistente-clase { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em auto; align-items: end; gap: 8px; }
 .asistente-clase .quitar { margin-bottom: 4px; }
 .asistente-multiclase { margin: 6px 0 2px; }
+
+/* Objetos de la casa: descripción y bonos (ObjetoPropio.tsx). */
+ul.bonos { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+ul.bonos > li.bono {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--rubrica) 45%, transparent);
+  border-radius: 999px;
+  font: 600 0.72rem var(--titulo);
+  letter-spacing: 0.03em;
+  color: var(--rubrica);
+}
+.objeto-marca { margin-left: 5px; font-size: 0.8rem; color: var(--rubrica); }
+.objeto-detalle { margin: 4px 0 4px 1em; padding-left: 10px; border-left: 2px solid var(--borde-suave); }
+.objeto-detalle .texto-md { font-size: 0.95rem; }
+.item > ul.bonos { margin-left: 4px; }
+.editar-objeto {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--tinta-tenue);
+  background: transparent;
+  border: 0;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.editar-objeto.con-algo, .editar-objeto[aria-expanded="true"], .editar-objeto:hover { color: var(--rubrica); }
+.objeto-editor { margin: 6px 0 4px; padding: 8px 10px; border: 1px dashed var(--borde); border-radius: 6px; }
+.bonos-editor { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.bonos-editor > .boton { align-self: flex-start; }
+.bono-fila { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 3.2em auto; align-items: center; gap: 6px; }
+.bono-fila .campo { font-size: 0.92rem; }
+.bono-fila .cifra { text-align: center; }
+.campo.mal { border-color: var(--rubrica); }
+.objeto-editor-botones { display: flex; gap: 8px; margin-top: 8px; }
 .selector-conjuros { margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--borde); }
 .selector-conjuros .fila { justify-content: flex-start; gap: 6px; margin-bottom: 6px; }
 .selector-conjuros .fila .campo { flex: 1; min-width: 0; }

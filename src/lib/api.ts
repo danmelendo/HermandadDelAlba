@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { CAMPANA } from "./campana";
+import type { Bono } from "./bonos";
 
 export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean };
 /** nombre: el del jugador (la persona); personaje: el de su ficha, que es el que sale en la crónica. */
@@ -19,8 +20,9 @@ export type ConQuien = { id: string | null; nombre: string; pnj?: boolean };
 /** ingles: el nombre inglés del Manual básico (si sale del catálogo), para que Foundry lo encuentre en sus compendios. */
 /** codex: un documento del Codex HDA (el objeto que lo es; en Foundry se crea vinculado a su diario). */
 export type ObjetoDado = { item: string; cantidad: number; notas?: string; ingles?: string; codex?: string };
-/** dentro_de: el objeto que lo contiene (la mochila); null = suelto. */
-export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null; dentro_de: number | null };
+/** dentro_de: el objeto que lo contiene (la mochila); null = suelto.
+    descripcion y bonos: los pone el máster (objetos de la casa: «+1 de mejora a Carisma»; lib/bonos.ts). */
+export type ItemPetate = { id: number; item: string; cantidad: number; notas: string | null; dentro_de: number | null; descripcion?: string | null; bonos?: Bono[] };
 export type Petate = { oro: number; items: ItemPetate[] };
 export type ItemInventario = ItemPetate & { jugador_id: string; visible: boolean; foundry_item_id: string | null };
 export type Pregunta = { id: number; orden: number; texto: string; opciones: string[]; libre: boolean };
@@ -126,7 +128,7 @@ export async function anadirItem(jugadorId: string, item: string, cantidad: numb
   ok(await supabase.from("inventario").insert({ jugador_id: jugadorId, item, cantidad, notas, visible, ingles, codex_id: codex }));
 }
 
-export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible" | "dentro_de">>): Promise<void> {
+export async function cambiarItem(id: number, cambios: Partial<Pick<ItemInventario, "item" | "cantidad" | "notas" | "visible" | "dentro_de" | "descripcion" | "bonos">>): Promise<void> {
   ok(await supabase.from("inventario").update(cambios).eq("id", id));
 }
 

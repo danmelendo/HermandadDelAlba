@@ -22,6 +22,9 @@
    · Codex HDA (codex.ts): los documentos del catálogo del Codex (cartas,
      libros…) se copian a la app con sus imágenes en WebP, al abrir el mundo y
      cada vez que cambian. Foundry manda: en la app solo se leen.
+   · Objetos de la casa (propios.ts): la descripción y los bonos que les pone
+     el máster en la app («+1 de mejora a Carisma») van a sus objetos como
+     descripción y «cambios» de pf1. Se comparan en cada vuelta, sin cola.
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
@@ -29,6 +32,7 @@ import { cofres, esAlmacen, ESPACIOS, piles } from "./cofres";
 import { AJUSTE_TABLON, misionesFoundry } from "./tablon";
 import { datosDeObjeto } from "./objetos";
 import { CODEX, diariosCodex, hayCodex, subirCodex } from "./codex";
+import { ponerPropios } from "./propios";
 
 const MOD = "hermandad-sync";
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -197,6 +201,12 @@ async function drenar() {
   }
 }
 
+/* Descripción y bonos de la app en los objetos (propios.ts). */
+async function propios() {
+  const n = await ponerPropios(await rpc("foundry_propios", { p_clave: clave() }));
+  if (n) log(`${n} objetos al día con la descripción y los bonos de la app.`);
+}
+
 /* --------------------------------------------------------------- ciclo -- */
 
 let intervalo: ReturnType<typeof setInterval> | undefined;
@@ -208,6 +218,8 @@ async function ciclo(todos: boolean) {
   ocupado = true;
   try {
     await drenar();
+    // Aparte: si falla (la app aún sin foundry_propios), lo demás sigue.
+    await propios().catch((e) => console.warn(`${MOD} | bonos de objetos:`, e instanceof Error ? e.message : e));
     // Además de cada cambio, de vez en cuando todos (por si se ató un personaje nuevo en la app).
     if (todos || ++vueltas % 20 === 0) {
       for (const a of personajes()) await subir(a);

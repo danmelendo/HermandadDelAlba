@@ -10,18 +10,22 @@
 
    Foundry recalcula CA, ataque y salvaciones con las clases y los objetos.
    Lo que en pf1 serían «cambios» (bonificadores de raza, de rasgos y de
-   objetos mágicos) no viaja: va como texto en las notas del actor. Las armas,
+   objetos mágicos) no viaja: va como texto en las notas del actor. Los bonos
+   de los objetos de la casa (lib/bonos.ts), escritos en el objeto. Las armas,
    sin sus ataques. Lo que no cuadra sale en `avisos`.
 
    Se carga aparte (import dinámico): lleva los datos de reglas.
    ============================================================================= */
 import type { FichaDatos, ItemPetate, Petate } from "../api";
-import { bloques, enLinea, type Linea, type Trozo } from "../discordmd";
 import { copiasDe, esObjeto, HABILIDADES, modificador, ordenados, type Atributo, type DatosHabilidad, type Item } from "../ficha";
 import { clasesDe, type Clase, type ListaConjuros } from "../reglas/clases";
 import { ARMADURAS, ARMAS, MARAVILLOSOS, MUNDANOS, POCIONES } from "../reglas/equipo";
 import { razaDe } from "../reglas/razas";
+import { limpiarBonos, textoBono } from "../bonos";
+import { conFormatoAHtml, esc, parrafos } from "./html";
 import { ALINEAMIENTOS, HAB_PF1 } from "./pf1";
+
+export { conFormatoAHtml, parrafos };
 
 type Obj = Record<string, unknown>;
 export type Exportacion = { nombre: string; archivo: string; actor: Obj; avisos: string[] };
@@ -40,52 +44,6 @@ export function idFoundry(): string {
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => abc[b % abc.length]).join("");
 }
-
-/* ------------------------------------------------------------------ HTML -- */
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** Texto sin formato (rasgos, dotes, notas) → párrafos. */
-export const parrafos = (t: string) =>
-  t.trim() ? t.trim().split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("") : "";
-
-function trozos(ts: Trozo[]): string {
-  return ts.map((t) => {
-    switch (t.tipo) {
-      case "texto": return esc(t.texto).replace(/\n/g, "<br>");
-      case "codigo": return `<code>${esc(t.texto)}</code>`;
-      case "enlace": return `<a href="${esc(t.url)}">${trozos(t.dentro)}</a>`;
-      case "negrita": return `<strong>${trozos(t.dentro)}</strong>`;
-      case "cursiva": return `<em>${trozos(t.dentro)}</em>`;
-      case "subrayado": return `<u>${trozos(t.dentro)}</u>`;
-      case "tachado": return `<s>${trozos(t.dentro)}</s>`;
-      default: return trozos(t.dentro); // spoiler
-    }
-  }).join("");
-}
-
-// Las imágenes del trasfondo: las subidas a la app (imagen:12) no se ven desde Foundry; las https sí.
-const IMAGEN = /^!\[([^\]]*)\]\((?:imagen:\d+|(https:\/\/[^\s)]+))\)$/;
-const lineas = (t: string) => t.split("\n").map((l) => {
-  const m = IMAGEN.exec(l.trim());
-  return m ? (m[2] ? `<img src="${esc(m[2])}" alt="${esc(m[1])}">` : "") : trozos(enLinea(l));
-}).filter(Boolean).join("<br>");
-
-function bloque(b: Linea): string {
-  switch (b.tipo) {
-    case "parrafo": { const h = lineas(b.texto); return h ? `<p>${h}</p>` : ""; }
-    case "titulo": return `<h${b.nivel}>${trozos(enLinea(b.texto))}</h${b.nivel}>`;
-    case "pequeno": return `<p><small>${trozos(enLinea(b.texto))}</small></p>`;
-    case "cita": return `<blockquote>${b.lineas.map(bloque).join("")}</blockquote>`;
-    case "lista": {
-      const t = b.numerada ? "ol" : "ul";
-      return `<${t}${b.numerada && b.inicio !== 1 ? ` start="${b.inicio}"` : ""}>${b.items.map((i) => `<li>${trozos(enLinea(i))}</li>`).join("")}</${t}>`;
-    }
-    case "codigo": return `<pre>${esc(b.texto)}</pre>`;
-  }
-}
-
-/** El texto con formato de la app (el de Discord: el trasfondo) → HTML de Foundry. */
-export const conFormatoAHtml = (t: string) => bloques(t).map(bloque).join("");
 
 /* ---------------------------------------------------------- habilidades -- */
 type Pendiente = string;
@@ -261,7 +219,14 @@ function objeto(it: ItemPetate, armas: { n: number }): Obj {
   const mejora = Number(/\+(\d)/.exec(it.item)?.[1] ?? 0);
   const gc = mejora > 0 || /gran calidad/i.test(it.item);
   const cantidad = Math.max(1, it.cantidad);
-  const base = { quantity: cantidad, equipped: equipado, carried: true, identified: true, description: { value: parrafos(resto) } };
+  // La descripción del máster y sus bonos, escritos (no como cambios: la ficha ya los lleva).
+  const bonos = limpiarBonos(it.bonos);
+  const descripcion = [
+    it.descripcion?.trim() ? conFormatoAHtml(it.descripcion) : "",
+    parrafos(resto),
+    bonos.length ? `<p><em>Bonos: ${esc(bonos.map(textoBono).join(", "))}.</em></p>` : "",
+  ].join("");
+  const base = { quantity: cantidad, equipped: equipado, carried: true, identified: true, description: { value: descripcion } };
   const hacer = (type: string, system: Obj, name = it.item) => ({ _id: idFoundry(), name, type, system: { ...base, ...system } });
 
   const ar = buscar(ARMADURAS);
@@ -376,12 +341,18 @@ export function exportarPf1(f: FichaDatos, petate: Petate | null, hoy = new Date
   const co = obj(f.combate), sv = obj(f.salvaciones);
   const n = (v: unknown, signo = false) => (num(v) === null ? "?" : signo ? conSigno(num(v)!) : String(v));
   const fecha = hoy.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+  const conBonos = (petate?.items ?? []).flatMap((i) => {
+    const bs = limpiarBonos(i.bonos);
+    return bs.length ? [`${i.item}: ${bs.map(textoBono).join(", ")}`] : [];
+  });
   const notas = [
     `<p>Exportado de la Hermandad del Alba el ${esc(fecha)}.</p>`,
     `<p>En la app: CA ${n(co.ca)} (toque ${n(co.toque)}, desprevenido ${n(co.desprevenido)}) · ataque base ${n(co.bab, true)} · Fort ${n(sv.fort, true)}, Ref ${n(sv.ref, true)}, Vol ${n(sv.vol, true)} · iniciativa ${n(co.ini, true)} · BMC ${n(co.bmc, true)} · DMC ${n(co.dmc)} · PG ${n(actual)}/${n(max)}.</p>`,
     "<p>Los atributos ya llevan sumados los modificadores raciales: la raza va sin ellos.</p>",
     pendientes.length ? `<p>Bonificadores de habilidad que no viajan (en Foundry, como cambios): ${esc(pendientes.join(", "))}.</p>` : "",
+    conBonos.length ? `<p>Objetos con bonos (van escritos en el objeto, no como cambios, porque los atributos y totales de la ficha ya deberían llevarlos): ${esc(conBonos.join("; "))}.</p>` : "",
   ].join("");
+  if (conBonos.length) avisos.push(`${conBonos.length === 1 ? "Un objeto lleva bonos" : `${conBonos.length} objetos llevan bonos`}: van escritos en su descripción, no como cambios, para no sumarlos dos veces.`);
   if (pendientes.length) avisos.push(`${pendientes.length === 1 ? "Un bonificador de habilidad no viaja" : `${pendientes.length} bonificadores de habilidad no viajan`} (raciales, de rasgos u otros): están en las notas del actor.`);
 
   const oro = petate?.oro ?? 0;

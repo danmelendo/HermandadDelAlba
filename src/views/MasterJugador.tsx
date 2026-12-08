@@ -35,6 +35,8 @@ import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
 import { CampoTexto } from "../components/TextoDiscord";
 import { BotonImagen, TextoConImagenes } from "../components/Trasfondo";
+import { EditarObjeto, ListaBonos, tieneDetalle } from "../components/ObjetoPropio";
+import { limpiarBonos, type Bono } from "../lib/bonos";
 
 /* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el despacho. */
 const Asistente = lazy(() => import("../components/Asistente"));
@@ -613,9 +615,11 @@ function enArbol(todos: ItemInventario[]): { it: ItemInventario; nivel: number }
   return out;
 }
 
-function FilaItem({ it, onCambio, onQuitar, ocupado, nivel, todos }: {
+function FilaItem({ it, onCambio, onPropios, onQuitar, ocupado, nivel, todos }: {
   it: ItemInventario;
   onCambio: (c: Partial<ItemInventario>) => void;
+  /** Descripción y bonos (objetos de la casa): se espera a que se guarden para cerrar el editor. */
+  onPropios: (c: { descripcion: string | null; bonos: Bono[] }) => Promise<void>;
   onQuitar: () => void;
   ocupado: boolean;
   nivel: number;
@@ -624,22 +628,34 @@ function FilaItem({ it, onCambio, onQuitar, ocupado, nivel, todos }: {
   const prohibidos = useMemo(() => descendientes(it.id, todos), [it.id, todos]);
   const [nombre, setNombre] = useState(it.item);
   const [cantidad, setCantidad] = useState(String(it.cantidad));
+  const [editando, setEditando] = useState(false);
   useEffect(() => { setNombre(it.item); setCantidad(String(it.cantidad)); }, [it.item, it.cantidad]);
+  const bonos = limpiarBonos(it.bonos);
+  const conDetalle = tieneDetalle(it);
 
   return (
-    <div className="item-cabeza item" style={{ paddingLeft: nivel * 18 }}>
-      {nivel > 0 && <span className="tenue-inline" aria-hidden="true">↳</span>}
-      <input className="campo" aria-label="Objeto" value={nombre} onChange={(e) => setNombre(e.target.value)}
-        onBlur={() => nombre.trim() && nombre !== it.item && onCambio({ item: nombre.trim() })} />
-      <select className="campo dentro-de" aria-label={`Dónde va ${it.item}`} title="Dentro de" value={it.dentro_de ?? ""} disabled={ocupado}
-        onChange={(e) => onCambio({ dentro_de: e.target.value ? Number(e.target.value) : null })}>
-        <option value="">Suelto</option>
-        {todos.filter((x) => x.id !== it.id && !prohibidos.has(x.id)).map((x) => <option key={x.id} value={x.id}>En: {x.item}</option>)}
-      </select>
-      <input className="campo cifra total" type="number" min={1} aria-label="Cantidad" value={cantidad} onChange={(e) => setCantidad(e.target.value)}
-        onBlur={() => Number(cantidad) >= 1 && Number(cantidad) !== it.cantidad && onCambio({ cantidad: Number(cantidad) })} />
-      <Ojo estado={it.visible ? "propia" : false} que={it.item} ocupado={ocupado} onCambiar={(v) => onCambio({ visible: v })} />
-      <button type="button" className="quitar" title={`Quitar ${it.item}`} onClick={onQuitar} disabled={ocupado}>×</button>
+    <div className="item" style={{ paddingLeft: nivel * 18 }}>
+      <div className="item-cabeza">
+        {nivel > 0 && <span className="tenue-inline" aria-hidden="true">↳</span>}
+        <input className="campo" aria-label="Objeto" value={nombre} onChange={(e) => setNombre(e.target.value)}
+          onBlur={() => nombre.trim() && nombre !== it.item && onCambio({ item: nombre.trim() })} />
+        <select className="campo dentro-de" aria-label={`Dónde va ${it.item}`} title="Dentro de" value={it.dentro_de ?? ""} disabled={ocupado}
+          onChange={(e) => onCambio({ dentro_de: e.target.value ? Number(e.target.value) : null })}>
+          <option value="">Suelto</option>
+          {todos.filter((x) => x.id !== it.id && !prohibidos.has(x.id)).map((x) => <option key={x.id} value={x.id}>En: {x.item}</option>)}
+        </select>
+        <input className="campo cifra total" type="number" min={1} aria-label="Cantidad" value={cantidad} onChange={(e) => setCantidad(e.target.value)}
+          onBlur={() => Number(cantidad) >= 1 && Number(cantidad) !== it.cantidad && onCambio({ cantidad: Number(cantidad) })} />
+        <button type="button" className={`editar-objeto${conDetalle ? " con-algo" : ""}`} aria-expanded={editando}
+          title={`Descripción y bonos de ${it.item}`} onClick={() => setEditando((v) => !v)}>✎</button>
+        <Ojo estado={it.visible ? "propia" : false} que={it.item} ocupado={ocupado} onCambiar={(v) => onCambio({ visible: v })} />
+        <button type="button" className="quitar" title={`Quitar ${it.item}`} onClick={onQuitar} disabled={ocupado}>×</button>
+      </div>
+      {!editando && bonos.length > 0 && <ListaBonos bonos={bonos} />}
+      {editando && (
+        <EditarObjeto it={it} ocupado={ocupado} onCerrar={() => setEditando(false)}
+          onGuardar={(c) => { onPropios(c).then(() => setEditando(false), () => undefined); }} />
+      )}
     </div>
   );
 }
@@ -696,6 +712,7 @@ function PetateMaster({ jugadorId, oroActual, raza }: { jugadorId: string; oroAc
           todos={inv.data ?? []}
           ocupado={cambio.isPending}
           onCambio={(c) => cambio.mutate(() => cambiarItem(it.id, c))}
+          onPropios={(c) => cambio.mutateAsync(() => cambiarItem(it.id, c))}
           onQuitar={() => cambio.mutate(() => quitarItem(it.id))}
         />
       ))}

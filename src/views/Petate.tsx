@@ -5,9 +5,11 @@ import { miPetate, misCofres, miTiempoLibre, type Cofre, type ItemPetate } from 
 import { categoria, misCodex } from "../lib/codex";
 import { haceCuanto, monedas, oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
+import { DetalleObjeto, tieneDetalle } from "../components/ObjetoPropio";
 
 /* El equipo del jugador: la bolsa (en monedas) y los objetos. Lo que va dentro
-   de otro (la mochila y lo que lleva) se despliega debajo de su contenedor.
+   de otro (la mochila y lo que lleva) se despliega debajo de su contenedor, y
+   un objeto de la casa (con descripción o bonos del máster), con lo suyo.
    Debajo, sus cofres de la sede (los almacenes de Foundry), solo para mirar. */
 
 /** PO, PP y PC de un total en po. */
@@ -57,25 +59,31 @@ function Objeto({ it, hijos, nivel = 0 }: { it: ItemPetate; hijos: (id: number) 
   const dentro = nivel < 4 ? hijos(it.id) : [];
   const codex = useContext(DocumentosDelPetate);
   const doc = codex?.docs.get(it.id);
+  // Un objeto de la casa (con descripción o bonos del máster) se despliega como un contenedor.
+  const detalle = tieneDetalle(it);
   const linea = (
     <>
       <span className="entrada-nombre">{it.item}</span>
       {it.cantidad > 1 && <span className="cifra tenue-inline"> ×{it.cantidad}</span>}
       {it.notas && <span className="nota-objeto"> · {it.notas}</span>}
+      {detalle && <span className="objeto-marca" title="Tiene descripción o bonos">✦</span>}
       {doc && codex && <Link to="/j/$jugadorId/codex/$docId" params={{ jugadorId: codex.jugadorId, docId: doc }} className="objeto-leer">📖 Leer</Link>}
     </>
   );
-  if (!dentro.length) return <li>{linea}</li>;
+  if (!dentro.length && !detalle) return <li>{linea}</li>;
   return (
     <li className="contenedor">
       <details>
         <summary>
           {linea}
-          <span className="contenedor-cuenta">{dentro.length} {dentro.length === 1 ? "cosa" : "cosas"}</span>
+          {dentro.length > 0 && <span className="contenedor-cuenta">{dentro.length} {dentro.length === 1 ? "cosa" : "cosas"}</span>}
         </summary>
-        <ul className="entradas contenido">
-          {dentro.map((h) => <Objeto key={h.id} it={h} hijos={hijos} nivel={nivel + 1} />)}
-        </ul>
+        <DetalleObjeto it={it} />
+        {dentro.length > 0 && (
+          <ul className="entradas contenido">
+            {dentro.map((h) => <Objeto key={h.id} it={h} hijos={hijos} nivel={nivel + 1} />)}
+          </ul>
+        )}
       </details>
     </li>
   );

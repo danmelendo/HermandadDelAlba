@@ -44,6 +44,7 @@
   38. [20270109000000_votaciones.sql](migrations/20270109000000_votaciones.sql): votaciones con plazo. `votaciones` y `votos`; el jugador vota (`get_votaciones`, `mis_votaciones`, `votar`) y el máster abre, amplía y cierra (`crear_votacion`, `votaciones_hilo_master`, `votaciones_abiertas`, `cambiar_plazo_votacion`, `cerrar_votacion`); `recordar_votaciones()` con su tarea de pg_cron `hermandad-votaciones` (cada hora).
   39. [20270110000000_trasfondo_imagenes.sql](migrations/20270110000000_trasfondo_imagenes.sql): imágenes en el trasfondo de la ficha. `fichas_imagenes` (data URL), `subir_imagen_ficha` (el máster) y `get_imagen_ficha` (el jugador, solo las suyas).
   40. [20270111000000_informes_mision.sql](migrations/20270111000000_informes_mision.sql): informes de misión. `informes_mision` (uno por encargo); el jugador entrega (`entregar_informe`, `get_mis_informes`) con imágenes (`informes_imagenes`: `subir_imagen_informe`, `get_imagen_informe`) y el máster aprueba o devuelve (`informes_mision_master`, `revisar_informe`). Redefine `apuntarse_mision` (con el informe entregado no se apunta ni se borra nadie).
+  41. [20270112000000_objetos_propios.sql](migrations/20270112000000_objetos_propios.sql): objetos de la casa. `inventario.descripcion` y `inventario.bonos` (lo que pone el máster: «+1 de mejora a Carisma»), `foundry_propios` (lo que el módulo deja en los objetos de Foundry como descripción y cambios de pf1). Redefine `get_mi_equipo` (las da al jugador) e `importar_foundry` (las conserva por id de Foundry).
 - La primera **redefine `get_ficha_revelada`** (devuelve la ficha entera salvo en campañas con `ficha_secreta`, que son de Roleros) y crea las ayudas de la ficha secreta (`ficha_secreta`, `revelado`, `ruta_tirada`, `ve_tirada`), que usan las siguientes. Roleros tiene una migración propia que va **después** de todas estas (`20270112000000_por_escrito.sql`). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -87,6 +88,7 @@ npm run sql -- supabase/migrations/20270108000000_memoria.sql
 npm run sql -- supabase/migrations/20270109000000_votaciones.sql
 npm run sql -- supabase/migrations/20270110000000_trasfondo_imagenes.sql
 npm run sql -- supabase/migrations/20270111000000_informes_mision.sql
+npm run sql -- supabase/migrations/20270112000000_objetos_propios.sql
 ```
 
 ## Máster de la campaña
