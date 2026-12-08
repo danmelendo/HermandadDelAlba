@@ -53,10 +53,14 @@ function literal(texto) {
   return `$${marca}$${texto}$${marca}$`;
 }
 
-// 1. A quién hay que traer.
+// 1. A quién hay que traer: los actores vinculados del Foundry principal (el de FOUNDRY_URL),
+//    también los de fichas guardadas (no principales), que siguen al día con su Foundry.
 const vinculos = await sql(`
   select a.actor_id, a.jugador_id, a.nombre
-  from public.foundry_actores a join public.jugadores j on j.id = a.jugador_id and j.activo
+  from public.foundry_actores a
+  join public.foundry_claves c on c.id = a.conexion_id and c.principal
+  join public.jugadores j on j.id = a.jugador_id
+  where j.activo or exists (select 1 from public.jugadores o where o.campana_id = j.campana_id and o.persona = j.persona and o.activo)
   order by a.nombre`);
 if (!vinculos.length) {
   console.log("No hay actores de Foundry vinculados a jugadores.");

@@ -11,13 +11,16 @@ import {
   pnjsMaster,
   pjYJugador,
   canalesDiscord,
-  claveFoundryUsada,
   colaFoundry,
+  conexionesFoundry,
+  guardada as esGuardada,
   guardarCanal,
   listarCanales,
   listarJugadores,
   nuevaClaveFoundry,
+  quitarConexion,
   reintentarFoundry,
+  renombrarConexion,
   vincularActor,
   vincularAutorDiscord,
   type Canal,
@@ -34,7 +37,8 @@ import { usePnjsConFicha } from "../components/QuienHabla";
 /* Lo que une la web con fuera:
    · los canales de la crónica y su canal de Discord,
    · quién es quién en Discord,
-   · Foundry: la clave del módulo, qué actor es de quién y la cola de cambios. */
+   · Foundry: cada Foundry conectado (el de la campaña y los de otros másteres) con
+     su clave, qué actor es de qué ficha y la cola de cambios. */
 
 /** Un PNJ del canal: cuál es (uno con ficha), quién es (lo ve el jugador) y si se ve. */
 function FilaPnj({ canal, n, ocupados = [], alGuardar }: { canal: number; n?: Pnj; ocupados?: string[]; alGuardar: () => void }) {
@@ -156,11 +160,14 @@ function FilaCanal({ c, discord }: { c?: Canal; discord?: CanalDiscord }) {
   );
 }
 
-function ElegirJugador({ valor, jugadores, onCambio, ocupado }: { valor: string | null; jugadores: Jugador[]; onCambio: (id: string | null) => void; ocupado?: boolean }) {
+/** guardadas: también las fichas guardadas de alguien de alta (un personaje de Foundry puede ser una de ellas). */
+function ElegirJugador({ valor, jugadores, onCambio, ocupado, guardadas }: { valor: string | null; jugadores: Jugador[]; onCambio: (id: string | null) => void; ocupado?: boolean; guardadas?: boolean }) {
+  const lista = jugadores.filter((j) => j.activo || j.id === valor || (guardadas && esGuardada(j, jugadores)));
+  const marca = (j: Jugador) => (j.activo ? "" : esGuardada(j, jugadores) ? " (guardada)" : " (de baja)");
   return (
     <select className="campo" value={valor ?? ""} disabled={ocupado} onChange={(e) => onCambio(e.target.value || null)}>
       <option value="">— Nadie —</option>
-      {jugadores.filter((j) => j.activo).map((j) => <option key={j.id} value={j.id}>{pjYJugador(j)}</option>)}
+      {lista.map((j) => <option key={j.id} value={j.id}>{pjYJugador(j)}{marca(j)}</option>)}
     </select>
   );
 }
@@ -190,16 +197,23 @@ function Discord({ jugadores }: { jugadores: Jugador[] }) {
 
 function Foundry({ jugadores }: { jugadores: Jugador[] }) {
   const qc = useQueryClient();
-  const [clave, setClave] = useState<string | null>(null);
-  const usada = useQuery({ queryKey: ["clave-foundry"], queryFn: () => claveFoundryUsada(CAMPANA) });
+  const [clave, setClave] = useState<{ de: string; clave: string } | null>(null);
+  const [nombreNuevo, setNombreNuevo] = useState("");
+  const conexiones = useQuery({ queryKey: ["conexiones-foundry"], queryFn: () => conexionesFoundry(CAMPANA), refetchInterval: 60_000 });
   const actores = useQuery({ queryKey: ["actores-foundry"], queryFn: () => actoresFoundry(CAMPANA), refetchInterval: 60_000 });
   const cola = useQuery({ queryKey: ["cola-foundry"], queryFn: () => colaFoundry(jugadores.map((j) => j.id)), refetchInterval: 60_000 });
+  const recargar = () => {
+    qc.invalidateQueries({ queryKey: ["conexiones-foundry"] });
+    qc.invalidateQueries({ queryKey: ["actores-foundry"] });
+  };
   const generar = useMutation({
-    mutationFn: () => nuevaClaveFoundry(CAMPANA),
-    onSuccess: (c) => { setClave(c); qc.invalidateQueries({ queryKey: ["clave-foundry"] }); },
+    mutationFn: ({ que }: { de: string; que: Parameters<typeof nuevaClaveFoundry>[1] }) => nuevaClaveFoundry(CAMPANA, que),
+    onSuccess: (c, { de }) => { setClave({ de, clave: c }); setNombreNuevo(""); recargar(); },
   });
+  const renombrar = useMutation({ mutationFn: ({ id, nombre }: { id: number; nombre: string }) => renombrarConexion(id, nombre), onSuccess: recargar });
+  const quitar = useMutation({ mutationFn: (id: number) => quitarConexion(id), onSuccess: recargar });
   const vincular = useMutation({
-    mutationFn: ({ actor, j }: { actor: string; j: string | null }) => vincularActor(actor, j),
+    mutationFn: ({ conexion, actor, j }: { conexion: number; actor: string; j: string | null }) => vincularActor(conexion, actor, j),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["actores-foundry"] }),
   });
   const reintentar = useMutation({
@@ -209,6 +223,9 @@ function Foundry({ jugadores }: { jugadores: Jugador[] }) {
   const nombre = (id: string) => jugadores.find((j) => j.id === id)?.nombre ?? id;
   const esperando = (cola.data ?? []).filter((o) => !o.error);
   const fallidas = (cola.data ?? []).filter((o) => o.error);
+  const lista = conexiones.data ?? [];
+  const varios = lista.length > 1;
+  const nuevo = nombreNuevo.trim();
 
   return (
     <section className="pagina">
@@ -216,43 +233,96 @@ function Foundry({ jugadores }: { jugadores: Jugador[] }) {
       <ol className="pasos">
         <li>En Foundry: Configuración → Módulos → <b>Instalar módulo</b>, y en «URL del manifiesto» pega <code>https://danmelendo.github.io/HermandadDelAlba/foundry/module.json</code>.</li>
         <li>Actívalo en el mundo (Gestionar módulos → «La Hermandad del Alba · sincronización»).</li>
-        <li>Genera aquí la clave y pégala en Configurar ajustes → Ajustes de módulos, en el navegador del máster.</li>
-        <li>Al abrir el mundo, los personajes de los jugadores aparecen abajo: di de quién es cada uno.</li>
+        <li>Genera aquí la clave de ese Foundry y pégala en Configurar ajustes → Ajustes de módulos, en el navegador de su máster.</li>
+        <li>Al abrir el mundo, sus personajes de jugador aparecen abajo: di de qué ficha es cada uno.</li>
       </ol>
       <p className="nota">
         Desde ese momento: lo que cambia en Foundry llega a la app, y el oro, los PG y los objetos que cambian en la app llegan a Foundry
         (los objetos, desde los compendios, con sus estadísticas). Con Foundry apagado, los cambios esperan en la cola. Quien no use el
         módulo puede seguir trayendo su ficha subiendo el JSON exportado.
       </p>
-
-      <h3 className="subtitulo">Clave del módulo</h3>
       <p className="nota">
-        {usada.data ? `Creada ${haceCuanto(usada.data.creada_at)}${usada.data.usada_at ? ` · último uso ${haceCuanto(usada.data.usada_at)}` : " · sin usar todavía"}.` : "No hay clave."}
-        {" "}Generar otra invalida la anterior.
+        <b>Otro máster, otro Foundry.</b> Si alguien lleva en su propio Foundry personajes que pasan por la sede (el mismo mundo de campaña),
+        conéctalo también con «Otro Foundry»: cada uno tiene su clave y cada ficha se sincroniza con el suyo. De los otros solo llegan
+        personajes; el tablón, los cofres y el Codex son del principal.
       </p>
+
+      <h3 className="subtitulo">Foundry conectados</h3>
+      {conexiones.data && lista.length === 0 && <p className="nota">Ninguno todavía.</p>}
       {clave && (
         <p className="clave-nueva">
-          <code>{clave}</code>
-          <span className="nota">Cópiala ahora: no se vuelve a enseñar. Va en la configuración del módulo, en el navegador del máster de Foundry.</span>
+          <span className="nota">Clave de «{clave.de}»:</span>
+          <code>{clave.clave}</code>
+          <span className="nota">Cópiala ahora: no se vuelve a enseñar. Va en la configuración del módulo, en el navegador del máster de ese Foundry.</span>
         </p>
       )}
-      <button className="boton chico secundario" disabled={generar.isPending} onClick={() => (!usada.data || confirm("¿Generar una clave nueva? La anterior deja de valer.")) && generar.mutate()}>
-        {usada.data ? "Generar otra clave" : "Generar clave"}
-      </button>
+      {lista.map((c) => (
+        <div key={c.id} className="conexion-foundry">
+          <div className="fila">
+            <span className="jugador-nombre">{c.nombre}</span>
+            {c.principal ? <span className="sello principal">Principal</span> : <span className="sello">Solo personajes</span>}
+          </div>
+          <p className="nota">
+            Clave creada {haceCuanto(c.creada_at)}{c.usada_at ? ` · último uso ${haceCuanto(c.usada_at)}` : " · sin usar todavía"}.
+            {" "}{((n) => `${n} ${n === 1 ? "personaje" : "personajes"}`)(actores.data?.filter((a) => a.conexion_id === c.id).length ?? 0)}.
+          </p>
+          <div className="fila-botones">
+            <button className="boton chico secundario" disabled={generar.isPending}
+              onClick={() => confirm(`¿Generar otra clave para «${c.nombre}»? La anterior deja de valer.`) && generar.mutate({ de: c.nombre, que: { conexion: c.id } })}>
+              Generar otra clave
+            </button>
+            <button className="boton chico secundario" disabled={renombrar.isPending}
+              onClick={() => { const n = prompt("Nombre de este Foundry", c.nombre)?.trim(); if (n && n !== c.nombre) renombrar.mutate({ id: c.id, nombre: n.slice(0, 60) }); }}>
+              Renombrar
+            </button>
+            {!c.principal && (
+              <button className="boton chico secundario derecha" disabled={quitar.isPending}
+                onClick={() => confirm(`¿Desconectar «${c.nombre}»? Su clave deja de valer y sus personajes dejan de sincronizarse (las fichas se quedan como están).`) && quitar.mutate(c.id)}>
+                Desconectar
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+      {conexiones.data && (
+        <div className="fila nuevo-foundry">
+          <input className="campo" aria-label="Nombre del Foundry" maxLength={60} placeholder={lista.length ? "Foundry de otro máster" : "Foundry de la Hermandad"}
+            value={nombreNuevo} onChange={(e) => setNombreNuevo(e.target.value)} />
+          <button className="boton chico secundario" disabled={generar.isPending}
+            onClick={() => {
+              const n = nuevo || (lista.length ? "Foundry de otro máster" : "Foundry de la Hermandad");
+              generar.mutate({ de: n, que: { nombre: n, principal: lista.length === 0 } });
+            }}>
+            {lista.length ? "+ Otro Foundry" : "Generar clave"}
+          </button>
+        </div>
+      )}
       {generar.error && <p className="error">{generar.error.message}</p>}
+      {renombrar.error && <p className="error">{renombrar.error.message}</p>}
+      {quitar.error && <p className="error">{quitar.error.message}</p>}
 
       <h3 className="subtitulo">Personajes de Foundry</h3>
       {actores.data?.length === 0 && <p className="tenue">El módulo aún no ha subido ningún personaje.</p>}
-      {actores.data?.map((a) => (
-        <div key={a.actor_id} className="fila vinculo">
-          <span>{a.nombre} <span className="tenue-inline">· {haceCuanto(a.visto_at)}</span></span>
-          <ElegirJugador valor={a.jugador_id} jugadores={jugadores} ocupado={vincular.isPending} onCambio={(j) => vincular.mutate({ actor: a.actor_id, j })} />
-        </div>
-      ))}
+      {lista.map((c) => {
+        const suyos = (actores.data ?? []).filter((a) => a.conexion_id === c.id);
+        if (!suyos.length) return null;
+        return (
+          <div key={c.id}>
+            {varios && <p className="etiqueta actores-de">{c.nombre}</p>}
+            {suyos.map((a) => (
+              <div key={a.actor_id} className="fila vinculo">
+                <span>{a.nombre} <span className="tenue-inline">· {haceCuanto(a.visto_at)}</span></span>
+                <ElegirJugador valor={a.jugador_id} jugadores={jugadores} guardadas ocupado={vincular.isPending} onCambio={(j) => vincular.mutate({ conexion: c.id, actor: a.actor_id, j })} />
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      <p className="nota">Cada ficha va con un solo personaje de Foundry. También las guardadas: siguen al día aunque no sean la principal.</p>
       {vincular.error && <p className="error">{vincular.error.message}</p>}
 
       <h3 className="subtitulo">Cola hacia Foundry</h3>
-      <p className="nota">{esperando.length === 0 ? "Nada esperando." : `${esperando.length} ${esperando.length === 1 ? "cambio espera" : "cambios esperan"} a que se encienda Foundry.`}</p>
+      <p className="nota">{esperando.length === 0 ? "Nada esperando." : `${esperando.length} ${esperando.length === 1 ? "cambio espera" : "cambios esperan"} a que se encienda su Foundry.`}</p>
       {fallidas.map((o) => (
         <div key={o.id} className="fila vinculo">
           <span>

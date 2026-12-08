@@ -3,8 +3,16 @@ import { CAMPANA } from "./campana";
 import type { Bono } from "./bonos";
 
 export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean };
-/** nombre: el del jugador (la persona); personaje: el de su ficha, que es el que sale en la crónica. */
-export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; personaje?: string; pnj?: boolean };
+/** Una ficha (un personaje). nombre: el del jugador (la persona); personaje: el de su ficha, que es el que sale en la crónica.
+    persona: las fichas de una campaña con la misma persona son de la misma persona; solo una está activa (la principal). */
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; persona: string; personaje?: string; pnj?: boolean };
+/** Las fichas de la persona de j, en su campaña (la principal primero). */
+export const fichasDe = (j: Jugador, todos: Jugador[]) =>
+  todos.filter((o) => o.campana_id === j.campana_id && o.persona === j.persona).sort((a, b) => Number(b.activo) - Number(a.activo));
+/** Guardada: no es la principal, pero su persona sigue de alta (tiene otra activa). */
+export const guardada = (j: Jugador, todos: Jugador[]) => !j.activo && fichasDe(j, todos).some((o) => o.activo);
+/** De baja: ninguna ficha de su persona está activa. */
+export const deBaja = (j: Jugador, todos: Jugador[]) => !fichasDe(j, todos).some((o) => o.activo);
 /** Nombre con el que sale en la crónica: el del personaje si lo tiene. */
 export const nombrePj = (j: Pick<Jugador, "nombre" | "personaje">) => j.personaje || j.nombre;
 /** Para el máster, en las listas: «Personaje · jugador» (si se llaman distinto). */
@@ -157,9 +165,26 @@ export async function crearJugador(nombre: string, color: string, campanaId: str
   throw new Error("No se ha podido elegir un identificador libre");
 }
 
-/** Nombre, color o baja (activo = false). El id no se toca nunca. */
+/** Nombre, color o baja (activo = false). El id no se toca nunca.
+    Nombre y color son de la persona: el servidor los copia a sus otras fichas. */
 export async function cambiarJugador(id: string, cambios: Partial<Pick<Jugador, "nombre" | "color" | "activo" | "pnj">>): Promise<void> {
   ok(await supabase.from("jugadores").update(cambios).eq("id", id));
+}
+
+/** Otra ficha para la persona de esta: guardada y con sus respuestas del registro. Devuelve su id. */
+export async function crearFicha(de: string): Promise<string> {
+  return ok(await supabase.rpc("crear_ficha", { p_de: de }));
+}
+
+/** Esta ficha pasa a ser la principal de su persona (y asignada); la anterior se guarda.
+    Los avisos push de sus móviles y quién es en Discord pasan a esta. */
+export async function hacerPrincipal(jugadorId: string): Promise<void> {
+  ok(await supabase.rpc("hacer_principal", { p_jugador: jugadorId }));
+}
+
+/** Para el móvil del jugador: la ficha principal de la persona de esta (por si el máster la ha cambiado). null: de baja. */
+export async function fichaPrincipal(jugadorId: string): Promise<string | null> {
+  return ok(await supabase.rpc("ficha_principal", { p_jugador: jugadorId })) ?? null;
 }
 
 /** ¿Máster de la Hermandad? (el de Roleros también lo es de todas). */
@@ -591,15 +616,18 @@ export async function borrarMision(id: number): Promise<void> {
 
 /* ------------------------------------------------------------ Foundry ---- */
 
-export type ActorFoundry = { actor_id: string; campana_id: string; nombre: string; jugador_id: string | null; visto_at: string };
+/** Un Foundry conectado a la campaña (un mundo, con su clave). principal: el del máster de la campaña
+    (tablón, cofres y Codex); los demás son de otros másteres y solo suben personajes. */
+export type ConexionFoundry = { id: number; campana_id: string; nombre: string; principal: boolean; creada_at: string; usada_at: string | null };
+export type ActorFoundry = { conexion_id: number; actor_id: string; campana_id: string; nombre: string; jugador_id: string | null; visto_at: string };
 export type OpFoundry = { id: number; jugador_id: string; op: string; datos: Record<string, unknown>; creada_at: string; aplicada_at: string | null; error: string | null };
 
 export async function actoresFoundry(campanaId: string): Promise<ActorFoundry[]> {
   return ok(await supabase.from("foundry_actores").select("*").eq("campana_id", campanaId).order("nombre"));
 }
 
-export async function vincularActor(actorId: string, jugadorId: string | null): Promise<void> {
-  ok(await supabase.from("foundry_actores").update({ jugador_id: jugadorId }).eq("actor_id", actorId));
+export async function vincularActor(conexion: number, actorId: string, jugadorId: string | null): Promise<void> {
+  ok(await supabase.from("foundry_actores").update({ jugador_id: jugadorId }).eq("conexion_id", conexion).eq("actor_id", actorId));
 }
 
 /** Lo que espera a Foundry y lo que falló, de los jugadores dados. */
@@ -613,17 +641,31 @@ export async function reintentarFoundry(id: number, descartar: boolean): Promise
   else ok(await supabase.from("foundry_cola").update({ error: null }).eq("id", id));
 }
 
-export async function claveFoundryUsada(campanaId: string): Promise<{ creada_at: string; usada_at: string | null } | null> {
-  return ok(await supabase.from("foundry_claves").select("creada_at, usada_at").eq("campana_id", campanaId).maybeSingle());
+/** Los Foundry de la campaña, el principal primero. */
+export async function conexionesFoundry(campanaId: string): Promise<ConexionFoundry[]> {
+  return ok(await supabase.from("foundry_claves").select("id, campana_id, nombre, principal, creada_at, usada_at")
+    .eq("campana_id", campanaId).order("principal", { ascending: false }).order("id"));
 }
 
-/** Clave nueva para el módulo de Foundry. Solo se guarda su sha256: se enseña una vez. */
-export async function nuevaClaveFoundry(campanaId: string): Promise<string> {
+/** Clave nueva para el módulo de un Foundry. Solo se guarda su sha256: se enseña una vez.
+    { conexion }: otra para ese Foundry (la anterior deja de valer). { nombre, principal }: conecta uno nuevo. */
+export async function nuevaClaveFoundry(campanaId: string, que: { conexion: number } | { nombre: string; principal: boolean }): Promise<string> {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const clave = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clave))), (b) => b.toString(16).padStart(2, "0")).join("");
-  ok(await supabase.from("foundry_claves").upsert({ campana_id: campanaId, hash, creada_at: new Date().toISOString(), usada_at: null }));
+  const ahora = new Date().toISOString();
+  if ("conexion" in que) ok(await supabase.from("foundry_claves").update({ hash, creada_at: ahora, usada_at: null }).eq("id", que.conexion));
+  else ok(await supabase.from("foundry_claves").insert({ campana_id: campanaId, nombre: que.nombre, principal: que.principal, hash, creada_at: ahora, usada_at: null }));
   return clave;
+}
+
+export async function renombrarConexion(id: number, nombre: string): Promise<void> {
+  ok(await supabase.from("foundry_claves").update({ nombre }).eq("id", id));
+}
+
+/** Desconecta un Foundry: su clave deja de valer y sus personajes se desvinculan (las fichas se quedan). */
+export async function quitarConexion(id: number): Promise<void> {
+  ok(await supabase.from("foundry_claves").delete().eq("id", id));
 }
 
 /** Pendientes de la crónica por jugador (para la portada del despacho). */

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { imagenesPorAprobar, informesMisionMaster, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, votacionesAbiertas, type Jugador } from "../lib/api";
+import { imagenesPorAprobar, informesMisionMaster, listarCanales, listarJugadores, listarPreguntas, publicacionesPendientes, conocidosMaster, resumenMaster, ritmo, tiempoLibreMaster, votacionesAbiertas, deBaja, fichasDe, type Jugador } from "../lib/api";
 import { quedan } from "../components/Votacion";
 import { vencido } from "../components/Espera";
 import { CAMPANA } from "../lib/campana";
@@ -97,7 +97,8 @@ export function Master() {
     nVencidos ? `⌛ ${nVencidos} con el plazo vencido` : "",
     sinAvisos.length ? `🔕 sin avisos: ${sinAvisos.join(", ")}` : "",
   ].filter(Boolean).join(" · ");
-  const nDeBaja = (deCampana ?? []).filter((j) => !j.activo).length;
+  // De baja: personas sin ninguna ficha activa (las guardadas de alguien de alta no cuentan).
+  const nDeBaja = new Set((deCampana ?? []).filter((j) => deBaja(j, deCampana ?? [])).map((j) => j.persona)).size;
 
   // Tarjeta de un jugador (o de una ficha de PNJ) en el despacho.
   const tarjeta = (j: Jugador) => {
@@ -106,6 +107,7 @@ export function Master() {
     const nivel = r?.nivel && !/\d/.test(r.clase ?? "") ? ` ${r.nivel}` : "";
     const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${nivel}` : "Sin ficha";
     const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
+    const otras = fichasDe(j, deCampana ?? []).length - 1;
     return (
       <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
         <Retrato jugadorId={j.id} />
@@ -117,6 +119,7 @@ export function Master() {
           <span className="jugador-meta">
             {oro(j.oro)}
             {!!preguntas.data?.length && ` · Registro ${r?.respuestas ?? 0}/${preguntas.data.length}`}
+            {otras > 0 && ` · ${otras} ${otras === 1 ? "ficha guardada" : "fichas guardadas"}`}
           </span>
         </span>
       </Link>

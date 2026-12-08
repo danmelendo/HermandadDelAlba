@@ -46,6 +46,7 @@
   40. [20270111000000_informes_mision.sql](migrations/20270111000000_informes_mision.sql): informes de misión. `informes_mision` (uno por encargo); el jugador entrega (`entregar_informe`, `get_mis_informes`) con imágenes (`informes_imagenes`: `subir_imagen_informe`, `get_imagen_informe`) y el máster aprueba o devuelve (`informes_mision_master`, `revisar_informe`). Redefine `apuntarse_mision` (con el informe entregado no se apunta ni se borra nadie).
   41. [20270112000000_objetos_propios.sql](migrations/20270112000000_objetos_propios.sql): objetos de la casa. `inventario.descripcion` y `inventario.bonos` (lo que pone el máster: «+1 de mejora a Carisma»), `foundry_propios` (lo que el módulo deja en los objetos de Foundry como descripción y cambios de pf1). Redefine `get_mi_equipo` (las da al jugador) e `importar_foundry` (las conserva por id de Foundry).
   42. [20270113000000_pg_ocultos.sql](migrations/20270113000000_pg_ocultos.sql): PG ocultos. Redefine `get_ficha_revelada` (compartida con Roleros): si la ficha trae `pg.oculto` (lo pone hermandad-sync 1.6.0 cuando el módulo «PF1 PG ocultos» de Foundry tapa los PG de ese personaje), le quita al jugador `pg.actual`; ve `pg.estimacion` (la de Health Estimate) y el máximo. Sin la marca, igual que antes.
+  43. [20270114000000_varias_fichas.sql](migrations/20270114000000_varias_fichas.sql): varias fichas por persona y un Foundry por máster (vale también para Roleros). `jugadores.persona` agrupa las fichas de una persona; solo una activa (la principal; índice único). `crear_ficha`, `hacer_principal` (pasa también sus avisos push y su autor de Discord) y `ficha_principal` (el móvil salta a la principal). Nombre y color se copian a todas sus fichas (trigger). `foundry_claves` pasa a una fila por Foundry (`id`, `nombre`, `principal`) y `foundry_actores` a clave Foundry + actor (`conexion_id`); redefine `foundry_campana`, `foundry_subir`, `foundry_pendientes`, `foundry_hecho`, `foundry_propios`, `foundry_misiones`, `foundry_cofres`, `foundry_codex*` y `get_mis_cofres`, y añade `foundry_conexion` y `foundry_principal` (la usa la función `codex`).
 - La primera **redefine `get_ficha_revelada`** (devuelve la ficha entera salvo en campañas con `ficha_secreta`, que son de Roleros) y crea las ayudas de la ficha secreta (`ficha_secreta`, `revelado`, `ruta_tirada`, `ve_tirada`), que usan las siguientes. Roleros tiene una migración propia que va **después** de todas estas (`20270112000000_por_escrito.sql`). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -91,6 +92,7 @@ npm run sql -- supabase/migrations/20270110000000_trasfondo_imagenes.sql
 npm run sql -- supabase/migrations/20270111000000_informes_mision.sql
 npm run sql -- supabase/migrations/20270112000000_objetos_propios.sql
 npm run sql -- supabase/migrations/20270113000000_pg_ocultos.sql
+npm run sql -- supabase/migrations/20270114000000_varias_fichas.sql
 ```
 
 ## Máster de la campaña

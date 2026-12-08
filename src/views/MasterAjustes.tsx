@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { crearJugador, listarJugadores, type Jugador } from "../lib/api";
+import { crearJugador, deBaja as estaDeBaja, fichasDe, listarJugadores, type Jugador } from "../lib/api";
 import { CAMPANA } from "../lib/campana";
 import { useSesion } from "../lib/sesion";
 import { Avisos } from "../components/Avisos";
@@ -57,7 +57,8 @@ export function MasterAjustes() {
   const todos = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
   if (!sesion || !esMaster) return <Navigate to="/master" />;
-  const deBaja = (todos.data ?? []).filter((j) => !j.activo);
+  // Una entrada por persona sin ninguna ficha activa (las guardadas de alguien de alta van en su página).
+  const deBaja = (todos.data ?? []).filter((j, _i, xs) => estaDeBaja(j, xs) && fichasDe(j, xs)[0]?.id === j.id);
 
   return (
     <main className="pantalla">
@@ -91,7 +92,7 @@ export function MasterAjustes() {
             <p className="nota">No aparecen en la portada ni pueden usar la app. Sus datos se conservan: entra para darles de alta otra vez.</p>
             {deBaja.map((j) => (
               <p key={j.id} className="fila">
-                <span>{j.nombre}</span>
+                <span>{j.nombre}{fichasDe(j, todos.data ?? []).length > 1 && <span className="tenue-inline"> · {fichasDe(j, todos.data ?? []).length} fichas</span>}</span>
                 <Link to="/master/$jugadorId" params={{ jugadorId: j.id }} className="boton chico secundario">Abrir</Link>
               </p>
             ))}

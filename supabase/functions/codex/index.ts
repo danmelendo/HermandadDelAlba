@@ -9,7 +9,8 @@
 //
 // El nombre del archivo es el hash del contenido: impredecible, y si cambia la
 // imagen cambia la URL (nada de cachés viejas). Sin JWT (--no-verify-jwt): la
-// protege la clave del módulo (foundry_campana).
+// protege la clave del módulo. Solo la del Foundry principal de la campaña
+// (foundry_principal): los de otros másteres solo suben personajes.
 // =============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -38,8 +39,8 @@ Deno.serve(async (req) => {
   } catch {
     return responder({ error: "JSON no válido" }, 400);
   }
-  const { data: campana, error } = await db.rpc("foundry_campana", { p_clave: String(b.clave ?? "") });
-  if (error || !campana) return responder({ error: "Clave no válida" }, 401);
+  const { data: campana, error } = await db.rpc("foundry_principal", { p_clave: String(b.clave ?? "") });
+  if (error || !campana) return responder({ error: error?.message ?? "Clave no válida" }, 401);
 
   const ruta = String(b.ruta ?? "");
   const tipo = String(b.tipo ?? "");

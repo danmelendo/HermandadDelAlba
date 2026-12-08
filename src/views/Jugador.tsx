@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { conocidos, fichaRevelada, listarJugadores, listarPreguntas, marcarVisto, misAvisos, misHilos, misRespuestas } from "../lib/api";
+import { conocidos, fichaPrincipal, fichaRevelada, listarJugadores, listarPreguntas, marcarVisto, misAvisos, misHilos, misRespuestas } from "../lib/api";
 import { hiloNuevo } from "../lib/vistos";
 import { gentePorVer } from "../lib/gente";
 import { CapaTirada } from "../components/TiradaAnimada";
@@ -80,14 +80,23 @@ export function JugadorLayout() {
     if (dentro && sabido && !completo && !enCuestionario) navigate({ to: "/j/$jugadorId/registro", params: { jugadorId }, replace: true });
   }, [dentro, sabido, completo, enCuestionario, jugadorId, navigate]);
 
-  // Jugador dado de baja, o de otra campaña: a la portada a elegir otra vez.
+  // Ficha que ya no está activa: si el máster ha hecho principal otra de la misma
+  // persona, a esa; si está de baja (o es de otra campaña), a la portada a elegir otra vez.
   const desconocido = jugadores.isSuccess && !yo;
   useEffect(() => {
-    if (desconocido && dentro) {
-      guardarJugador(null);
-      navigate({ to: "/", replace: true });
-    }
-  }, [desconocido, dentro, navigate]);
+    if (!desconocido || !dentro) return;
+    let vivo = true;
+    fichaPrincipal(jugadorId)
+      .catch(() => null)
+      .then((otra) => {
+        if (!vivo) return;
+        const sigue = otra && jugadores.data?.some((j) => j.id === otra) ? otra : null;
+        guardarJugador(sigue);
+        if (sigue) navigate({ to: "/j/$jugadorId", params: { jugadorId: sigue }, replace: true });
+        else navigate({ to: "/", replace: true });
+      });
+    return () => { vivo = false; };
+  }, [desconocido, dentro, jugadorId, jugadores.data, navigate]);
 
   const nombre = typeof ficha.data?.nombre === "string" && ficha.data.nombre ? ficha.data.nombre : null;
   const enCronica = pathname.endsWith("/cronica");
