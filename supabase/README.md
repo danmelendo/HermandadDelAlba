@@ -50,6 +50,7 @@
   44. [20270115000000_importar_foundry_master.sql](migrations/20270115000000_importar_foundry_master.sql): traer la ficha de Foundry desde el despacho. `importar_foundry_master` (máster de la campaña; cualquier ficha, también guardadas, de PNJ o con ficha secreta, y sin marcarla como asignada). Redefine `importar_foundry` (igual, pero si la ficha no cabe lo dice) y las dos guardan con `importar_foundry_guardar` (interna, sin permisos).
   45. [20270116000000_conjuros.sql](migrations/20270116000000_conjuros.sql): conjuros del día. `conjuros_catalogo` (sin políticas; lo carga `npm run foundry:conjuros`) y `catalogo_conjuros` / `catalogo_conjuro`; `preparar_conjuros`, `lanzar_conjuro` y `descansar_conjuros` (jugador), sobre `magia.libros` y los conjuros de la ficha. Añade `conjuros` a las operaciones de `foundry_cola` (el estado entero, para el módulo 1.7.0).
   46. [20270117000000_espacios.sql](migrations/20270117000000_espacios.sql): las habitaciones de «HDA · Espacios». `espacios` (solo máster; la llena `foundry_espacios` desde el módulo 1.8.0, solo el Foundry principal), `get_mis_espacios`, `espacio_decorar` y `espacio_renombrar` (jugador, con el permiso de su personaje). Añade `espacio` a las operaciones de `foundry_cola`.
+  47. [20270118000000_foundry_traer.sql](migrations/20270118000000_foundry_traer.sql): traer un actor de Foundry desde el despacho sin el JSON. `foundry_lista` (la sube el módulo 1.9.0 con `foundry_lista_actores`) y `foundry_traer` (las peticiones: `pedir_actor_foundry` del máster; `foundry_por_traer` y `foundry_traido` del módulo).
 - La primera **redefine `get_ficha_revelada`** (devuelve la ficha entera salvo en campañas con `ficha_secreta`, que son de Roleros) y crea las ayudas de la ficha secreta (`ficha_secreta`, `revelado`, `ruta_tirada`, `ve_tirada`), que usan las siguientes. Roleros tiene una migración propia que va **después** de todas estas (`20270112000000_por_escrito.sql`). Si Roleros vuelve a definir esa función, reaplícalas **todas, en orden** (son idempotentes):
 
 ```bash
@@ -99,6 +100,7 @@ npm run sql -- supabase/migrations/20270114000000_varias_fichas.sql
 npm run sql -- supabase/migrations/20270115000000_importar_foundry_master.sql
 npm run sql -- supabase/migrations/20270116000000_conjuros.sql
 npm run sql -- supabase/migrations/20270117000000_espacios.sql
+npm run sql -- supabase/migrations/20270118000000_foundry_traer.sql
 ```
 
 ## Máster de la campaña

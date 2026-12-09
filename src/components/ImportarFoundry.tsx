@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { importarFoundry, importarFoundryMaster } from "../lib/api";
-import { convertirPf1, leerExportacion, type Conversion } from "../lib/foundry/pf1";
+import { convertirPf1, leerExportacion, type Conversion, type FuentePf1 } from "../lib/foundry/pf1";
 import { esObjeto, ordenados } from "../lib/ficha";
 import { oro } from "../lib/formato";
+import { TraerDeFoundry } from "./TraerDeFoundry";
 
 /* El jugador sube el JSON que exporta Foundry (pf1). La conversión se hace en
    el navegador; el servidor (importar_foundry) solo la guarda. Si su personaje
    ya está atado al módulo de Foundry, el servidor lo rechaza: manda el módulo.
    Con `master`, lo mismo desde el despacho, a cualquier ficha de la campaña
    (importar_foundry_master): no la marca como asignada, y `onImportado` deja
-   que el editor recargue lo guardado. */
+   que el editor recargue lo guardado. El máster, además, puede pedir el actor
+   directamente al módulo de Foundry (TraerDeFoundry), sin el fichero. */
 
 export function ImportarFoundry({ jugadorId, abierto = false, master = false, onImportado, puede }: {
   jugadorId: string;
@@ -40,18 +42,24 @@ export function ImportarFoundry({ jugadorId, abierto = false, master = false, on
     },
   });
 
-  const leer = async (f: File | undefined) => {
+  /** Del fichero o del módulo: se convierte aquí y se enseña antes de guardar. */
+  const convertir = useCallback((dame: () => FuentePf1 | Promise<FuentePf1>) => {
     setError(null);
     setHecho(false);
     setConv(null);
+    guardar.reset();
+    Promise.resolve()
+      .then(dame)
+      .then((fuente) => setConv(convertirPf1(fuente)))
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, [guardar.reset]);
+
+  const leer = (f: File | undefined) => {
     if (!f) return;
     if (f.size > 20_000_000) return setError("El fichero es demasiado grande.");
-    try {
-      setConv(convertirPf1(leerExportacion(await f.text())));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+    convertir(async () => leerExportacion(await f.text()));
   };
+  const delModulo = useCallback((actor: FuentePf1) => convertir(() => actor), [convertir]);
 
   const f = conv?.ficha;
   const pg = esObjeto(f?.pg) ? f.pg : {};
@@ -62,6 +70,8 @@ export function ImportarFoundry({ jugadorId, abierto = false, master = false, on
       <summary>
         <h2>Traer la ficha de Foundry</h2>
       </summary>
+      {master && <TraerDeFoundry onActor={delModulo} />}
+      {master && <h3 className="subtitulo">O con el fichero</h3>}
       <ol className="pasos">
         <li>En Foundry, en la lista de actores, clic derecho sobre {master ? "el" : "tu"} personaje → <b>Exportar datos</b> (<i>Export Data</i>).</li>
         <li>Se descarga un fichero <code>.json</code>. Elígelo aquí:</li>

@@ -1545,3 +1545,16 @@ details.plegable-simple > summary { cursor: pointer; color: var(--tinta-tenue); 
 .sala-nombre { display: grid; gap: 6px; margin-top: 8px; }
 .sala-nombre .fila { justify-content: flex-start; }
 .habitacion.plegable > summary h2 { margin: 0; }
+
+/* Traer de Foundry desde el despacho (TraerDeFoundry) */
+.traer-foundry { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.actores-foundry { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 320px; overflow-y: auto; }
+.actor-foundry {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 1px; padding: 6px 10px;
+  background: color-mix(in srgb, var(--pergamino) 60%, transparent); color: var(--tinta);
+  border: 1px solid var(--borde); border-radius: 6px; font: inherit; cursor: pointer;
+}
+.actor-foundry:hover:not(:disabled) { border-color: var(--rubrica); }
+.actor-foundry:disabled { opacity: .6; cursor: default; }
+.actor-foundry small { font-size: .85em; color: var(--tinta-tenue); }
+.esperando-foundry { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

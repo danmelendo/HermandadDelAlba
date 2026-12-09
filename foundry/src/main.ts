@@ -35,6 +35,10 @@
      en su visor, con los muebles que se pueden poner en cada posición y lo
      que puede hacer cada personaje; lo que el jugador cambia en la app
      (muebles, nombre) llega por la cola y se guarda como en el visor.
+   · Traer desde la app: sube la lista de personajes y PNJ (nombre, tipo,
+     carpeta) y, cada 5 s, mira si el máster ha pedido alguno desde la ficha
+     del despacho; contesta con el actor (fuente()) y la app lo convierte y lo
+     guarda, como con el JSON de «Exportar datos».
    ============================================================================= */
 import { convertirPf1 } from "../../src/lib/foundry/pf1";
 import { fuente } from "./fuente";
@@ -230,9 +234,66 @@ async function propios() {
   if (n) log(`${n} objetos al día con la descripción y los bonos de la app.`);
 }
 
+/* -------------------------------------------- traer actores desde la app -- */
+
+/** Las carpetas de un actor, de fuera adentro: «PNJ / Taberna». */
+function rutaCarpeta(f: any): string {
+  const r: string[] = [];
+  for (let c = f; c; c = c.folder) r.unshift(c.name);
+  return r.join(" / ");
+}
+const listaActores = () => game.actors
+  .filter((a: any) => a.type === "character" || a.type === "npc")
+  .map((a: any) => ({ id: a.id, nombre: a.name, tipo: a.type, carpeta: rutaCarpeta(a.folder) || null, jugador: !!a.hasPlayerOwner }));
+
+let listaSubida = "";
+let listaProgramada: ReturnType<typeof setTimeout> | undefined;
+/** La lista de actores, si ha cambiado desde la última vez (o siempre, con `forzar`). */
+async function subirLista(forzar: boolean) {
+  const lista = listaActores();
+  const txt = JSON.stringify(lista);
+  if (!forzar && txt === listaSubida) return;
+  await rpc("foundry_lista_actores", { p_clave: clave(), p_actores: lista });
+  listaSubida = txt;
+  log(`Lista de ${lista.length} actores subida (para traerlos desde la app).`);
+}
+function programarLista() {
+  if (!soyQuienSincroniza() || !clave()) return;
+  clearTimeout(listaProgramada);
+  listaProgramada = setTimeout(() => subirLista(false).catch((e) => console.warn(`${MOD} | lista de actores:`, e instanceof Error ? e.message : e)), 5000);
+}
+
+/** Lo que el máster ha pedido desde la app: el actor, tal como lo lee el conversor. */
+let atendiendo = false;
+async function atenderPedidos() {
+  if (atendiendo || !soyQuienSincroniza() || !clave()) return;
+  atendiendo = true;
+  try {
+    const pedidos: { id: number; actor: string }[] = (await rpc("foundry_por_traer", { p_clave: clave() })) ?? [];
+    for (const p of pedidos) {
+      const actor = game.actors.get(p.actor);
+      let datos: Obj | null = null;
+      let error: string | null = null;
+      try {
+        if (!actor) throw new Error("Ese actor ya no está en Foundry");
+        datos = fuente(actor);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      await rpc("foundry_traido", { p_clave: clave(), p_id: p.id, p_actor: datos, p_error: error });
+      log(`${actor?.name ?? p.actor} → app${error ? `: ${error}` : ""}`);
+    }
+  } catch (e) {
+    console.warn(`${MOD} | traer actores:`, e instanceof Error ? e.message : e);
+  } finally {
+    atendiendo = false;
+  }
+}
+
 /* --------------------------------------------------------------- ciclo -- */
 
 let intervalo: ReturnType<typeof setInterval> | undefined;
+let intervaloPedidos: ReturnType<typeof setInterval> | undefined;
 let vueltas = 0;
 let ocupado = false;
 
@@ -249,6 +310,7 @@ async function ciclo(todos: boolean) {
       await subirCofres();
       await subirMisiones();
       programarEspacios(false); // quién puede entrar cambia también con los propietarios de los personajes
+      await subirLista(todos).catch((e) => console.warn(`${MOD} | lista de actores:`, e instanceof Error ? e.message : e));
     }
   } catch (e) {
     console.error(`${MOD} |`, e);
@@ -260,6 +322,7 @@ async function ciclo(todos: boolean) {
 
 async function arrancar() {
   if (intervalo) clearInterval(intervalo);
+  if (intervaloPedidos) clearInterval(intervaloPedidos);
   if (!soyQuienSincroniza()) return;
   if (!clave()) {
     ui.notifications?.warn("Hermandad del Alba: falta la clave del módulo (Configurar ajustes → Ajustes de módulos).");
@@ -268,6 +331,7 @@ async function arrancar() {
   await ciclo(true);
   ui.notifications?.info(`Hermandad del Alba: sincronizando ${personajes().length} personajes con la app.`);
   intervalo = setInterval(() => ciclo(false), 30_000);
+  intervaloPedidos = setInterval(atenderPedidos, 5000);
   programarCodex(null);
   programarEspacios(true);
 }
@@ -358,6 +422,9 @@ Hooks.once("ready", () => { arrancar(); });
 // Un personaje cambia → se sube; un almacén (cofre) cambia → se suben los cofres.
 const cambia = (actor: any) => (actor && esAlmacen(actor) ? programarCofres() : programar(actor));
 Hooks.on("updateActor", (actor: any) => cambia(actor));
+// La lista para traer actores desde la app: uno nuevo, borrado, renombrado o movido de carpeta (si no cambia, no se sube).
+for (const h of ["createActor", "updateActor", "deleteActor"]) Hooks.on(h, () => programarLista());
+for (const h of ["createFolder", "updateFolder", "deleteFolder"]) Hooks.on(h, (f: any) => { if (f?.type === "Actor") programarLista(); });
 for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item: any) => cambia(item?.parent));
 // El tablón de encargos: un ajuste del mundo (se crea la primera vez que se guarda).
 // Los de «PF1 PG ocultos» o Health Estimate: cambia lo que ve el jugador de sus PG → todos los personajes.

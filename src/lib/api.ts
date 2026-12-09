@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import type { FuentePf1 } from "./foundry/pf1";
 import { CAMPANA } from "./campana";
 import type { Bono } from "./bonos";
 
@@ -714,6 +715,31 @@ export async function colaFoundry(jugadores: string[]): Promise<OpFoundry[]> {
 export async function reintentarFoundry(id: number, descartar: boolean): Promise<void> {
   if (descartar) ok(await supabase.from("foundry_cola").delete().eq("id", id));
   else ok(await supabase.from("foundry_cola").update({ error: null }).eq("id", id));
+}
+
+/** Un personaje o PNJ de un Foundry, de la lista que sube el módulo (1.9.0) para traerlo desde el despacho. */
+export type ActorDeLista = { conexion_id: number; actor_id: string; nombre: string; tipo: "character" | "npc"; carpeta: string | null; de_jugador: boolean };
+/** Una petición de «traer de Foundry»: `actor` (lo que lee el conversor) o `error` cuando el módulo contesta. */
+export type ActorTraido = { id: number; actor: FuentePf1 | null; error: string | null; hecha_at: string | null };
+
+export async function listaFoundry(campanaId: string): Promise<ActorDeLista[]> {
+  // De 1000 en 1000: el servidor no da más de una vez.
+  const todos: ActorDeLista[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const parte: ActorDeLista[] = ok(await supabase.from("foundry_lista").select("conexion_id, actor_id, nombre, tipo, carpeta, de_jugador")
+      .eq("campana_id", campanaId).order("nombre").order("actor_id").range(desde, desde + 999));
+    todos.push(...parte);
+    if (parte.length < 1000) return todos;
+  }
+}
+
+/** Pide un actor al módulo de su Foundry; devuelve la petición. */
+export async function pedirActorFoundry(conexion: number, actorId: string): Promise<number> {
+  return ok(await supabase.rpc("pedir_actor_foundry", { p_conexion: conexion, p_actor: actorId }));
+}
+
+export async function actorTraido(id: number): Promise<ActorTraido | null> {
+  return ok(await supabase.from("foundry_traer").select("id, actor, error, hecha_at").eq("id", id).maybeSingle());
 }
 
 /** Los Foundry de la campaña, el principal primero. */

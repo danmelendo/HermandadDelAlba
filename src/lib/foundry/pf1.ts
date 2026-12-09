@@ -431,7 +431,10 @@ export function convertirPf1(fuente: FuentePf1): Conversion {
   const alin = txt(det.alignment).toLowerCase();
 
   if (!Object.keys(sys).length) avisos.push("El fichero no trae datos de sistema: ¿es un actor de Foundry?");
-  if (!clases.length) avisos.push("No hay clases: el ataque base y las salvaciones salen a 0.");
+  // Sin clases, el ataque base y las salvaciones salen de los totales de Foundry (el módulo los trae; el fichero, no).
+  const totalesDeFoundry = num(o(attr.bab).total) !== null && (["fort", "ref", "will"] as const).every((k) => num(o(salv[k]).total) !== null);
+  if (!clases.length && !totalesDeFoundry) avisos.push("No hay clases: el ataque base y las salvaciones salen a 0.");
+  else if (!clases.length && bab === 0) avisos.push("No tiene clases ni DG raciales en Foundry: el ataque base sale a 0, como allí.");
   if (fuente.type && fuente.type !== "character") avisos.push(`El actor es de tipo «${fuente.type}», no un personaje.`);
 
   const ficha: Record<string, unknown> = {
